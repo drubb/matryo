@@ -89,6 +89,19 @@
       el.close();
     }
   });
+
+  $effect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches && mobileMenuOpen) {
+        mobileMenuOpen = false;
+        mobileDrawerEl?.close();
+      }
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  });
   let settingsOpen = $state(false);
   let searchQuery = $state('');
   let sidebarDropTarget = $state<SidebarDropTarget | null>(null);
@@ -685,7 +698,7 @@
             type="search"
             bind:value={searchQuery}
             placeholder="Search boards, cards & links…"
-            aria-label="Filter boards and columns"
+            aria-label="Search boards, cards, and links"
             title="Filter boards and columns"
             onkeydown={(e) => {
               if (e.key === 'Escape') searchQuery = '';
@@ -908,7 +921,7 @@
               type="search"
               bind:value={searchQuery}
               placeholder="Search boards, cards & links…"
-              aria-label="Filter boards and columns"
+              aria-label="Search boards, cards, and links"
               onkeydown={(e) => {
                 if (e.key === 'Escape') searchQuery = '';
               }}

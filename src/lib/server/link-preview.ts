@@ -309,9 +309,24 @@ interface FetchedPage {
 function pinnedRequest(
   target: ResolvedTarget,
   headers: Record<string, string>,
-  timeoutMs: number,
+  deadline: number,
 ): Promise<FetchedPage> {
   return new Promise((resolve, reject) => {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      reject(new Error('Request timed out'));
+      return;
+    }
+
+    let settled = false;
+    let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearDeadlineTimer = () => {
+      if (deadlineTimer) {
+        clearTimeout(deadlineTimer);
+        deadlineTimer = null;
+      }
+    };
+
     const client = target.url.protocol === 'https:' ? https : http;
     const req = client.request(
       {
@@ -344,10 +359,12 @@ function pinnedRequest(
 
         const isRedirect = status >= 300 && status < 400 && Boolean(location);
         if (isRedirect) {
+          clearDeadlineTimer();
           res.resume();
         }
 
         let htmlPromise: Promise<string> | null = null;
+        let rejectActiveRead: ((err: Error) => void) | null = null;
         const readHtml = (): Promise<string> => {
           if (htmlPromise) return htmlPromise;
           htmlPromise = new Promise<string>((resolveHtml, rejectHtml) => {
@@ -359,12 +376,34 @@ function pinnedRequest(
             const finish = () => {
               if (finished) return;
               finished = true;
+              clearDeadlineTimer();
+              rejectActiveRead = null;
               html += decoder.decode();
               resolveHtml(html);
             };
 
+            const fail = (err: Error) => {
+              if (finished) return;
+              finished = true;
+              clearDeadlineTimer();
+              rejectActiveRead = null;
+              rejectHtml(err);
+            };
+            rejectActiveRead = fail;
+
+            if (Date.now() >= deadline) {
+              res.destroy();
+              fail(new Error('Request timed out'));
+              return;
+            }
+
             res.on('data', (chunk: Buffer) => {
               if (finished) return;
+              if (Date.now() >= deadline) {
+                res.destroy();
+                fail(new Error('Request timed out'));
+                return;
+              }
               totalBytes += chunk.byteLength;
               html += decoder.decode(chunk, { stream: true });
               if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
@@ -374,16 +413,20 @@ function pinnedRequest(
             });
             res.on('end', finish);
             res.on('close', finish);
-            res.on('error', (err) => {
-              if (!finished) {
-                finished = true;
-                rejectHtml(err);
-              }
-            });
+            res.on('error', (err) => fail(err instanceof Error ? err : new Error(String(err))));
           });
           return htmlPromise;
         };
 
+        // Clear the pre-response timeout timer and re-arm for body reading
+        clearDeadlineTimer();
+        deadlineTimer = setTimeout(() => {
+          const timeoutErr = new Error('Request timed out');
+          res.destroy(timeoutErr);
+          req.destroy(timeoutErr);
+          rejectActiveRead?.(timeoutErr);
+        }, Math.max(1, deadline - Date.now()));
+        settled = true;
         resolve({
           status,
           url: target.url.toString(),
@@ -394,10 +437,25 @@ function pinnedRequest(
       },
     );
 
-    req.setTimeout(timeoutMs, () => {
-      req.destroy(new Error('Request timed out'));
+    const onTimeout = () => {
+      clearDeadlineTimer();
+      const timeoutErr = new Error('Request timed out');
+      req.destroy(timeoutErr);
+      if (!settled) {
+        settled = true;
+        reject(timeoutErr);
+      }
+    };
+
+    req.setTimeout(remainingMs, onTimeout);
+    deadlineTimer = setTimeout(onTimeout, remainingMs);
+    req.on('error', (err) => {
+      clearDeadlineTimer();
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
     });
-    req.on('error', reject);
     req.end();
   });
 }
@@ -409,14 +467,20 @@ async function fetchHtmlWithSafeRedirects(
 ): Promise<{ status: number; url: string; contentType: string; readHtml: () => Promise<string> }> {
   let currentUrl = initialUrl;
   const usePinned = fetchFn === fetch && !skipDnsCheck;
+  const deadline = Date.now() + REQUEST_TIMEOUT_MS;
 
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new DomainError(502, 'Could not fetch URL: Request timed out');
+    }
+
     let page: FetchedPage;
 
     if (usePinned) {
       const target = await assertPublicHttpUrl(currentUrl);
       try {
-        page = await pinnedRequest(target, REQUEST_HEADERS, REQUEST_TIMEOUT_MS);
+        page = await pinnedRequest(target, REQUEST_HEADERS, deadline);
       } catch (err) {
         const reason = err instanceof Error ? err.message : 'Connection failed';
         throw new DomainError(502, `Could not fetch URL: ${reason}`);
@@ -425,14 +489,17 @@ async function fetchHtmlWithSafeRedirects(
       if (!skipDnsCheck) {
         await assertPublicHttpUrl(currentUrl);
       }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(new Error('Request timed out')), remainingMs);
       let res: Response;
       try {
         res = await fetchFn(currentUrl, {
           headers: REQUEST_HEADERS,
           redirect: 'manual',
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          signal: controller.signal,
         });
       } catch (err) {
+        clearTimeout(timer);
         const reason = err instanceof Error ? err.message : 'Connection failed';
         throw new DomainError(502, `Could not fetch URL: ${reason}`);
       }
@@ -443,25 +510,37 @@ async function fetchHtmlWithSafeRedirects(
         contentType: res.headers.get('content-type') ?? '',
         location: res.headers.get('location'),
         readHtml: async () => {
-          const reader = res.body?.getReader();
-          if (!reader) return (await res.text()).slice(0, MAX_HTML_BYTES);
-          const decoder = new TextDecoder();
-          let html = '';
-          let totalBytes = 0;
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            totalBytes += value.byteLength;
-            html += decoder.decode(value, { stream: true });
-            if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
-              await reader.cancel().catch(() => {});
-              break;
+          try {
+            const reader = res.body?.getReader();
+            if (!reader) return (await res.text()).slice(0, MAX_HTML_BYTES);
+            const decoder = new TextDecoder();
+            let html = '';
+            let totalBytes = 0;
+            while (true) {
+              if (Date.now() >= deadline) {
+                await reader.cancel().catch(() => {});
+                throw new Error('Request timed out');
+              }
+              const { done, value } = await reader.read();
+              if (done) break;
+              totalBytes += value.byteLength;
+              html += decoder.decode(value, { stream: true });
+              if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
+                await reader.cancel().catch(() => {});
+                break;
+              }
             }
+            html += decoder.decode();
+            return html;
+          } finally {
+            clearTimeout(timer);
           }
-          html += decoder.decode();
-          return html;
         },
       };
+
+      if (page.status >= 300 && page.status < 400 && page.location) {
+        clearTimeout(timer);
+      }
     }
 
     if (page.status >= 300 && page.status < 400 && page.location) {
@@ -602,7 +681,13 @@ export async function fetchBuiltinPreview(
     };
   }
 
-  const html = await page.readHtml();
+  let html: string;
+  try {
+    html = await page.readHtml();
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Connection failed';
+    throw new DomainError(502, `Could not fetch URL: ${reason}`);
+  }
   return parseOpenGraphHtml(page.url || targetUrl, html);
 }
 

@@ -128,35 +128,54 @@
       return;
     }
     if (hash === lastHandledHash) return;
+
+    let targetKind: 'col' | 'entry' | null = null;
+    let targetId = '';
     if (hash.startsWith('#col-')) {
-      const colId = hash.slice(5);
-      if (!columns.some((c) => c.id === colId)) return;
-      const el = document.getElementById(`col-${colId}`);
-      if (el) {
-        lastHandledHash = hash;
-        el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        highlightedColumnId = colId;
-        highlightedEntryId = null;
-        if (highlightTimer) clearTimeout(highlightTimer);
-        highlightTimer = setTimeout(() => {
-          highlightedColumnId = null;
-        }, 1600);
-      }
+      targetKind = 'col';
+      targetId = hash.slice(5);
+      if (!columns.some((c) => c.id === targetId)) return;
     } else if (hash.startsWith('#entry-')) {
-      const entryId = hash.slice(7);
-      if (!findEntry(entryId)) return;
-      const el = document.getElementById(`entry-${entryId}`);
-      if (el) {
-        lastHandledHash = hash;
-        el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'center' });
-        highlightedEntryId = entryId;
-        highlightedColumnId = null;
-        if (highlightTimer) clearTimeout(highlightTimer);
-        highlightTimer = setTimeout(() => {
-          highlightedEntryId = null;
-        }, 1800);
-      }
+      targetKind = 'entry';
+      targetId = hash.slice(7);
+      if (!findEntry(targetId)) return;
+    } else {
+      return;
     }
+
+    let cancelled = false;
+    void tick().then(() => {
+      requestAnimationFrame(() => {
+        if (cancelled) return;
+        const el = document.getElementById(`${targetKind}-${targetId}`);
+        if (!el) return;
+        lastHandledHash = hash;
+        el.scrollIntoView({
+          behavior: 'smooth',
+          inline: 'center',
+          block: targetKind === 'col' ? 'nearest' : 'center',
+        });
+        if (targetKind === 'col') {
+          highlightedColumnId = targetId;
+          highlightedEntryId = null;
+          if (highlightTimer) clearTimeout(highlightTimer);
+          highlightTimer = setTimeout(() => {
+            highlightedColumnId = null;
+          }, 1600);
+        } else {
+          highlightedEntryId = targetId;
+          highlightedColumnId = null;
+          if (highlightTimer) clearTimeout(highlightTimer);
+          highlightTimer = setTimeout(() => {
+            highlightedEntryId = null;
+          }, 1800);
+        }
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
   });
 
   function showToast(message: string, tone: 'error' | 'success' | 'info' = 'error') {
@@ -280,22 +299,23 @@
   }
 
   async function promptDeleteColumn(column: ColumnWithEntries) {
-    let stats: CascadeStats = { cards: 0, boards: 0 };
+    let stats: CascadeStats | null = null;
     try {
       stats = await apiRequest<CascadeStats>(`/api/columns/${column.id}/stats`);
     } catch {
-      // fall back to direct column entry count
-      stats = {
-        cards: column.entries.filter((e) => e.type === 'card').length,
-        boards: column.entries.filter((e) => e.type === 'board').length,
-      };
+      stats = null;
     }
 
-    const total = stats.cards + stats.boards;
-    const message =
-      total === 0
-        ? `Delete the empty column “${column.title}”?`
-        : `Delete “${column.title}”? This will permanently remove ${stats.cards} ${stats.cards === 1 ? 'card' : 'cards'} and ${stats.boards} ${stats.boards === 1 ? 'nested board' : 'nested boards'}.`;
+    let message: string;
+    if (!stats) {
+      message = `Could not count the contents of “${column.title}”. Deleting this column will permanently delete everything inside it. Continue?`;
+    } else {
+      const total = stats.cards + stats.boards;
+      message =
+        total === 0
+          ? `Delete the empty column “${column.title}”?`
+          : `Delete “${column.title}”? This will permanently remove ${stats.cards} ${stats.cards === 1 ? 'item' : 'items'} and ${stats.boards} ${stats.boards === 1 ? 'nested board/collection' : 'nested boards/collections'}.`;
+    }
 
     pendingConfirm = {
       title: 'Delete column?',

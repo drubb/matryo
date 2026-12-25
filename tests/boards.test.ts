@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LATEST_SCHEMA_VERSION, openDatabase, ROOT_BOARD_ID } from '../src/lib/server/db.js';
+import {
+  LATEST_SCHEMA_VERSION,
+  migrateAndSeed,
+  openDatabase,
+  ROOT_BOARD_ID,
+} from '../src/lib/server/db.js';
 import {
   convertContainer,
   createColumn,
@@ -534,5 +539,182 @@ describe('nested kanban boards', () => {
         templates: [],
       }),
     ).toThrow(/root board/);
+
+    // Rejects javascript: link URLs
+    const colId = root.columns[0].id;
+    expect(() =>
+      importWorkspace(db, {
+        ...exported,
+        entries: [
+          ...exported.entries,
+          {
+            id: 'evil-link',
+            column_id: colId,
+            type: 'link',
+            title: 'XSS',
+            description: '',
+            position: 0,
+            url: 'javascript:alert(1)',
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+        ],
+      }),
+    ).toThrow(/Invalid export file/);
+
+    // Rejects columns owned by non-container entries
+    expect(() =>
+      importWorkspace(db, {
+        ...exported,
+        entries: [
+          ...exported.entries,
+          {
+            id: 'plain-card',
+            column_id: colId,
+            type: 'card',
+            title: 'Card',
+            description: '',
+            position: 0,
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+        ],
+        columns: [
+          ...exported.columns,
+          {
+            id: 'bad-col',
+            board_id: 'plain-card',
+            title: 'Bad',
+            position: 0,
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+        ],
+      }),
+    ).toThrow(/non-container/);
+
+    // Rejects collections without their internal column
+    expect(() =>
+      importWorkspace(db, {
+        ...exported,
+        entries: [
+          ...exported.entries,
+          {
+            id: 'empty-collection',
+            column_id: colId,
+            type: 'collection',
+            title: 'Col',
+            description: '',
+            position: 0,
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+        ],
+      }),
+    ).toThrow(/exactly 1 internal column/);
+
+    // Rejects cyclic boards disconnected from root
+    expect(() =>
+      importWorkspace(db, {
+        ...exported,
+        entries: [
+          ...exported.entries,
+          {
+            id: 'cycle-a',
+            column_id: 'col-cycle-b',
+            type: 'board',
+            title: 'A',
+            description: '',
+            position: 0,
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+          {
+            id: 'cycle-b',
+            column_id: 'col-cycle-a',
+            type: 'board',
+            title: 'B',
+            description: '',
+            position: 0,
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+        ],
+        columns: [
+          ...exported.columns,
+          {
+            id: 'col-cycle-a',
+            board_id: 'cycle-a',
+            title: 'CA',
+            position: 0,
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+          {
+            id: 'col-cycle-b',
+            board_id: 'cycle-b',
+            title: 'CB',
+            position: 0,
+            is_favorite: 0,
+            created_at: '2026-01-01 00:00:00',
+            updated_at: '2026-01-01 00:00:00',
+          },
+        ],
+      }),
+    ).toThrow(/unreachable or cyclic/);
+  });
+
+  it('ranks title matches above description-only matches in FTS5 search', () => {
+    const db = openDatabase(':memory:');
+    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const colId = root.columns[0].id;
+    createEntry(db, colId, {
+      type: 'card',
+      title: 'Misc Notes',
+      description: 'alpha alpha alpha alpha mentioned in body only',
+    });
+    const titleCard = createEntry(db, colId, {
+      type: 'card',
+      title: 'Alpha Handbook',
+      description: 'short guide',
+    });
+
+    const results = searchEntries(db, 'alpha');
+    expect(results.length).toBe(2);
+    expect(results[0].id).toBe(titleCard.id);
+  });
+
+  it('refuses to open a database from a newer schema version', () => {
+    const db = openDatabase(':memory:');
+    db.exec(`PRAGMA user_version = ${LATEST_SCHEMA_VERSION + 1};`);
+    expect(() => migrateAndSeed(db)).toThrow(/newer than this Matryo build supports/);
+  });
+
+  it('prevents cycles, counts all descendants, and preserves full breadcrumbs at 70 levels', () => {
+    const db = openDatabase(':memory:');
+    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    let currentColId = root.columns[0].id;
+    let firstBoardId = '';
+    let lastBoardId = '';
+    for (let i = 0; i < 70; i++) {
+      const b = createEntry(db, currentColId, { type: 'board', title: `L${i}` });
+      if (i === 0) firstBoardId = b.id;
+      lastBoardId = b.id;
+      currentColId = getBoardDetail(db, b.id).columns[0].id;
+    }
+
+    expect(() => updateEntry(db, firstBoardId, { targetBoardId: lastBoardId })).toThrow(
+      /into itself or one of its nested items/,
+    );
+    expect(getEntryCascadeStats(db, firstBoardId)).toEqual({ cards: 0, boards: 69 });
+    expect(getColumnCascadeStats(db, root.columns[0].id)).toEqual({ cards: 0, boards: 70 });
+    expect(getBoardDetail(db, lastBoardId).breadcrumbs[0].id).toBe(ROOT_BOARD_ID);
   });
 });

@@ -128,17 +128,24 @@ function backupBeforeMigration(db: DatabaseSync, dbPath: string, fromVersion: nu
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupPath = `${dbPath}.bak-v${fromVersion}-${stamp}`;
+  const escaped = backupPath.replace(/'/g, "''");
   try {
-    const escaped = backupPath.replace(/'/g, "''");
     db.exec(`VACUUM INTO '${escaped}'`);
     console.log(`[matryo] Backed up database before migration to ${backupPath}`);
   } catch (err) {
-    console.warn('[matryo] Could not create pre-migration database backup:', err);
+    throw new Error(
+      `Failed to back up database to ${backupPath} before migrating from v${fromVersion} to v${LATEST_SCHEMA_VERSION}: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 }
 
 export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
   const currentVersion = getSchemaVersion(db);
+  if (currentVersion > LATEST_SCHEMA_VERSION) {
+    throw new Error(
+      `Database schema version ${currentVersion} is newer than this Matryo build supports (${LATEST_SCHEMA_VERSION}). Upgrade Matryo before opening this database.`,
+    );
+  }
   if (dbFilePath && currentVersion < LATEST_SCHEMA_VERSION) {
     backupBeforeMigration(db, dbFilePath, currentVersion);
   }

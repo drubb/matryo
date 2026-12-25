@@ -126,8 +126,14 @@ describe('link entries, settings, and previews', () => {
 
   it('strips only tracking query parameters while preserving functional parameters', () => {
     expect(
-      stripQueryParams('https://example.com/article?utm_source=feedly&ref=abc&page=2#section'),
-    ).toBe('https://example.com/article?page=2#section');
+      stripQueryParams('https://example.com/article?utm_source=feedly&page=2&ref=abc#section'),
+    ).toBe('https://example.com/article?page=2&ref=abc#section');
+    expect(
+      stripQueryParams('https://api.github.com/repos/foo/bar/contents/README.md?ref=dev&utm_source=x'),
+    ).toBe('https://api.github.com/repos/foo/bar/contents/README.md?ref=dev');
+    expect(stripQueryParams('https://example.com/docs?si=keep&feature=keep')).toBe(
+      'https://example.com/docs?si=keep&feature=keep',
+    );
     expect(stripQueryParams('https://news.ycombinator.com/item?id=12345&utm_medium=email')).toBe(
       'https://news.ycombinator.com/item?id=12345',
     );
@@ -201,7 +207,7 @@ describe('link entries, settings, and previews', () => {
     );
   });
 
-  it('cleans up orphaned uploads older than maxAgeMs while keeping referenced files', async () => {
+  it('skips cleanup on empty DB, trashes orphans with filename timestamps, restores referenced files, and purges after 30 days', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'matryo-uploads-'));
     try {
       const db = openDatabase(':memory:');
@@ -210,23 +216,76 @@ describe('link entries, settings, and previews', () => {
       const oldOrphan = '22222222-2222-2222-2222-222222222222.png';
       const freshOrphan = '33333333-3333-3333-3333-333333333333.png';
 
+      const oldTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
+      await fs.writeFile(path.join(tmpDir, keepName), 'keep');
+      await fs.utimes(path.join(tmpDir, keepName), oldTime, oldTime);
+      await fs.writeFile(path.join(tmpDir, oldOrphan), 'trash-me');
+      await fs.utimes(path.join(tmpDir, oldOrphan), oldTime, oldTime);
+      await fs.writeFile(path.join(tmpDir, freshOrphan), 'fresh');
+
+      // Empty DB (only root board): cleanup must NOT move restored images
+      expect(await cleanupOrphanedUploads(db, { dir: tmpDir })).toEqual({
+        restored: 0,
+        trashed: 0,
+        deleted: 0,
+      });
+      expect((await fs.readdir(tmpDir)).sort()).toEqual([keepName, oldOrphan, freshOrphan].sort());
+
       createEntry(db, root.columns[0].id, {
         type: 'card',
         title: 'Has image',
         description: `![pic](/api/uploads/${keepName})`,
       });
 
-      const oldTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
-      await fs.writeFile(path.join(tmpDir, keepName), 'keep');
-      await fs.utimes(path.join(tmpDir, keepName), oldTime, oldTime);
-      await fs.writeFile(path.join(tmpDir, oldOrphan), 'delete');
-      await fs.utimes(path.join(tmpDir, oldOrphan), oldTime, oldTime);
-      await fs.writeFile(path.join(tmpDir, freshOrphan), 'fresh');
+      const now = Date.now();
+      // Moves oldOrphan to trash/ with timestamp prefix rather than relying on file mtime
+      expect(await cleanupOrphanedUploads(db, { dir: tmpDir, now })).toEqual({
+        restored: 0,
+        trashed: 1,
+        deleted: 0,
+      });
+      expect((await fs.readdir(tmpDir)).sort()).toEqual([keepName, freshOrphan, 'trash'].sort());
+      const trashedNames = await fs.readdir(path.join(tmpDir, 'trash'));
+      expect(trashedNames).toEqual([`${now}__${oldOrphan}`]);
 
-      const deleted = await cleanupOrphanedUploads(db, { dir: tmpDir });
-      expect(deleted).toBe(1);
-      const remaining = (await fs.readdir(tmpDir)).sort();
-      expect(remaining).toEqual([keepName, freshOrphan]);
+      // Even if file mtime is ancient, retention uses the filename timestamp
+      const ancient = new Date(now - 90 * 24 * 60 * 60 * 1000);
+      await fs.utimes(path.join(tmpDir, 'trash', trashedNames[0]), ancient, ancient);
+      expect(await cleanupOrphanedUploads(db, { dir: tmpDir, now: now + 1000 })).toEqual({
+        restored: 0,
+        trashed: 0,
+        deleted: 0,
+      });
+
+      // Re-referencing a trashed file restores it back to uploads/
+      const reRefCard = createEntry(db, root.columns[0].id, {
+        type: 'card',
+        title: 'Restored image',
+        description: `![back](/api/uploads/${oldOrphan})`,
+      });
+      expect(await cleanupOrphanedUploads(db, { dir: tmpDir, now: now + 2000 })).toEqual({
+        restored: 1,
+        trashed: 0,
+        deleted: 0,
+      });
+      expect((await fs.readdir(tmpDir)).sort()).toEqual([keepName, oldOrphan, freshOrphan, 'trash'].sort());
+
+      // Remove reference, trash again, and verify permanent purge after 31 days
+      db.prepare('DELETE FROM entries WHERE id = ?').run(reRefCard.id);
+      await fs.utimes(path.join(tmpDir, oldOrphan), oldTime, oldTime);
+      expect(await cleanupOrphanedUploads(db, { dir: tmpDir, now: now + 3000 })).toEqual({
+        restored: 0,
+        trashed: 1,
+        deleted: 0,
+      });
+      const thirtyOneDaysLater = now + 31 * 24 * 60 * 60 * 1000;
+      expect(await cleanupOrphanedUploads(db, { dir: tmpDir, now: thirtyOneDaysLater })).toEqual({
+        restored: 0,
+        trashed: 1, // freshOrphan is now >24h old too
+        deleted: 1,
+      });
+      const remainingTrash = await fs.readdir(path.join(tmpDir, 'trash'));
+      expect(remainingTrash).toEqual([`${thirtyOneDaysLater}__${freshOrphan}`]);
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

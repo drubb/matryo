@@ -254,6 +254,45 @@ async function runHttpTests() {
         body: JSON.stringify(exported),
       });
       assert.equal(impRes.status, 200);
+
+      // Oversized import returns 413 with a clear message instead of "Invalid JSON file"
+      const bigImport = await fetch(`${srv1.origin}/api/import`, {
+        method: 'POST',
+        headers: cookieHeaders,
+        body: JSON.stringify({ pad: 'x'.repeat(650 * 1024) }),
+      });
+      assert.equal(bigImport.status, 413);
+      const bigBody = await bigImport.json();
+      assert.match(bigBody.error, /BODY_SIZE_LIMIT|limit/i);
+
+      // R6 & S1: non-upload/non-import endpoints reject bodies > 1 MB (both Content-Length and chunked)
+      const bigLogin = await fetch(`${srv1.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv1.origin },
+        body: JSON.stringify({ username: 'a', password: 'x'.repeat(1024 * 1024 + 50) }),
+      });
+      assert.equal(bigLogin.status, 413);
+
+      const chunkStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"username":"a","password":"'));
+          const chunk = new Uint8Array(256 * 1024).fill(0x78);
+          for (let i = 0; i < 6; i++) controller.enqueue(chunk);
+          controller.enqueue(new TextEncoder().encode('"}'));
+          controller.close();
+        },
+      });
+      try {
+        const chunkedLogin = await fetch(`${srv1.origin}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: srv1.origin },
+          body: chunkStream,
+          duplex: 'half',
+        });
+        assert.equal(chunkedLogin.status, 413);
+      } catch (err) {
+        assert.equal(err?.cause?.code, 'ECONNRESET');
+      }
     });
   } finally {
     srv1.server.kill();
@@ -296,6 +335,45 @@ async function runUploadAndBrowserTests() {
       const getRes = await fetch(`${srv.origin}${url}`, { headers: { Cookie: cookie } });
       assert.equal(getRes.status, 200);
       assert.equal(getRes.headers.get('cache-control'), 'private, max-age=31536000, immutable');
+    });
+
+    await test('T1 & S1: small chunked login works, oversized chunked login is capped/rejected', async () => {
+      const smallStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(JSON.stringify({ username: USER, password: 'wrong-password' })),
+          );
+          controller.close();
+        },
+      });
+      const smallRes = await fetch(`${srv.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: smallStream,
+        duplex: 'half',
+      });
+      assert.equal(smallRes.status, 401);
+
+      const bigStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"username":"a","password":"'));
+          const chunk = new Uint8Array(256 * 1024).fill(0x78);
+          for (let i = 0; i < 6; i++) controller.enqueue(chunk);
+          controller.enqueue(new TextEncoder().encode('"}'));
+          controller.close();
+        },
+      });
+      try {
+        const bigRes = await fetch(`${srv.origin}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+          body: bigStream,
+          duplex: 'half',
+        });
+        assert.equal(bigRes.status, 413);
+      } catch (err) {
+        assert.equal(err?.cause?.code, 'ECONNRESET');
+      }
     });
 
     // Seed cards + nested board for browser checks
@@ -384,8 +462,19 @@ async function runUploadAndBrowserTests() {
       const activeIdAfterTab = await page.evaluate(() => document.activeElement?.id || '');
       assert.notEqual(activeIdAfterTab, 'entry-description', 'Tab must leave MarkdownEditor textarea');
 
-      // F2: Escape asks before discarding dirty edits
+      // F2 & R3: click Cancel on dirty modal, verify focus moves to Keep editing, and repeated Escape keeps it open
       await page.type('#entry-title', ' (edited)');
+      await page.evaluate(() => {
+        const btn = [...document.querySelectorAll('dialog[open] button')].find(
+          (b) => b.textContent?.trim() === 'Cancel',
+        );
+        btn?.click();
+      });
+      await new Promise((r) => setTimeout(r, 80));
+      const focusedText = await page.evaluate(() => document.activeElement?.textContent?.trim());
+      assert.equal(focusedText, 'Keep editing', 'Focus must move to Keep editing button');
+      await page.keyboard.press('Escape');
+      await new Promise((r) => setTimeout(r, 80));
       await page.keyboard.press('Escape');
       await new Promise((r) => setTimeout(r, 80));
       const modalState = await page.evaluate(() => {
@@ -395,7 +484,7 @@ async function runUploadAndBrowserTests() {
           hasPrompt: dlg?.textContent?.includes('Discard unsaved changes?') ?? false,
         };
       });
-      assert.equal(modalState.open, true, 'Dirty dialog must remain open on Escape');
+      assert.equal(modalState.open, true, 'Dirty dialog must remain open even after repeated Escape');
       assert.equal(modalState.hasPrompt, true, 'Dirty dialog must show discard confirmation');
 
       // Clicking Discard closes dialog without saving
@@ -480,6 +569,16 @@ async function runUploadAndBrowserTests() {
       }));
       assert.equal(afterEsc.isOpen, false);
       assert.equal(afterEsc.activeAria, 'Open boards sidebar');
+
+      // N5: widening viewport past md while drawer is open closes the drawer
+      await page.click('button[aria-label="Open boards sidebar"]');
+      await new Promise((r) => setTimeout(r, 100));
+      await page.setViewport({ width: 1280, height: 800 });
+      await new Promise((r) => setTimeout(r, 100));
+      const openAfterResize = await page.evaluate(() =>
+        Boolean(document.getElementById('mobile-nav-drawer')?.hasAttribute('open')),
+      );
+      assert.equal(openAfterResize, false, 'Mobile drawer must close when widened to desktop');
     });
 
     await test('zero CSP violations and zero uncaught page errors', async () => {

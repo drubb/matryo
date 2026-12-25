@@ -11,6 +11,8 @@ import { scheduleUploadCleanup } from '#lib/server/uploads.js';
 
 const PUBLIC_API_PATHS = new Set(['/api/auth/status', '/api/auth/setup', '/api/auth/login']);
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const LARGE_BODY_PATHS = new Set(['/api/uploads', '/api/import']);
+const DEFAULT_MAX_API_BODY_BYTES = 1024 * 1024; // 1 MB cap for standard API endpoints
 
 if (process.env.NODE_ENV === 'production' && !process.env.ORIGIN?.trim()) {
   console.warn(
@@ -66,6 +68,17 @@ export const handle: Handle = async ({ event, resolve }) => {
       return applySecurityHeaders(
         json({ error: 'Forbidden cross-origin request' }, { status: 403 }),
       );
+    }
+    if (!LARGE_BODY_PATHS.has(pathname)) {
+      const rawLen = event.request.headers.get('content-length');
+      if (rawLen) {
+        const contentLength = Number(rawLen);
+        if (Number.isFinite(contentLength) && contentLength > DEFAULT_MAX_API_BODY_BYTES) {
+          return applySecurityHeaders(
+            json({ error: 'Request body exceeds the 1 MB limit' }, { status: 413 }),
+          );
+        }
+      }
     }
   }
 

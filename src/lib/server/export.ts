@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { isAllowedEmbedUrl } from '#lib/types.js';
+import { httpUrlSchema, isAllowedEmbedUrl } from '#lib/types.js';
 import { DomainError } from './boards.js';
 import { ROOT_BOARD_ID, withTransaction } from './db.js';
 import { getPublicSettings, updateSettings } from './settings.js';
@@ -22,8 +22,8 @@ const exportEntrySchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(50000).default(''),
   position: z.number().int().min(0),
-  url: z.string().nullable().optional(),
-  preview_image: z.string().nullable().optional(),
+  url: httpUrlSchema.nullable().optional(),
+  preview_image: httpUrlSchema.nullable().optional(),
   site_name: z.string().nullable().optional(),
   embed_url: z.string().nullable().optional(),
   is_favorite: z.number().int().min(0).max(1).default(0),
@@ -94,12 +94,12 @@ export function importWorkspace(
     throw new DomainError(400, 'Invalid export file: missing valid root board');
   }
 
-  const entryIds = new Set<string>();
+  const entryById = new Map<string, (typeof data.entries)[number]>();
   for (const e of data.entries) {
-    if (entryIds.has(e.id)) {
+    if (entryById.has(e.id)) {
       throw new DomainError(400, `Duplicate entry ID: ${e.id}`);
     }
-    entryIds.add(e.id);
+    entryById.set(e.id, e);
     if (e.id !== ROOT_BOARD_ID && !e.column_id) {
       throw new DomainError(400, `Entry ${e.id} is missing column_id`);
     }
@@ -112,20 +112,75 @@ export function importWorkspace(
   }
 
   const columnIds = new Set<string>();
+  const columnsByBoard = new Map<string, string[]>();
   for (const c of data.columns) {
     if (columnIds.has(c.id)) {
       throw new DomainError(400, `Duplicate column ID: ${c.id}`);
     }
-    if (!entryIds.has(c.board_id)) {
+    const owner = entryById.get(c.board_id);
+    if (!owner) {
       throw new DomainError(400, `Column ${c.id} references missing board ${c.board_id}`);
     }
+    if (owner.type !== 'board' && owner.type !== 'collection') {
+      throw new DomainError(
+        400,
+        `Column ${c.id} cannot belong to non-container entry ${c.board_id} (${owner.type})`,
+      );
+    }
     columnIds.add(c.id);
+    const list = columnsByBoard.get(c.board_id) ?? [];
+    list.push(c.id);
+    columnsByBoard.set(c.board_id, list);
   }
 
   for (const e of data.entries) {
     if (e.column_id && !columnIds.has(e.column_id)) {
       throw new DomainError(400, `Entry ${e.id} references missing column ${e.column_id}`);
     }
+    if (e.type === 'collection') {
+      const colCount = columnsByBoard.get(e.id)?.length ?? 0;
+      if (colCount !== 1) {
+        throw new DomainError(
+          400,
+          `Collection ${e.id} must have exactly 1 internal column (found ${colCount})`,
+        );
+      }
+    }
+  }
+
+  // Verify tree reachability from root to reject cycles and orphaned entries
+  const entriesByColumn = new Map<string, string[]>();
+  for (const e of data.entries) {
+    if (!e.column_id) continue;
+    const list = entriesByColumn.get(e.column_id) ?? [];
+    list.push(e.id);
+    entriesByColumn.set(e.column_id, list);
+  }
+
+  const reachable = new Set<string>([ROOT_BOARD_ID]);
+  const queue: string[] = [ROOT_BOARD_ID];
+  while (queue.length > 0) {
+    const currentId = queue.shift()!;
+    const currentEntry = entryById.get(currentId);
+    if (!currentEntry || (currentEntry.type !== 'board' && currentEntry.type !== 'collection')) {
+      continue;
+    }
+    for (const colId of columnsByBoard.get(currentId) ?? []) {
+      for (const childId of entriesByColumn.get(colId) ?? []) {
+        if (reachable.has(childId)) {
+          throw new DomainError(400, `Import contains a cycle involving entry ${childId}`);
+        }
+        reachable.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+
+  if (reachable.size !== data.entries.length) {
+    throw new DomainError(
+      400,
+      'Import contains unreachable or cyclic entries disconnected from the root board',
+    );
   }
 
   db.exec('PRAGMA foreign_keys = OFF;');

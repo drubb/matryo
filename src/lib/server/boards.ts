@@ -98,16 +98,20 @@ function reindexEntries(db: DatabaseSync, columnId: string): void {
   entries.forEach((e, idx) => update.run(idx, e.id, idx));
 }
 
+const MAX_BREADCRUMB_DEPTH = 1000;
+
 export function isDescendantOrSelf(
   db: DatabaseSync,
   targetBoardId: string,
   entryId: string,
 ): boolean {
+  // Use UNION (deduplicating visited rows) with no depth cap so arbitrarily deep
+  // trees are checked completely while cycles still terminate safely.
   const row = db
     .prepare(
       `WITH RECURSIVE ancestors(id, column_id) AS (
          SELECT id, column_id FROM entries WHERE id = ?
-         UNION ALL
+         UNION
          SELECT e.id, e.column_id
          FROM ancestors a
          JOIN columns c ON c.id = a.column_id
@@ -140,6 +144,7 @@ export function getBreadcrumbs(db: DatabaseSync, boardId: string): BreadcrumbIte
          JOIN entries parent ON parent.id = a.col_board_id
          LEFT JOIN columns pc ON pc.id = parent.column_id
          LEFT JOIN entries pcb ON pcb.id = pc.board_id
+         WHERE a.depth < ${MAX_BREADCRUMB_DEPTH}
        )
        SELECT id, type, title, col_id, col_title, col_board_id, col_board_type
        FROM ancestors
@@ -427,7 +432,7 @@ export function getColumnCascadeStats(db: DatabaseSync, columnId: string): Casca
     .prepare(
       `WITH RECURSIVE descendants(id, type) AS (
          SELECT id, type FROM entries WHERE column_id = ?
-         UNION ALL
+         UNION
          SELECT e.id, e.type
          FROM descendants d
          JOIN columns c ON c.board_id = d.id
@@ -762,7 +767,7 @@ export function getEntryCascadeStats(db: DatabaseSync, entryId: string): Cascade
          FROM entries e
          JOIN columns c ON c.id = e.column_id
          WHERE c.board_id = ?
-         UNION ALL
+         UNION
          SELECT e.id, e.type
          FROM descendants d
          JOIN columns c ON c.board_id = d.id
@@ -1059,7 +1064,7 @@ export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): S
          e.site_name,
          c.board_id AS parent_board_id,
          c.title AS parent_col_title,
-         bm25(entries_fts, 10.0, 2.0, 1.0, 1.0) AS rank
+         bm25(entries_fts, 0.0, 10.0, 2.0, 1.0, 1.0) AS rank
        FROM entries_fts
        JOIN entries e ON e.id = entries_fts.id
        LEFT JOIN columns c ON c.id = e.column_id

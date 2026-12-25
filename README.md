@@ -61,12 +61,12 @@ Copy [.env.example](.env.example) to `.env` for production configuration:
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port for production (`node build`). Dev server uses Vite's default `5173`. |
 | `ORIGIN` | *(required in prod)* | Public origin URL used by `@sveltejs/adapter-node` for CSRF/origin checks (e.g. `http://localhost:3000` or `https://your-domain.example`). Without it, adapter-node assumes HTTPS and rejects plain HTTP sign-in requests. |
-| `BODY_SIZE_LIMIT` | `512K` (`11M` in Docker) | Max request body size for `@sveltejs/adapter-node`. Set to `11M` when running `node build` directly so image uploads up to 10 MB succeed. |
+| `BODY_SIZE_LIMIT` | `512K` (`50M` in Docker) | Max request body size for `@sveltejs/adapter-node`. Set to `50M` when running `node build` directly so large JSON imports and 10 MB image uploads succeed. |
 | `DATABASE_PATH` | `./data/matryo.db` | Path to the SQLite database file (uploads are stored in an `uploads/` sibling directory). |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS. |
 | `MATRYO_USERNAME` | *(unset)* | Optional: pre-seed the single account username on first startup (recommended for public deployments). |
 | `MATRYO_PASSWORD` | *(unset)* | Optional: pre-seed the single account password on first startup (recommended for public deployments). |
-| `MATRYO_SETUP_CODE` | *(auto-generated)* | Optional: specify the one-time setup code for `/login` when no user exists. If unset, a random code is printed to the server logs on startup. |
+| `MATRYO_SETUP_CODE` | *(auto-generated)* | Optional: specify the one-time setup code for `/login` when no user exists. If unset, a random code is printed to the server logs on the first request (such as the Docker health check or opening `/login`). |
 | `ADDRESS_HEADER` | *(unset)* | Optional: e.g. `x-forwarded-for` behind a reverse proxy so rate limiting sees real client IPs. |
 | `PROTOCOL_HEADER` | *(unset)* | Optional: e.g. `x-forwarded-proto` behind a reverse proxy. |
 
@@ -95,7 +95,7 @@ docker run -d \
 4. Set environment variables: `PORT=3000`, `ORIGIN=https://your-domain.example`, `DATABASE_PATH=/app/data/matryo.db`, `COOKIE_SECURE=true`, plus `ADDRESS_HEADER=x-forwarded-for` and `PROTOCOL_HEADER=x-forwarded-proto` if needed behind the proxy.
 5. Optional health check: `GET /api/auth/status` (`200 OK` without auth).
 
-> **Backups & Restore:** Because SQLite uses WAL mode, run `pnpm backup [target-dir]` (uses `VACUUM INTO` and copies `data/uploads/` consistently while running) or back up the entire `/app/data` volume. To restore, stop Matryo, copy `matryo.db` (remove old `-wal`/`-shm` files) and `uploads/` back into `/app/data`, and restart. You can also export/import workspace data as JSON under **Settings → Data & Backup** (uploaded images are stored separately under `data/uploads`).
+> **Backups & Restore:** Because SQLite uses WAL mode, run `pnpm backup [target-dir]` (or `node scripts/backup.mjs /app/data/backups` inside Docker/production images so backups stay inside the persistent volume), which uses `VACUUM INTO` and copies `data/uploads/` consistently while running, or back up the entire `/app/data` volume. To restore, stop Matryo, copy `matryo.db` (remove old `-wal`/`-shm` files) and `uploads/` back into `/app/data`, and restart. You can also export/import workspace data as JSON under **Settings → Data & Backup** (uploaded images are stored separately under `data/uploads`).
 
 ## Browser Extension
 

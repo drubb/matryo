@@ -58,7 +58,7 @@ Before finishing code changes, run `pnpm check && pnpm test` (and `pnpm build` f
   - Keep `POST` / `DELETE /api/auth/token` restricted to cookie sessions (not bearer tokens).
   - Do not send bookmarked URLs to third-party favicon proxies (`LinkFallbackPreview.svelte` loads `${origin}/favicon.ico` with `referrerpolicy="no-referrer"`).
 - **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files) and `uploads/` under `/app/data`. Never commit `data/` or `.env`.
-- **Known static a11y baseline:** `pnpm a11y:static` reports pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`) and two false-positive `aria-hidden-focus` warnings on `Search` icons in `src/routes/(app)/+layout.svelte`. Do not introduce new findings.
+- **Known static a11y baseline:** `pnpm a11y:static` reports pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`) and one false-positive `aria-hidden-focus` warning on a `Search` icon region in `src/routes/(app)/+layout.svelte`. Do not introduce new findings.
 
 ## Release Workflow
 

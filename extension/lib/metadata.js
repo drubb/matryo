@@ -66,9 +66,6 @@ const TRACKING_PARAM_NAMES = new Set([
   'mc_eid',
   'yclid',
   'igshid',
-  'si',
-  'feature',
-  'ref',
   'ref_src',
   'ref_url',
   'spm',
@@ -86,9 +83,19 @@ const TRACKING_PARAM_NAMES = new Set([
   'rb_clickid',
 ]);
 
-function isTrackingParam(name) {
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'm.youtube.com',
+  'youtube-nocookie.com',
+  'youtu.be',
+]);
+const YOUTUBE_TRACKING_PARAMS = new Set(['si', 'feature']);
+
+function isTrackingParam(name, host) {
   const lower = name.toLowerCase();
-  return lower.startsWith('utm_') || TRACKING_PARAM_NAMES.has(lower);
+  if (lower.startsWith('utm_') || TRACKING_PARAM_NAMES.has(lower)) return true;
+  if (YOUTUBE_HOSTS.has(host) && YOUTUBE_TRACKING_PARAMS.has(lower)) return true;
+  return false;
 }
 
 export function stripQueryParams(rawUrl) {
@@ -97,9 +104,10 @@ export function stripQueryParams(rawUrl) {
     if (u.protocol !== 'http:' && u.protocol !== 'https:') {
       return rawUrl.trim();
     }
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
     const keysToDelete = [];
     for (const key of u.searchParams.keys()) {
-      if (isTrackingParam(key)) {
+      if (isTrackingParam(key, host)) {
         keysToDelete.push(key);
       }
     }

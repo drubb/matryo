@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { beforeNavigate } from '$app/navigation';
   import { Columns3, FileText, LayoutGrid, Link2, LoaderCircle, RefreshCw, Trash2, X } from '@lucide/svelte';
   import type { BoardTreeNode, EntryType, LinkPreview } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
@@ -54,6 +55,7 @@
   } = $props();
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
+  let keepEditingBtn = $state<HTMLButtonElement | null>(null);
   let title = $state('');
   let description = $state('');
   let linkUrl = $state('');
@@ -90,6 +92,37 @@
   }
 
   let isDirty = $derived(open && initialSnapshot !== '' && makeSnapshot() !== initialSnapshot);
+
+  beforeNavigate(({ cancel }) => {
+    if (!isDirty) return;
+    if (!window.confirm('You have unsaved changes. Discard them and leave this page?')) {
+      cancel();
+    }
+  });
+
+  $effect(() => {
+    if (confirmingDiscard && keepEditingBtn) {
+      keepEditingBtn.focus();
+    }
+  });
+
+  $effect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  });
+
+  function handleDialogKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && isDirty) {
+      e.preventDefault();
+      e.stopPropagation();
+      confirmingDiscard = true;
+    }
+  }
 
   function closeImmediately() {
     confirmingDiscard = false;
@@ -358,6 +391,7 @@
 <dialog
   bind:this={dialogEl}
   aria-labelledby={headingId}
+  onkeydown={handleDialogKeyDown}
   oncancel={handleDialogCancel}
   onclose={handleDialogClose}
   class={entry?.type === 'card' ? 'dialog-wide' : ''}
@@ -615,6 +649,7 @@
           <div class="flex items-center gap-2">
             <button
               type="button"
+              bind:this={keepEditingBtn}
               onclick={() => (confirmingDiscard = false)}
               class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
             >

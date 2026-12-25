@@ -180,7 +180,7 @@ export const createTemplateSchema = z.object({
   description: z.string().max(1000).default(''),
 });
 
-const httpUrlSchema = z
+export const httpUrlSchema = z
   .string()
   .trim()
   .url('Enter a valid URL starting with http:// or https://')
