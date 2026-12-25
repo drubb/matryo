@@ -2,6 +2,8 @@
 
 A self-hosted, single-user **nested Kanban** workspace. Like Matryoshka dolls, any board can contain cards, links, collections, and more boards — nested as deeply as you need.
 
+![Matryo workspace in dark mode showing nested boards, collections, cards, link previews, favorites, and the sidebar tree](docs/screenshot.png)
+
 ## Core Concepts
 
 - **Board** — A horizontal Kanban board made of columns. Boards can live at the root (`Home`) or nested inside any column of another board.
