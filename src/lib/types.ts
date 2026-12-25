@@ -142,6 +142,7 @@ export const updateAccountSchema = z
       .min(8, 'New password must be at least 8 characters')
       .max(256)
       .optional(),
+    revokeApiToken: z.boolean().optional(),
   })
   .refine((val) => val.username !== undefined || val.newPassword !== undefined, {
     message: 'Enter a new username or password',
@@ -195,6 +196,32 @@ export const convertContainerSchema = z.object({
   templateId: z.string().min(1).nullable().optional(),
 });
 
+const ALLOWED_EMBED_HOSTS = new Set([
+  'www.youtube-nocookie.com',
+  'youtube-nocookie.com',
+  'www.youtube.com',
+  'youtube.com',
+  'player.vimeo.com',
+]);
+
+export function isAllowedEmbedUrl(val: string): boolean {
+  try {
+    const u = new URL(val);
+    if (u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (!ALLOWED_EMBED_HOSTS.has(host)) return false;
+    if (host === 'player.vimeo.com') return /^\/video\/\d+/.test(u.pathname);
+    return /^\/embed\/[A-Za-z0-9_-]{6,20}$/.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+const embedUrlSchema = httpUrlSchema.refine(
+  isAllowedEmbedUrl,
+  'Only YouTube and Vimeo embed URLs are supported',
+);
+
 export const createEntrySchema = z.object({
   type: z.enum(['card', 'board', 'link', 'collection']),
   title: z.string().trim().min(1, 'Title is required').max(200),
@@ -203,7 +230,7 @@ export const createEntrySchema = z.object({
   url: httpUrlSchema.nullable().optional(),
   previewImage: httpUrlSchema.nullable().optional(),
   siteName: z.string().trim().max(120).nullable().optional(),
-  embedUrl: httpUrlSchema.nullable().optional(),
+  embedUrl: embedUrlSchema.nullable().optional(),
 });
 
 export const updateEntrySchema = z
@@ -217,7 +244,7 @@ export const updateEntrySchema = z
     url: httpUrlSchema.nullable().optional(),
     previewImage: httpUrlSchema.nullable().optional(),
     siteName: z.string().trim().max(120).nullable().optional(),
-    embedUrl: httpUrlSchema.nullable().optional(),
+    embedUrl: embedUrlSchema.nullable().optional(),
   })
   .refine(
     (val) =>

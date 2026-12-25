@@ -403,4 +403,50 @@ describe('nested kanban boards', () => {
     updateEntry(db, card.id, { isFavorite: false });
     expect(listFavorites(db).some((f) => f.id === card.id)).toBe(false);
   });
+
+  it('rejects invalid link URL clearing, collection column deletion, and disallowed embed hosts', () => {
+    const db = openDatabase(':memory:');
+    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const link = createEntry(db, root.columns[0].id, {
+      type: 'link',
+      title: 'Docs',
+      url: 'https://example.com',
+    });
+
+    expect(() => updateEntry(db, link.id, { url: null })).toThrow(/URL is required/);
+    expect(() =>
+      updateEntry(db, link.id, { embedUrl: 'https://evil.example.com/embed/123456' }),
+    ).toThrow(/YouTube and Vimeo/);
+
+    const col = createEntry(db, root.columns[0].id, { type: 'collection', title: 'Bookmarks' });
+    const colDetail = getBoardDetail(db, col.id);
+    expect(() => deleteColumn(db, colDetail.columns[0].id)).toThrow(/collection column/);
+  });
+
+  it('does not bump updated_at on unrelated sibling entries when reordering', () => {
+    const db = openDatabase(':memory:');
+    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const colId = root.columns[0].id;
+    const a = createEntry(db, colId, { type: 'card', title: 'A' });
+    const b = createEntry(db, colId, { type: 'card', title: 'B' });
+    db.prepare(`UPDATE entries SET updated_at = '2020-01-01 00:00:00' WHERE id IN (?, ?)`).run(
+      a.id,
+      b.id,
+    );
+
+    const moved = updateEntry(db, b.id, { position: 0 });
+    expect(moved.position).toBe(0);
+    const bRow = db.prepare('SELECT updated_at FROM entries WHERE id = ?').get(b.id) as {
+      updated_at: string;
+    };
+    const c = createEntry(db, colId, { type: 'card', title: 'C' });
+    db.prepare(`UPDATE entries SET updated_at = '2020-01-01 00:00:00' WHERE id = ?`).run(c.id);
+    // Reordering A to index 1 leaves C at index 2 untouched
+    updateEntry(db, a.id, { position: 1 });
+    const cRow = db.prepare('SELECT updated_at FROM entries WHERE id = ?').get(c.id) as {
+      updated_at: string;
+    };
+    expect(bRow.updated_at).toBe('2020-01-01 00:00:00');
+    expect(cRow.updated_at).toBe('2020-01-01 00:00:00');
+  });
 });

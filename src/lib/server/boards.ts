@@ -12,6 +12,7 @@ import type {
   FavoriteItem,
 } from '#lib/types.js';
 import { DEFAULT_COLUMNS, ROOT_BOARD_ID, withTransaction } from './db.js';
+import { isAllowedEmbedUrl } from '#lib/types.js';
 import { stripQueryParams } from '#lib/url.js';
 
 export class DomainError extends Error {
@@ -84,20 +85,16 @@ function reindexColumns(db: DatabaseSync, boardId: string): void {
   const cols = db
     .prepare('SELECT id FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC')
     .all(boardId) as Array<{ id: string }>;
-  const update = db.prepare(
-    `UPDATE columns SET position = ?, updated_at = datetime('now') WHERE id = ?`,
-  );
-  cols.forEach((c, idx) => update.run(idx, c.id));
+  const update = db.prepare(`UPDATE columns SET position = ? WHERE id = ? AND position != ?`);
+  cols.forEach((c, idx) => update.run(idx, c.id, idx));
 }
 
 function reindexEntries(db: DatabaseSync, columnId: string): void {
   const entries = db
     .prepare('SELECT id FROM entries WHERE column_id = ? ORDER BY position ASC, created_at ASC')
     .all(columnId) as Array<{ id: string }>;
-  const update = db.prepare(
-    `UPDATE entries SET position = ?, updated_at = datetime('now') WHERE id = ?`,
-  );
-  entries.forEach((e, idx) => update.run(idx, e.id));
+  const update = db.prepare(`UPDATE entries SET position = ? WHERE id = ? AND position != ?`);
+  entries.forEach((e, idx) => update.run(idx, e.id, idx));
 }
 
 export function isDescendantOrSelf(
@@ -399,10 +396,8 @@ export function updateColumn(
       const targetIndex = Math.max(0, Math.min(input.position, filtered.length));
       filtered.splice(targetIndex, 0, { id: columnId });
 
-      const updatePos = db.prepare(
-        `UPDATE columns SET position = ?, updated_at = datetime('now') WHERE id = ?`,
-      );
-      filtered.forEach((s, idx) => updatePos.run(idx, s.id));
+      const updatePos = db.prepare(`UPDATE columns SET position = ? WHERE id = ? AND position != ?`);
+      filtered.forEach((s, idx) => updatePos.run(idx, s.id, idx));
     }
 
     const updated = db.prepare('SELECT * FROM columns WHERE id = ?').get(columnId) as unknown as RawColumnRow;
@@ -449,11 +444,19 @@ export function getColumnCascadeStats(db: DatabaseSync, columnId: string): Casca
 
 export function deleteColumn(db: DatabaseSync, columnId: string): void {
   withTransaction(db, () => {
-    const col = db.prepare('SELECT board_id FROM columns WHERE id = ?').get(columnId) as
-      | { board_id: string }
-      | undefined;
+    const col = db
+      .prepare(
+        `SELECT c.board_id, b.type AS board_type
+         FROM columns c
+         JOIN entries b ON b.id = c.board_id
+         WHERE c.id = ?`,
+      )
+      .get(columnId) as { board_id: string; board_type: EntryType } | undefined;
     if (!col) {
       throw new DomainError(404, 'Column not found');
+    }
+    if (col.board_type === 'collection') {
+      throw new DomainError(400, 'Cannot delete a collection column');
     }
     db.prepare('DELETE FROM columns WHERE id = ?').run(columnId);
     reindexColumns(db, col.board_id);
@@ -484,6 +487,9 @@ export function createEntry(
 
     if (input.type === 'link' && !input.url) {
       throw new DomainError(400, 'URL is required for link entries');
+    }
+    if (input.type === 'link' && input.embedUrl && !isAllowedEmbedUrl(input.embedUrl)) {
+      throw new DomainError(400, 'Only YouTube and Vimeo embed URLs are supported');
     }
 
     const maxPos = db
@@ -603,6 +609,9 @@ export function updateEntry(
     }
 
     if (input.url !== undefined) {
+      if (entry.type === 'link' && !input.url) {
+        throw new DomainError(400, 'URL is required for link entries');
+      }
       db.prepare(`UPDATE entries SET url = ?, updated_at = datetime('now') WHERE id = ?`).run(
         input.url,
         entryId,
@@ -622,6 +631,9 @@ export function updateEntry(
     }
 
     if (input.embedUrl !== undefined) {
+      if (input.embedUrl && !isAllowedEmbedUrl(input.embedUrl)) {
+        throw new DomainError(400, 'Only YouTube and Vimeo embed URLs are supported');
+      }
       db.prepare(
         `UPDATE entries SET embed_url = ?, updated_at = datetime('now') WHERE id = ?`,
       ).run(input.embedUrl, entryId);
@@ -682,10 +694,9 @@ export function updateEntry(
       }
 
       const oldColumnId = entry.column_id!;
-      db.prepare(`UPDATE entries SET column_id = ?, updated_at = datetime('now') WHERE id = ?`).run(
-        destColumnId,
-        entryId,
-      );
+      if (oldColumnId !== destColumnId) {
+        db.prepare(`UPDATE entries SET column_id = ? WHERE id = ?`).run(destColumnId, entryId);
+      }
 
       const siblings = db
         .prepare('SELECT id FROM entries WHERE column_id = ? ORDER BY position ASC, created_at ASC')
@@ -701,10 +712,8 @@ export function updateEntry(
 
       withoutSelf.splice(targetPos, 0, { id: entryId });
 
-      const updatePos = db.prepare(
-        `UPDATE entries SET position = ?, updated_at = datetime('now') WHERE id = ?`,
-      );
-      withoutSelf.forEach((s, idx) => updatePos.run(idx, s.id));
+      const updatePos = db.prepare(`UPDATE entries SET position = ? WHERE id = ? AND position != ?`);
+      withoutSelf.forEach((s, idx) => updatePos.run(idx, s.id, idx));
 
       if (oldColumnId !== destColumnId) {
         reindexEntries(db, oldColumnId);

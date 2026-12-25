@@ -41,6 +41,7 @@
   let newPassword = $state('');
   let confirmPassword = $state('');
   let currentPassword = $state('');
+  let revokeTokenOnPasswordChange = $state(true);
   let showCurrentPassword = $state(false);
   let showNewPassword = $state(false);
   let savingAccount = $state(false);
@@ -84,6 +85,7 @@
         newPassword = '';
         confirmPassword = '';
         currentPassword = '';
+        revokeTokenOnPasswordChange = true;
         showCurrentPassword = false;
         showNewPassword = false;
         savingAccount = false;
@@ -227,11 +229,19 @@
 
     savingAccount = true;
     try {
-      const payload: { currentPassword: string; username?: string; newPassword?: string } = {
+      const payload: {
+        currentPassword: string;
+        username?: string;
+        newPassword?: string;
+        revokeApiToken?: boolean;
+      } = {
         currentPassword,
       };
       if (usernameChanged) payload.username = cleanUsername;
-      if (newPassword.length > 0) payload.newPassword = newPassword;
+      if (newPassword.length > 0) {
+        payload.newPassword = newPassword;
+        payload.revokeApiToken = revokeTokenOnPasswordChange;
+      }
 
       const res = await apiRequest<{ username: string }>('/api/auth/account', {
         method: 'PATCH',
@@ -242,12 +252,21 @@
       newPassword = '';
       confirmPassword = '';
       currentPassword = '';
+      const revokedTokenNote =
+        payload.newPassword && apiTokenStatus.hasToken && revokeTokenOnPasswordChange
+          ? ' Other sessions and the API token have been revoked.'
+          : payload.newPassword
+            ? ' Other sessions have been signed out.'
+            : '';
       accountSuccess =
         payload.username && payload.newPassword
-          ? 'Username and password updated.'
+          ? `Username and password updated.${revokedTokenNote}`
           : payload.newPassword
-            ? 'Password updated. Other sessions have been signed out.'
+            ? `Password updated.${revokedTokenNote}`
             : 'Username updated.';
+      if (payload.newPassword && revokeTokenOnPasswordChange) {
+        generatedToken = null;
+      }
       await onAccountUpdated?.(res.username);
     } catch (err) {
       accountError = err instanceof Error ? err.message : 'Failed to update account';
@@ -313,7 +332,13 @@
                   class="sr-only"
                 />
                 <span class="text-sm font-medium">{option.label}</span>
-                <span class="text-xs opacity-80">{option.description}</span>
+                <span
+                  class="text-xs {cardLayout === option.value
+                    ? 'text-[var(--accent)]'
+                    : 'text-[var(--text-secondary)]'}"
+                >
+                  {option.description}
+                </span>
               </label>
             {/each}
           </div>
@@ -341,7 +366,13 @@
                   class="sr-only"
                 />
                 <span class="text-sm font-medium">{option.label}</span>
-                <span class="text-xs opacity-80">{option.percent}</span>
+                <span
+                  class="text-xs {fontSize === option.value
+                    ? 'text-[var(--accent)]'
+                    : 'text-[var(--text-secondary)]'}"
+                >
+                  {option.percent}
+                </span>
               </label>
             {/each}
           </div>
@@ -455,6 +486,16 @@
               class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
             />
           </div>
+          {#if apiTokenStatus.hasToken}
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <input
+                type="checkbox"
+                bind:checked={revokeTokenOnPasswordChange}
+                class="h-3.5 w-3.5 rounded border-[var(--border)]"
+              />
+              Also revoke the browser extension bearer token
+            </label>
+          {/if}
         {/if}
 
         <div>

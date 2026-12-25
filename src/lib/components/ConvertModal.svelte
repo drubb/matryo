@@ -48,20 +48,26 @@
     });
   });
 
+  let wasOpen = false;
+
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
     if (open) {
-      error = '';
-      converting = false;
-      if (targetType === 'board') {
-        const preferred =
-          templates.find((t) => t.columns.length > 0) ?? templates[0] ?? null;
-        selectedTemplateId = preferred?.id ?? '';
+      if (!wasOpen) {
+        wasOpen = true;
+        error = '';
+        converting = false;
+        if (targetType === 'board') {
+          const preferred =
+            templates.find((t) => t.columns.length > 0) ?? templates[0] ?? null;
+          selectedTemplateId = preferred?.id ?? '';
+        }
       }
       if (!el.open) el.showModal();
-    } else if (el.open) {
-      el.close();
+    } else {
+      wasOpen = false;
+      if (el.open) el.close();
     }
   });
 

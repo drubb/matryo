@@ -247,6 +247,16 @@ async function main() {
       await page.keyboard.press('Escape');
       await new Promise((r) => setTimeout(r, 80));
 
+      // 3b. Settings modal
+      await page.evaluate(() => {
+        const btn = document.querySelector('button[title="Open settings"]');
+        btn?.click();
+      });
+      await new Promise((r) => setTimeout(r, 150));
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ settings modal (${theme})`);
+      await page.keyboard.press('Escape');
+      await new Promise((r) => setTimeout(r, 80));
+
       // 4. Nested sub-board
       await page.goto(`${ORIGIN}/boards/${seed.subBoardId}`, { waitUntil: 'networkidle0' });
       await page.evaluate((t) => {
@@ -264,6 +274,23 @@ async function main() {
       }, theme);
       await new Promise((r) => setTimeout(r, 80));
       totalViolations += await runAuditOnPage(page, pourBundle, `collection (${theme})`);
+
+      // 6. Mobile viewport + drawer
+      await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle0' });
+      await page.evaluate((t) => {
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', t);
+      }, theme);
+      await new Promise((r) => setTimeout(r, 80));
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ mobile (${theme})`);
+
+      await page.click('button[aria-label="Open boards sidebar"]');
+      await new Promise((r) => setTimeout(r, 150));
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ mobile drawer (${theme})`);
+      await page.keyboard.press('Escape');
+      await new Promise((r) => setTimeout(r, 80));
+      await page.setViewport({ width: 1440, height: 900 });
     }
 
     console.log(`\nTotal violations: ${totalViolations}\n`);

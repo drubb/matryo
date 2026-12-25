@@ -16,6 +16,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production \
     PORT=3000 \
+    BODY_SIZE_LIMIT=11M \
     DATABASE_PATH=/app/data/matryo.db
 
 COPY --from=builder /app/build ./build

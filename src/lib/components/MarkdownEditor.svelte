@@ -22,10 +22,12 @@
   let {
     id = 'md-editor',
     value = $bindable(''),
+    uploading = $bindable(false),
     placeholder = 'Write Markdown… Paste images directly, add ```code blocks```, or ```mermaid diagrams.',
   }: {
     id?: string;
     value: string;
+    uploading?: boolean;
     placeholder?: string;
   } = $props();
 
@@ -33,8 +35,12 @@
   let selectedLang = $state<string>('php');
   let textareaEl = $state<HTMLTextAreaElement | null>(null);
   let fileInputEl = $state<HTMLInputElement | null>(null);
-  let uploading = $state(false);
+  let activeUploads = $state(0);
   let uploadError = $state('');
+
+  $effect(() => {
+    uploading = activeUploads > 0;
+  });
 
   onMount(() => {
     if (window.innerWidth < 768) {
@@ -123,13 +129,15 @@
   }
 
   function handleKeyDown(e: KeyboardEvent) {
-    if (e.key !== 'Tab') return;
+    // Allow Tab / Shift+Tab to move focus normally (WCAG 2.1.2).
+    // Support Ctrl/Cmd + ] and [ for indent/outdent without trapping Tab.
+    if (!(e.ctrlKey || e.metaKey) || (e.key !== ']' && e.key !== '[')) return;
     const el = textareaEl;
     if (!el) return;
     e.preventDefault();
     const start = el.selectionStart;
     const end = el.selectionEnd;
-    if (e.shiftKey) {
+    if (e.key === '[') {
       const lineStart = value.lastIndexOf('\n', start - 1) + 1;
       const chunk = value.slice(lineStart, end);
       const outdented = chunk.replace(/^ {1,2}/gm, '');
@@ -172,7 +180,7 @@
   }
 
   async function uploadImage(file: File) {
-    uploading = true;
+    activeUploads += 1;
     uploadError = '';
     const token = `![Uploading ${file.name || 'image'}…]()`;
     insertAtCursor(token);
@@ -194,7 +202,7 @@
       value = value.replace(token, '');
       uploadError = err instanceof Error ? err.message : 'Image upload failed';
     } finally {
-      uploading = false;
+      activeUploads = Math.max(0, activeUploads - 1);
     }
   }
 

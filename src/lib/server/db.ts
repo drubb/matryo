@@ -187,20 +187,31 @@ export function migrateAndSeed(db: DatabaseSync): void {
       !entriesMeta.sql.includes("'collection'") ||
       !entriesMeta.sql.includes('embed_url'))
   ) {
-    const hasLinkCols = entriesMeta.sql.includes('embed_url');
+    const existingCols = new Set(
+      (db.prepare('PRAGMA table_info(entries)').all() as Array<{ name: string }>).map(
+        (c) => c.name,
+      ),
+    );
+    const copyCols = [
+      'id',
+      'column_id',
+      'type',
+      'title',
+      'description',
+      'position',
+      'url',
+      'preview_image',
+      'site_name',
+      'embed_url',
+      'is_favorite',
+      'created_at',
+      'updated_at',
+    ].filter((c) => existingCols.has(c));
+    const colList = copyCols.join(', ');
+
     db.exec('PRAGMA foreign_keys = OFF;');
     try {
-      // Idempotent migration adding is_favorite to existing entries & columns tables
-  const entryCols = db.prepare('PRAGMA table_info(entries)').all() as Array<{ name: string }>;
-  if (!entryCols.some((c) => c.name === 'is_favorite')) {
-    db.exec('ALTER TABLE entries ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;');
-  }
-  const colCols = db.prepare('PRAGMA table_info(columns)').all() as Array<{ name: string }>;
-  if (!colCols.some((c) => c.name === 'is_favorite')) {
-    db.exec('ALTER TABLE columns ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;');
-  }
-
-  withTransaction(db, () => {
+      withTransaction(db, () => {
         db.exec(`
           CREATE TABLE entries_new (
             id TEXT PRIMARY KEY,
@@ -221,13 +232,8 @@ export function migrateAndSeed(db: DatabaseSync): void {
               (id != 'root' AND column_id IS NOT NULL)
             )
           );
-          ${
-            hasLinkCols
-              ? `INSERT INTO entries_new (id, column_id, type, title, description, position, url, preview_image, site_name, embed_url, created_at, updated_at)
-                 SELECT id, column_id, type, title, description, position, url, preview_image, site_name, embed_url, created_at, updated_at FROM entries;`
-              : `INSERT INTO entries_new (id, column_id, type, title, description, position, created_at, updated_at)
-                 SELECT id, column_id, type, title, description, position, created_at, updated_at FROM entries;`
-          }
+          INSERT INTO entries_new (${colList})
+            SELECT ${colList} FROM entries;
           DROP TABLE entries;
           ALTER TABLE entries_new RENAME TO entries;
           CREATE INDEX IF NOT EXISTS idx_entries_column_pos ON entries(column_id, position);

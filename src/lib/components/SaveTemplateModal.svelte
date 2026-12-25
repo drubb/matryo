@@ -31,17 +31,23 @@
     });
   });
 
+  let wasOpen = false;
+
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
     if (open) {
-      name = boardTitle;
-      description = '';
-      error = '';
-      saving = false;
+      if (!wasOpen) {
+        wasOpen = true;
+        name = boardTitle;
+        description = '';
+        error = '';
+        saving = false;
+      }
       if (!el.open) el.showModal();
-    } else if (el.open) {
-      el.close();
+    } else {
+      wasOpen = false;
+      if (el.open) el.close();
     }
   });
 

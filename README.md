@@ -60,7 +60,8 @@ Copy [.env.example](.env.example) to `.env` for production configuration:
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port for production (`node build`). Dev server uses Vite's default `5173`. |
-| `ORIGIN` | `http://localhost:3000` | Public origin URL used by `@sveltejs/adapter-node` for CSRF/origin checks. |
+| `ORIGIN` | *(required in prod)* | Public origin URL used by `@sveltejs/adapter-node` for CSRF/origin checks (e.g. `http://localhost:3000` or `https://your-domain.example`). Without it, adapter-node assumes HTTPS and rejects plain HTTP sign-in requests. |
+| `BODY_SIZE_LIMIT` | `512K` (`11M` in Docker) | Max request body size for `@sveltejs/adapter-node`. Set to `11M` when running `node build` directly so image uploads up to 10 MB succeed. |
 | `DATABASE_PATH` | `./data/matryo.db` | Path to the SQLite database file (uploads are stored in an `uploads/` sibling directory). |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS. |
 | `MATRYO_USERNAME` | *(unset)* | Optional: pre-seed the single account username on first startup. |
@@ -120,9 +121,9 @@ The Manifest V3 Chrome extension lives in [`extension/`](extension/).
 
 - Passwords are stored as salted **Argon2id** hashes (`$argon2id$v=19$m=65536,t=3,p=1$…`) and verified with `crypto.timingSafeEqual`. Legacy `scrypt` hashes are transparently upgraded on login.
 - Session tokens and API bearer tokens are stored only as SHA-256 hashes in SQLite; bearer tokens are displayed once on creation and cannot mint or revoke tokens.
-- Changing the password revokes all other active sessions.
+- Changing the password revokes all other active sessions and (by default) the API bearer token.
 - Login and password-change endpoints are rate-limited (10 failed attempts / 15 min per IP, in memory).
-- Built-in link preview fetching blocks private/non-HTTP(S) targets and caps downloaded HTML size.
+- Built-in link preview fetching blocks private/reserved IPv4/IPv6 addresses, validates every redirect hop, pins resolved IPs, and caps downloaded HTML size.
 
 ## Project Structure
 

@@ -2,8 +2,8 @@
   import { Columns3, FileText, LayoutGrid, Link2, LoaderCircle, RefreshCw, Trash2, X } from '@lucide/svelte';
   import type { BoardTreeNode, EntryType, LinkPreview } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
-  import { attachLightDismissFallback } from '#lib/dialog.js';
   import { collectMoveBoardOptions } from '#lib/dnd.js';
+  import { deriveEmbedUrl } from '#lib/url.js';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
   import MarkdownEditor from './MarkdownEditor.svelte';
 
@@ -57,6 +57,7 @@
   let title = $state('');
   let description = $state('');
   let linkUrl = $state('');
+  let metadataSourceUrl = $state('');
   let previewImage = $state<string | null>(null);
   let siteName = $state<string | null>(null);
   let embedUrl = $state<string | null>(null);
@@ -64,40 +65,105 @@
   let targetColumnId = $state('');
   let targetPosition = $state('0');
   let fetching = $state(false);
+  let uploading = $state(false);
   let saving = $state(false);
   let error = $state('');
+  let confirmingDiscard = $state(false);
+  let pendingPreviewText = $state<{ title: string; description: string } | null>(null);
+  let initialSnapshot = $state('');
+  let wasOpen = false;
 
   const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
+  function makeSnapshot(): string {
+    return JSON.stringify({
+      title,
+      description,
+      linkUrl: linkUrl.trim(),
+      previewImage,
+      siteName,
+      embedUrl,
+      targetBoardId,
+      targetColumnId,
+      targetPosition,
+    });
+  }
+
+  let isDirty = $derived(open && initialSnapshot !== '' && makeSnapshot() !== initialSnapshot);
+
+  function closeImmediately() {
+    confirmingDiscard = false;
+    dialogEl?.close();
+  }
+
+  function requestClose() {
+    if (isDirty) {
+      confirmingDiscard = true;
+      return;
+    }
+    closeImmediately();
+  }
+
+  // Always use pointer-based backdrop dismissal so unsaved edits can be confirmed
+  // before closing (native closedby="any" bypasses cancel in some browsers).
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
-    return attachLightDismissFallback(el, () => {
-      if (el.open) el.close();
-    });
+    const isOutside = (e: PointerEvent): boolean => {
+      const r = el.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e) && el.open) {
+        requestClose();
+      }
+      pressedOutside = false;
+    };
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointerup', onPointerUp);
+    return () => {
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointerup', onPointerUp);
+    };
   });
 
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
     if (open && entry) {
-      title = entry.title;
-      description = entry.description;
-      linkUrl = entry.url ?? '';
-      previewImage = entry.previewImage ?? null;
-      siteName = entry.siteName ?? null;
-      embedUrl = entry.embedUrl ?? null;
-      targetBoardId = currentBoardId;
-      targetColumnId = currentColumnId ?? '';
-      targetPosition = String(currentIndex);
-      error = '';
-      saving = false;
-      fetching = false;
+      if (!wasOpen) {
+        wasOpen = true;
+        title = entry.title;
+        description = entry.description;
+        linkUrl = entry.url ?? '';
+        metadataSourceUrl = (entry.url ?? '').trim();
+        previewImage = entry.previewImage ?? null;
+        siteName = entry.siteName ?? null;
+        embedUrl = entry.embedUrl ?? null;
+        targetBoardId = currentBoardId;
+        targetColumnId = currentColumnId ?? '';
+        targetPosition = String(currentIndex);
+        error = '';
+        saving = false;
+        fetching = false;
+        uploading = false;
+        confirmingDiscard = false;
+        pendingPreviewText = null;
+        initialSnapshot = makeSnapshot();
+      }
       if (!el.open) {
         el.showModal();
       }
-    } else if ((!open || !entry) && el.open) {
-      el.close();
+    } else {
+      wasOpen = false;
+      confirmingDiscard = false;
+      if (el.open) {
+        el.close();
+      }
     }
   });
 
@@ -148,9 +214,27 @@
     }
   }
 
+  function handleDialogCancel(e: Event) {
+    if (isDirty) {
+      e.preventDefault();
+      confirmingDiscard = true;
+    }
+  }
+
   function handleDialogClose() {
     if (dialogEl) dialogEl.returnValue = '';
+    confirmingDiscard = false;
     onClose();
+  }
+
+  function handleLinkUrlInput() {
+    const cleanUrl = linkUrl.trim();
+    if (cleanUrl !== metadataSourceUrl) {
+      previewImage = null;
+      siteName = null;
+      embedUrl = cleanUrl ? deriveEmbedUrl(cleanUrl) : null;
+      pendingPreviewText = null;
+    }
   }
 
   async function refreshPreview() {
@@ -158,16 +242,36 @@
     if (!cleanUrl || fetching) return;
     fetching = true;
     error = '';
+    pendingPreviewText = null;
     try {
       const preview = await apiRequest<LinkPreview>('/api/links/preview', {
         method: 'POST',
         body: JSON.stringify({ url: cleanUrl }),
       });
-      title = preview.title;
-      description = preview.description;
-      previewImage = preview.previewImage;
-      siteName = preview.siteName;
-      embedUrl = preview.embedUrl;
+      const urlChanged = cleanUrl !== metadataSourceUrl;
+      metadataSourceUrl = cleanUrl;
+
+      // Preserve existing user-authored title & description by default; fill only empty fields.
+      const nextTitle = title.trim() ? title : preview.title;
+      const nextDesc = description.trim() ? description : preview.description;
+      const titleDiffers = Boolean(title.trim()) && preview.title && preview.title !== title.trim();
+      const descDiffers =
+        Boolean(description.trim()) &&
+        Boolean(preview.description) &&
+        preview.description !== description.trim();
+
+      title = nextTitle;
+      description = nextDesc;
+      if (titleDiffers || descDiffers) {
+        pendingPreviewText = {
+          title: preview.title || title,
+          description: preview.description || description,
+        };
+      }
+
+      previewImage = urlChanged ? preview.previewImage : (preview.previewImage ?? previewImage);
+      siteName = urlChanged ? preview.siteName : (preview.siteName ?? siteName);
+      embedUrl = urlChanged ? preview.embedUrl : (preview.embedUrl ?? deriveEmbedUrl(cleanUrl));
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to refresh preview';
     } finally {
@@ -175,8 +279,16 @@
     }
   }
 
+  function applyPendingPreviewText() {
+    if (!pendingPreviewText) return;
+    if (pendingPreviewText.title) title = pendingPreviewText.title;
+    description = pendingPreviewText.description;
+    pendingPreviewText = null;
+  }
+
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
+    if (uploading) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       error = 'Title is required';
@@ -200,10 +312,12 @@
         description,
       };
       if (entry?.type === 'link') {
-        patch.url = linkUrl.trim();
-        patch.previewImage = previewImage;
-        patch.siteName = siteName;
-        patch.embedUrl = embedUrl;
+        const cleanUrl = linkUrl.trim();
+        const urlMatchesMetadata = cleanUrl === metadataSourceUrl;
+        patch.url = cleanUrl;
+        patch.previewImage = urlMatchesMetadata ? previewImage : null;
+        patch.siteName = urlMatchesMetadata ? siteName : null;
+        patch.embedUrl = urlMatchesMetadata ? embedUrl : deriveEmbedUrl(cleanUrl);
       }
       if (entry && !entry.isRoot && entry.id !== currentBoardId) {
         if (!isSameBoard) {
@@ -231,7 +345,7 @@
         }
       }
       await onSave(patch);
-      dialogEl?.close();
+      closeImmediately();
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to save changes';
     } finally {
@@ -244,9 +358,10 @@
 <dialog
   bind:this={dialogEl}
   aria-labelledby={headingId}
+  oncancel={handleDialogCancel}
   onclose={handleDialogClose}
   class={entry?.type === 'card' ? 'dialog-wide' : ''}
-  {...({ closedby: 'any' } as Record<string, string>)}
+  {...({ closedby: 'closerequest' } as Record<string, string>)}
 >
   {#if entry}
     <form onsubmit={handleSubmit} class="flex flex-col">
@@ -295,7 +410,7 @@
         </div>
         <button
           type="button"
-          onclick={() => dialogEl?.close()}
+          onclick={requestClose}
           aria-label="Close dialog"
           title="Close dialog"
           class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
@@ -315,6 +430,7 @@
                 id="entry-url"
                 type="url"
                 bind:value={linkUrl}
+                oninput={handleLinkUrlInput}
                 required
                 placeholder="https://…"
                 class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
@@ -323,7 +439,7 @@
                 type="button"
                 onclick={refreshPreview}
                 disabled={fetching || !linkUrl.trim()}
-                title="Refresh metadata"
+                title="Refresh metadata (fills empty fields without overwriting your text)"
                 class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
               >
                 {#if fetching}
@@ -334,6 +450,21 @@
                 Refresh
               </button>
             </div>
+            {#if pendingPreviewText}
+              <div
+                role="status"
+                class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]"
+              >
+                <span>Metadata refreshed. Your existing title and description were kept.</span>
+                <button
+                  type="button"
+                  onclick={applyPendingPreviewText}
+                  class="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
+                >
+                  Apply fetched text
+                </button>
+              </div>
+            {/if}
           </div>
 
           <div class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
@@ -375,7 +506,7 @@
             {entry.type === 'card' ? 'Description (Markdown)' : 'Description'}
           </label>
           {#if entry.type === 'card'}
-            <MarkdownEditor id="entry-description" bind:value={description} />
+            <MarkdownEditor id="entry-description" bind:value={description} bind:uploading />
           {:else}
             <textarea
               id="entry-description"
@@ -477,42 +608,62 @@
       </div>
 
       <div
-        class="flex items-center justify-between border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
+        class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
       >
-        <div class="flex items-center gap-1">
-          {#if !entry.isRoot && onDelete}
+        {#if confirmingDiscard}
+          <p class="text-sm font-medium text-[var(--text-primary)]">Discard unsaved changes?</p>
+          <div class="flex items-center gap-2">
             <button
               type="button"
-              onclick={() => {
-                if (entry) {
-                  dialogEl?.close();
-                  onDelete(entry);
-                }
-              }}
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
-              title={`Delete ${entry.type}`}
+              onclick={() => (confirmingDiscard = false)}
+              class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
             >
-              <Trash2 class="h-4 w-4" />
-              Delete
+              Keep editing
             </button>
-          {/if}
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            onclick={() => dialogEl?.close()}
-            class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
+            <button
+              type="button"
+              onclick={closeImmediately}
+              class="cursor-pointer rounded-lg bg-[var(--danger)] px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
+            >
+              Discard
+            </button>
+          </div>
+        {:else}
+          <div class="flex items-center gap-1">
+            {#if !entry.isRoot && onDelete}
+              <button
+                type="button"
+                onclick={() => {
+                  if (entry) {
+                    closeImmediately();
+                    onDelete(entry);
+                  }
+                }}
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
+                title={`Delete ${entry.type}`}
+              >
+                <Trash2 class="h-4 w-4" />
+                Delete
+              </button>
+            {/if}
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick={requestClose}
+              class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploading}
+              class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
+            >
+              {uploading ? 'Uploading…' : saving ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        {/if}
       </div>
     </form>
   {/if}

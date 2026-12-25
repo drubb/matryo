@@ -238,7 +238,7 @@
             aria-label={`Drag ${entry.type} ${entry.title}`}
             aria-pressed={isKeyboardDragging}
             title="Drag to move, or press Enter/Space and use arrow keys"
-            class="-mt-0.5 -ml-1.5 inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {isKeyboardDragging
+            class="-mt-0.5 -ml-1.5 inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {isKeyboardDragging
               ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
               : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
           >
@@ -385,7 +385,7 @@
         </div>
 
         <div
-          class="absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+          class="absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"
         >
           {#if onToggleFavorite}
             <button
@@ -399,7 +399,7 @@
                 : `Add ${entry.title} to favorites`}
               aria-pressed={Boolean(entry.isFavorite)}
               title={entry.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] {entry.isFavorite
+              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.isFavorite
                 ? 'text-[var(--star)]'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
             >
@@ -414,7 +414,7 @@
             }}
             aria-label={`Edit ${entry.type} ${entry.title}`}
             title={`Edit ${entry.type}`}
-            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
           >
             <Pencil class="h-3.5 w-3.5" />
           </button>
@@ -426,7 +426,7 @@
             }}
             aria-label={`Delete ${entry.type} ${entry.title}`}
             title={`Delete ${entry.type}`}
-            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
           >
             <Trash2 class="h-3.5 w-3.5" />
           </button>

@@ -2,9 +2,30 @@ import { json, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getDb } from '#lib/server/db.js';
 import { getSessionUser, getUserByApiToken, SESSION_COOKIE_NAME } from '#lib/server/auth.js';
+import { scheduleUploadCleanup } from '#lib/server/uploads.js';
 
 const PUBLIC_API_PATHS = new Set(['/api/auth/status', '/api/auth/setup', '/api/auth/login']);
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+if (process.env.NODE_ENV === 'production' && !process.env.ORIGIN?.trim()) {
+  console.warn(
+    '[matryo] ORIGIN environment variable is not set. Set ORIGIN (e.g. https://your-domain.example or http://localhost:3000) so CSRF/origin checks work properly, especially over plain HTTP.',
+  );
+}
+
+function applySecurityHeaders(response: Response): Response {
+  const headers = response.headers;
+  if (!headers.has('X-Content-Type-Options')) {
+    headers.set('X-Content-Type-Options', 'nosniff');
+  }
+  if (!headers.has('Referrer-Policy')) {
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  }
+  if (!headers.has('X-Frame-Options')) {
+    headers.set('X-Frame-Options', 'SAMEORIGIN');
+  }
+  return response;
+}
 
 function extractBearerToken(header: string | null): string | undefined {
   if (!header) return undefined;
@@ -14,6 +35,7 @@ function extractBearerToken(header: string | null): string | undefined {
 
 export const handle: Handle = async ({ event, resolve }) => {
   const db = getDb();
+  scheduleUploadCleanup(db);
   const rawToken = event.cookies.get(SESSION_COOKIE_NAME);
   const session = getSessionUser(db, rawToken);
 
@@ -35,14 +57,16 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (pathname.startsWith('/api/') && MUTATING_METHODS.has(event.request.method)) {
     const origin = event.request.headers.get('origin');
     if (origin && origin !== event.url.origin && !origin.startsWith('chrome-extension://')) {
-      return json({ error: 'Forbidden cross-origin request' }, { status: 403 });
+      return applySecurityHeaders(
+        json({ error: 'Forbidden cross-origin request' }, { status: 403 }),
+      );
     }
   }
 
   // Protect API routes
   if (pathname.startsWith('/api/') && !PUBLIC_API_PATHS.has(pathname)) {
     if (!event.locals.user) {
-      return json({ error: 'Authentication required' }, { status: 401 });
+      return applySecurityHeaders(json({ error: 'Authentication required' }, { status: 401 }));
     }
   }
 
@@ -52,5 +76,5 @@ export const handle: Handle = async ({ event, resolve }) => {
     throw redirect(303, '/login');
   }
 
-  return resolve(event);
+  return applySecurityHeaders(await resolve(event));
 };

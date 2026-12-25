@@ -341,14 +341,14 @@
 
       <label
         class="inline-flex cursor-pointer items-center gap-1.5 px-0.5 text-xs text-[var(--text-secondary)]"
-        title="Strips tracking and query parameters on save (keeps YouTube video ID ?v=...)"
+        title="Strips known tracking parameters (utm_*, fbclid, gclid, etc.) while keeping functional parameters like ?id=... or ?v=..."
       >
         <input
           type="checkbox"
           bind:checked={removeQueryParams}
           class="h-3.5 w-3.5 rounded border-[var(--border)]"
         />
-        Remove query parameters
+        Remove tracking parameters
       </label>
 
       {#if previewImage}

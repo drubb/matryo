@@ -29,6 +29,7 @@
     FontSizePreference,
   } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
+  import { attachLightDismissFallback } from '#lib/dialog.js';
   import { applyFontSize } from '#lib/font-size.js';
   import { applyCardLayout } from '#lib/card-layout.js';
   import {
@@ -67,7 +68,26 @@
 
   let sidebarOpen = $state(true);
   let mobileMenuOpen = $state(false);
+  let mobileDrawerEl = $state<HTMLDialogElement | null>(null);
   let templatesOpen = $state(false);
+
+  $effect(() => {
+    const el = mobileDrawerEl;
+    if (!el) return;
+    return attachLightDismissFallback(el, () => {
+      if (el.open) el.close();
+    });
+  });
+
+  $effect(() => {
+    const el = mobileDrawerEl;
+    if (!el) return;
+    if (mobileMenuOpen && !el.open) {
+      el.showModal();
+    } else if (!mobileMenuOpen && el.open) {
+      el.close();
+    }
+  });
   let settingsOpen = $state(false);
   let searchQuery = $state('');
   let sidebarDropTarget = $state<SidebarDropTarget | null>(null);
@@ -755,33 +775,32 @@
   {/if}
 
   <!-- Mobile Sidebar Drawer -->
-  {#if mobileMenuOpen}
-    <div class="fixed inset-0 z-40 flex md:hidden">
-      <button
-        type="button"
-        aria-label="Close navigation menu"
-        onclick={() => (mobileMenuOpen = false)}
-        class="fixed inset-0 bg-black/45"
-      ></button>
-      <aside
-        aria-label="Mobile boards navigation"
-        class="relative z-10 flex w-64 max-w-[85vw] flex-col border-r border-[var(--border)] bg-[var(--bg-sidebar)] shadow-xl"
-      >
-        <div class="flex h-14 items-center justify-between border-b border-[var(--border)] px-4">
-          <div class="flex items-center gap-2.5">
-            <MatryoLogo size={26} />
-            <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Matryo</span>
-          </div>
-          <button
-            type="button"
-            onclick={() => (mobileMenuOpen = false)}
-            aria-label="Close sidebar"
-            title="Close sidebar"
-            class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
-          >
-            <X class="h-4 w-4" />
-          </button>
+  <!-- svelte-ignore a11y_autofocus -->
+  <dialog
+    bind:this={mobileDrawerEl}
+    id="mobile-nav-drawer"
+    aria-label="Mobile boards navigation"
+    onclose={() => (mobileMenuOpen = false)}
+    class="mobile-drawer md:hidden"
+    {...({ closedby: 'any' } as Record<string, string>)}
+  >
+    <div class="flex h-full flex-col">
+      <div class="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] px-4">
+        <div class="flex items-center gap-2.5">
+          <MatryoLogo size={26} />
+          <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Matryo</span>
         </div>
+        <button
+          type="button"
+          autofocus
+          onclick={() => (mobileMenuOpen = false)}
+          aria-label="Close sidebar"
+          title="Close sidebar"
+          class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+        >
+          <X class="h-4 w-4" />
+        </button>
+      </div>
         <div class="border-b border-[var(--border)] px-3 py-2.5">
           <div class="relative">
             <Search
@@ -925,9 +944,8 @@
             </span>
           </button>
         </div>
-      </aside>
-    </div>
-  {/if}
+      </div>
+    </dialog>
 
   <!-- Main Workspace Area -->
   <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -955,6 +973,8 @@
           type="button"
           onclick={() => (mobileMenuOpen = true)}
           aria-label="Open boards sidebar"
+          aria-controls="mobile-nav-drawer"
+          aria-expanded={mobileMenuOpen}
           title="Open boards sidebar"
           class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] md:hidden"
         >

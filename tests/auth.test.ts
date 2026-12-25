@@ -120,7 +120,10 @@ describe('single-user auth', () => {
     expect(getSessionUser(db, currentRaw)?.user.username).toBe('Alice2');
     expect(getSessionUser(db, otherRaw)?.user.username).toBe('Alice2');
 
-    // Updating password invalidates other sessions while keeping the current session alive
+    // Updating password invalidates other sessions AND revokes API token by default
+    const apiToken = generateApiToken(db);
+    expect(getUserByApiToken(db, apiToken.token)).toEqual({ id: 1, username: 'Alice2' });
+
     updateUserAccount(
       db,
       user.id,
@@ -135,6 +138,19 @@ describe('single-user auth', () => {
     });
     expect(getSessionUser(db, currentRaw)?.user.username).toBe('Alice2');
     expect(getSessionUser(db, otherRaw)).toBeNull();
+    expect(getUserByApiToken(db, apiToken.token)).toBeNull();
+    expect(getApiTokenStatus(db)).toEqual({ hasToken: false, createdAt: null });
+
+    // Caller can explicitly opt out of revoking the API token on password change
+    const keptToken = generateApiToken(db);
+    updateUserAccount(
+      db,
+      user.id,
+      'brand-new-secret-pass',
+      { newPassword: 'third-secret-pass-ok', revokeApiToken: false },
+      currentHash,
+    );
+    expect(getUserByApiToken(db, keptToken.token)).toEqual({ id: 1, username: 'Alice2' });
   });
 
   it('transparently upgrades legacy scrypt hashes to argon2id on login', () => {

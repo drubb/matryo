@@ -151,8 +151,24 @@ export interface MarkdownSummary {
 }
 
 export function summarizeMarkdown(source: string): MarkdownSummary {
-  const hasMermaid = /```mermaid\b/i.test(source);
-  const hasCode = /```(?!mermaid\b)/i.test(source);
+  let hasMermaid = false;
+  let hasCode = false;
+  let inFence = false;
+  for (const line of source.split(/\r?\n/)) {
+    const match = /^[ \t]*```([^\n`]*)/.exec(line);
+    if (!match) continue;
+    if (!inFence) {
+      inFence = true;
+      const lang = match[1].trim().split(/[\s{]+/)[0]?.toLowerCase() ?? '';
+      if (lang === 'mermaid') {
+        hasMermaid = true;
+      } else {
+        hasCode = true;
+      }
+    } else {
+      inFence = false;
+    }
+  }
   const imageMatches = [...source.matchAll(/!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)];
   const firstImageRaw = imageMatches[0]?.[1] ?? null;
   const firstImageUrl =

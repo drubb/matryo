@@ -37,6 +37,7 @@ export const PATCH: RequestHandler = async ({ request, locals, getClientAddress 
         {
           username: body.username,
           newPassword: body.newPassword,
+          revokeApiToken: body.revokeApiToken,
         },
         locals.sessionTokenHash,
       );

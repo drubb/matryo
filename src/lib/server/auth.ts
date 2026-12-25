@@ -87,7 +87,7 @@ export function updateUserAccount(
   db: DatabaseSync,
   userId: number,
   currentPassword: string,
-  patch: { username?: string; newPassword?: string },
+  patch: { username?: string; newPassword?: string; revokeApiToken?: boolean },
   keepSessionTokenHash: string | null = null,
 ): SessionUser {
   return withTransaction(db, () => {
@@ -123,6 +123,12 @@ export function updateUserAccount(
         );
       } else {
         db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+      }
+
+      // Revoke the API bearer token on password change unless explicitly opted out
+      if (patch.revokeApiToken !== false) {
+        db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_API_TOKEN_HASH);
+        db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_API_TOKEN_CREATED_AT);
       }
     } else if (needsPasswordRehash(row.password_hash)) {
       db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
@@ -275,7 +281,24 @@ export function clearSessionCookie(cookies: Cookies): void {
 // Simple in-memory login rate limiter (10 failed attempts per IP per 15 min)
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 10;
+const RATE_MAX_KEYS = 10_000;
 const failedAttempts = new Map<string, number[]>();
+
+function pruneFailedAttempts(now: number): void {
+  for (const [k, timestamps] of failedAttempts) {
+    const recent = timestamps.filter((ts) => now - ts < RATE_WINDOW_MS);
+    if (recent.length === 0) {
+      failedAttempts.delete(k);
+    } else if (recent.length !== timestamps.length) {
+      failedAttempts.set(k, recent);
+    }
+  }
+  while (failedAttempts.size >= RATE_MAX_KEYS) {
+    const oldestKey = failedAttempts.keys().next().value;
+    if (oldestKey === undefined) break;
+    failedAttempts.delete(oldestKey);
+  }
+}
 
 export function isLoginRateLimited(key: string, now = Date.now()): boolean {
   const recent = (failedAttempts.get(key) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
@@ -288,8 +311,12 @@ export function isLoginRateLimited(key: string, now = Date.now()): boolean {
 }
 
 export function recordFailedLogin(key: string, now = Date.now()): void {
+  if (failedAttempts.size >= RATE_MAX_KEYS && !failedAttempts.has(key)) {
+    pruneFailedAttempts(now);
+  }
   const recent = (failedAttempts.get(key) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
   recent.push(now);
+  failedAttempts.delete(key);
   failedAttempts.set(key, recent);
 }
 

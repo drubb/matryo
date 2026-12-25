@@ -1,12 +1,18 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
-import { openDatabase, ROOT_BOARD_ID } from '../src/lib/server/db.js';
+import { migrateAndSeed, openDatabase, ROOT_BOARD_ID } from '../src/lib/server/db.js';
 import { createEntry, findLinksByUrl, getBoardDetail } from '../src/lib/server/boards.js';
 import { getPublicSettings, updateSettings } from '../src/lib/server/settings.js';
 import {
   extractYouTubeEmbedUrl,
   fetchBuiltinPreview,
+  isPrivateIp,
   parseOpenGraphHtml,
 } from '../src/lib/server/link-preview.js';
+import { cleanupOrphanedUploads } from '../src/lib/server/uploads.js';
 import { stripQueryParams } from '../src/lib/url.js';
 
 describe('link entries, settings, and previews', () => {
@@ -118,16 +124,150 @@ describe('link entries, settings, and previews', () => {
     expect(preview.previewImage).toBe('https://example.com/social/cover.jpg?itok=123');
   });
 
-  it('strips query parameters while preserving YouTube video IDs', () => {
+  it('strips only tracking query parameters while preserving functional parameters', () => {
     expect(
-      stripQueryParams('https://example.com/article?utm_source=feedly&ref=abc#section'),
-    ).toBe('https://example.com/article#section');
+      stripQueryParams('https://example.com/article?utm_source=feedly&ref=abc&page=2#section'),
+    ).toBe('https://example.com/article?page=2#section');
+    expect(stripQueryParams('https://news.ycombinator.com/item?id=12345&utm_medium=email')).toBe(
+      'https://news.ycombinator.com/item?id=12345',
+    );
     expect(
       stripQueryParams('https://www.youtube.com/watch?v=QFw4BCvtd1Q&feature=youtu.be&t=30'),
-    ).toBe('https://www.youtube.com/watch?v=QFw4BCvtd1Q');
+    ).toBe('https://www.youtube.com/watch?v=QFw4BCvtd1Q&t=30');
     expect(stripQueryParams('https://youtu.be/QFw4BCvtd1Q?si=tracking')).toBe(
       'https://youtu.be/QFw4BCvtd1Q',
     );
+  });
+
+  it('distinguishes links with different functional query parameters in duplicate lookup', () => {
+    const db = openDatabase(':memory:');
+    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    createEntry(db, root.columns[0].id, {
+      type: 'link',
+      title: 'HN Post 1',
+      url: 'https://news.ycombinator.com/item?id=1',
+    });
+
+    expect(findLinksByUrl(db, 'https://news.ycombinator.com/item?id=1&utm_source=rss')).toHaveLength(1);
+    expect(findLinksByUrl(db, 'https://news.ycombinator.com/item?id=2')).toEqual([]);
+  });
+
+  it('preserves apostrophes in double-quoted Open Graph values and ignores out-of-range HTML entities', () => {
+    const html = `
+      <html>
+        <head>
+          <meta property="og:title" content="It's a test — don't stop now" />
+          <meta property="og:description" content="Bad ref: &#99999999999; &#xFFFFFFFF; and good: &#65;" />
+          <meta property='twitter:site' content='O"Reilly' />
+        </head>
+      </html>
+    `;
+    const preview = parseOpenGraphHtml('https://example.com/post', html);
+    expect(preview.title).toBe("It's a test — don't stop now");
+    expect(preview.description).toBe('Bad ref:   and good: A');
+  });
+
+  it('blocks private, reserved, benchmarking, NAT64, and 6to4 private IP ranges', () => {
+    expect(isPrivateIp('127.0.0.1')).toBe(true);
+    expect(isPrivateIp('198.18.0.1')).toBe(true);
+    expect(isPrivateIp('198.19.255.254')).toBe(true);
+    expect(isPrivateIp('224.0.0.1')).toBe(true);
+    expect(isPrivateIp('240.0.0.1')).toBe(true);
+    expect(isPrivateIp('192.0.2.1')).toBe(true);
+    expect(isPrivateIp('64:ff9b::127.0.0.1')).toBe(true);
+    expect(isPrivateIp('64:ff9b:1::1')).toBe(true);
+    expect(isPrivateIp('::ffff:7f00:1')).toBe(true);
+    expect(isPrivateIp('2002:7f00:1::1')).toBe(true);
+    expect(isPrivateIp('2001:db8::1')).toBe(true);
+    expect(isPrivateIp('ff02::1')).toBe(true);
+    expect(isPrivateIp('93.184.216.34')).toBe(false);
+    expect(isPrivateIp('2606:2800:220:1:248:1893:25c8:1946')).toBe(false);
+  });
+
+  it('blocks redirects to private addresses when checking hops', async () => {
+    const redirectFetch = vi.fn().mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'http://127.0.0.1:8080/secret' },
+      }),
+    );
+    await expect(
+      fetchBuiltinPreview('http://93.184.216.34/start', redirectFetch, false),
+    ).rejects.toThrow(/Local\/private URLs/);
+    expect(redirectFetch).toHaveBeenCalledTimes(1);
+    expect(redirectFetch).toHaveBeenCalledWith(
+      'http://93.184.216.34/start',
+      expect.objectContaining({ redirect: 'manual' }),
+    );
+  });
+
+  it('cleans up orphaned uploads older than maxAgeMs while keeping referenced files', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'matryo-uploads-'));
+    try {
+      const db = openDatabase(':memory:');
+      const root = getBoardDetail(db, ROOT_BOARD_ID);
+      const keepName = '11111111-1111-1111-1111-111111111111.png';
+      const oldOrphan = '22222222-2222-2222-2222-222222222222.png';
+      const freshOrphan = '33333333-3333-3333-3333-333333333333.png';
+
+      createEntry(db, root.columns[0].id, {
+        type: 'card',
+        title: 'Has image',
+        description: `![pic](/api/uploads/${keepName})`,
+      });
+
+      const oldTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
+      await fs.writeFile(path.join(tmpDir, keepName), 'keep');
+      await fs.utimes(path.join(tmpDir, keepName), oldTime, oldTime);
+      await fs.writeFile(path.join(tmpDir, oldOrphan), 'delete');
+      await fs.utimes(path.join(tmpDir, oldOrphan), oldTime, oldTime);
+      await fs.writeFile(path.join(tmpDir, freshOrphan), 'fresh');
+
+      const deleted = await cleanupOrphanedUploads(db, { dir: tmpDir });
+      expect(deleted).toBe(1);
+      const remaining = (await fs.readdir(tmpDir)).sort();
+      expect(remaining).toEqual([keepName, freshOrphan]);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves is_favorite during legacy entries table rebuild migration', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(`
+      CREATE TABLE entries (
+        id TEXT PRIMARY KEY,
+        column_id TEXT,
+        type TEXT NOT NULL CHECK (type IN ('card', 'board')),
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        position INTEGER NOT NULL DEFAULT 0,
+        is_favorite INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE TABLE columns (
+        id TEXT PRIMARY KEY,
+        board_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        is_favorite INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO entries (id, column_id, type, title, is_favorite) VALUES ('root', NULL, 'board', 'Home', 1);
+      INSERT INTO columns (id, board_id, title, position) VALUES ('c1', 'root', 'To Do', 0);
+      INSERT INTO entries (id, column_id, type, title, is_favorite) VALUES ('card1', 'c1', 'card', 'Starred', 1);
+    `);
+
+    migrateAndSeed(db);
+    const favs = db
+      .prepare('SELECT id, is_favorite FROM entries ORDER BY id')
+      .all() as Array<{ id: string; is_favorite: number }>;
+    expect(favs).toEqual([
+      { id: 'card1', is_favorite: 1 },
+      { id: 'root', is_favorite: 1 },
+    ]);
   });
 
   it('finds duplicate links ignoring tracking params and trailing slashes with location breadcrumb', () => {

@@ -118,14 +118,22 @@
   let highlightedEntryId = $state<string | null>(null);
   let highlightTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // Scroll & subtly highlight a column (#col-<id>) or entry (#entry-<id>) when linked from the sidebar
+  // Scroll & subtly highlight a column (#col-<id>) or entry (#entry-<id>) when the URL hash changes
+  let lastHandledHash = '';
+
   $effect(() => {
     const hash = page.url.hash;
+    if (!hash) {
+      lastHandledHash = '';
+      return;
+    }
+    if (hash === lastHandledHash) return;
     if (hash.startsWith('#col-')) {
       const colId = hash.slice(5);
       if (!columns.some((c) => c.id === colId)) return;
       const el = document.getElementById(`col-${colId}`);
       if (el) {
+        lastHandledHash = hash;
         el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
         highlightedColumnId = colId;
         highlightedEntryId = null;
@@ -139,6 +147,7 @@
       if (!findEntry(entryId)) return;
       const el = document.getElementById(`entry-${entryId}`);
       if (el) {
+        lastHandledHash = hash;
         el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'center' });
         highlightedEntryId = entryId;
         highlightedColumnId = null;
@@ -783,19 +792,32 @@
     let message = `Delete the ${entry.type === 'link' ? 'link' : 'card'} “${entry.title}”? This cannot be undone.`;
     const isContainer = entry.type === 'board' || entry.type === 'collection';
     if (isContainer) {
-      let stats: CascadeStats = { cards: 0, boards: 0 };
+      const label = entry.type === 'collection' ? 'collection' : 'board';
+      let stats: CascadeStats | null = null;
       try {
         stats = await apiRequest<CascadeStats>(`/api/entries/${entry.id}/stats`);
       } catch {
-        // ignore stats fetch failure
+        stats = null;
       }
-      const total = stats.cards + stats.boards;
-      const label = entry.type === 'collection' ? 'collection' : 'board';
-      message =
-        total === 0
-          ? `Delete the empty ${label} “${entry.title}”?`
-          : `Delete the ${label} “${entry.title}” along with ${stats.cards} ${stats.cards === 1 ? 'item' : 'items'} and ${stats.boards} ${stats.boards === 1 ? 'nested board/collection' : 'nested boards/collections'} inside it?`;
+      if (!stats) {
+        message = `Could not count the contents of “${entry.title}”. Deleting this ${label} will permanently delete everything inside it. Continue?`;
+      } else {
+        const total = stats.cards + stats.boards;
+        message =
+          total === 0
+            ? `Delete the empty ${label} “${entry.title}”?`
+            : `Delete the ${label} “${entry.title}” along with ${stats.cards} ${stats.cards === 1 ? 'item' : 'items'} and ${stats.boards} ${stats.boards === 1 ? 'nested board/collection' : 'nested boards/collections'} inside it?`;
+      }
     }
+
+    const deletingCurrentBoard = entry.id === board.id;
+    const parentBoardHref = (() => {
+      const ancestorContainers = initialDetail.breadcrumbs.filter(
+        (b) => (b.kind === 'board' || b.kind === 'collection') && b.id !== board.id,
+      );
+      const parent = ancestorContainers[ancestorContainers.length - 1];
+      return !parent || parent.id === 'root' ? '/' : `/boards/${parent.id}`;
+    })();
 
     pendingConfirm = {
       title:
@@ -810,15 +832,21 @@
       confirmLabel: 'Delete',
       action: async () => {
         const prev = cloneColumns();
-        columns = columns.map((c) => ({
-          ...c,
-          entries: c.entries.filter((e) => e.id !== entry.id),
-        }));
+        if (!deletingCurrentBoard) {
+          columns = columns.map((c) => ({
+            ...c,
+            entries: c.entries.filter((e) => e.id !== entry.id),
+          }));
+        }
         try {
           await apiRequest(`/api/entries/${entry.id}`, { method: 'DELETE' });
-          await refreshAll();
+          if (deletingCurrentBoard) {
+            await goto(parentBoardHref, { invalidateAll: true });
+          } else {
+            await refreshAll();
+          }
         } catch (err) {
-          columns = prev;
+          if (!deletingCurrentBoard) columns = prev;
           showToast(err instanceof Error ? err.message : 'Failed to delete entry');
         }
       },

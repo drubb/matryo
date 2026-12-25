@@ -532,6 +532,7 @@ async function handleRefreshSelected() {
   try {
     const detail = await matryoApi(`/api/boards/${refreshTarget.id}`);
     const onlyMissing = $('only-missing-checkbox').checked;
+    const overwriteText = $('overwrite-text-checkbox').checked;
     const links = [];
     for (const col of detail.columns || []) {
       for (const entry of col.entries || []) {
@@ -563,11 +564,22 @@ async function handleRefreshSelected() {
       try {
         const meta = await fetchMetadataViaBrowser(entry.url);
         if (meta && (meta.previewImage || meta.description || meta.title)) {
+          const nextTitle = overwriteText
+            ? meta.title || entry.title
+            : entry.title?.trim()
+              ? entry.title
+              : meta.title || entry.title;
+          const nextDescription = overwriteText
+            ? (meta.description ?? entry.description)
+            : entry.description?.trim()
+              ? entry.description
+              : (meta.description ?? entry.description);
+
           await matryoApi(`/api/entries/${entry.id}`, {
             method: 'PATCH',
             body: JSON.stringify({
-              title: meta.title || entry.title,
-              description: meta.description ?? entry.description,
+              title: nextTitle,
+              description: nextDescription,
               previewImage: meta.previewImage ?? entry.previewImage ?? null,
               siteName: meta.siteName ?? entry.siteName ?? null,
               embedUrl: meta.embedUrl ?? entry.embedUrl ?? null,

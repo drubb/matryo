@@ -1,7 +1,12 @@
 import dns from 'node:dns/promises';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import type { LinkPreview } from '#lib/types.js';
+import { deriveEmbedUrl, extractVimeoId, extractYouTubeEmbedUrl } from '#lib/url.js';
 import { DomainError } from './boards.js';
+
+export { extractYouTubeEmbedUrl };
 
 function safeHttpUrl(value: unknown, base?: string): string | null {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -16,35 +21,107 @@ function safeHttpUrl(value: unknown, base?: string): string | null {
   return null;
 }
 
-function isPrivateIp(ip: string): boolean {
+function isPrivateIpv4Parts(a: number, b: number, c: number): boolean {
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // Carrier-grade NAT (RFC 6598)
+  if (a === 169 && b === 254) return true; // Link-local
+  if (a === 172 && b >= 16 && b <= 31) return true; // Private
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF / TEST-NET-1
+  if (a === 192 && b === 168) return true; // Private
+  if (a === 198 && (b === 18 || b === 19)) return true; // Benchmarking (RFC 2544)
+  if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+  if (a >= 224) return true; // Multicast & reserved/broadcast
+  return false;
+}
+
+function expandIpv6(ip: string): number[] | null {
+  let clean = ip.toLowerCase().split('%')[0];
+  // Handle embedded trailing IPv4 (e.g. ::ffff:127.0.0.1 or 64:ff9b::127.0.0.1)
+  const lastColon = clean.lastIndexOf(':');
+  if (lastColon !== -1 && clean.slice(lastColon + 1).includes('.')) {
+    const v4 = clean.slice(lastColon + 1);
+    const parts = v4.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return null;
+    }
+    const hi = ((parts[0] << 8) | parts[1]).toString(16);
+    const lo = ((parts[2] << 8) | parts[3]).toString(16);
+    clean = `${clean.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+
+  const sides = clean.split('::');
+  if (sides.length > 2) return null;
+  const left = sides[0] ? sides[0].split(':') : [];
+  const right = sides.length === 2 && sides[1] ? sides[1].split(':') : [];
+  if (sides.length === 1 && left.length !== 8) return null;
+  if (sides.length === 2 && left.length + right.length > 8) return null;
+  const fill = sides.length === 2 ? new Array<string>(8 - left.length - right.length).fill('0') : [];
+  const full = [...left, ...fill, ...right];
+  if (full.length !== 8) return null;
+  const nums = full.map((h) => parseInt(h, 16));
+  if (nums.some((n) => Number.isNaN(n) || n < 0 || n > 0xffff)) return null;
+  return nums;
+}
+
+export function isPrivateIp(ip: string): boolean {
   const version = net.isIP(ip);
   if (version === 4) {
     const parts = ip.split('.').map(Number);
-    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  if (version === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === '::1' || lower === '::') return true;
-    if (lower.startsWith('fc') || lower.startsWith('fd')) return true;
-    if (lower.startsWith('fe8') || lower.startsWith('fe9') || lower.startsWith('fea') || lower.startsWith('feb')) {
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
       return true;
     }
-    if (lower.startsWith('::ffff:')) {
-      return isPrivateIp(lower.slice(7));
+    return isPrivateIpv4Parts(parts[0], parts[1], parts[2]);
+  }
+  if (version === 6) {
+    const h = expandIpv6(ip);
+    if (!h) return true;
+    const isAllZero = h.every((n) => n === 0);
+    const isLoopback = h.slice(0, 7).every((n) => n === 0) && h[7] === 1;
+    if (isAllZero || isLoopback) return true; // :: and ::1
+    if ((h[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 (unique local)
+    if ((h[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 (link-local)
+    if ((h[0] & 0xff00) === 0xff00) return true; // ff00::/8 (multicast)
+    if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) return true; // 100::/64 discard
+    if (h[0] === 0x2001 && h[1] === 0x0db8) return true; // 2001:db8::/32 documentation
+    if (h[0] === 0x2002) {
+      // 6to4 embeds IPv4 in h[1], h[2]
+      const a = (h[1] >> 8) & 0xff;
+      const b = h[1] & 0xff;
+      const c = (h[2] >> 8) & 0xff;
+      return isPrivateIpv4Parts(a, b, c);
+    }
+    // IPv4-mapped (::ffff:0:0/96) and IPv4-compatible (::/96)
+    if (
+      h[0] === 0 &&
+      h[1] === 0 &&
+      h[2] === 0 &&
+      h[3] === 0 &&
+      h[4] === 0 &&
+      (h[5] === 0xffff || h[5] === 0)
+    ) {
+      const a = (h[6] >> 8) & 0xff;
+      const b = h[6] & 0xff;
+      const c = (h[7] >> 8) & 0xff;
+      return isPrivateIpv4Parts(a, b, c);
+    }
+    // NAT64 well-known prefix (64:ff9b::/96) and local-use (64:ff9b:1::/48)
+    if (h[0] === 0x0064 && h[1] === 0xff9b) {
+      if (h[2] === 0x0001) return true;
+      if (h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) return true;
     }
     return false;
   }
   return true;
 }
 
-async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
+interface ResolvedTarget {
+  url: URL;
+  pinnedAddress: string;
+  pinnedFamily: 4 | 6;
+}
+
+async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
   let u: URL;
   try {
     u = new URL(rawUrl);
@@ -59,11 +136,12 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
     throw new DomainError(400, 'Local/private URLs cannot be fetched');
   }
 
-  if (net.isIP(hostname)) {
+  const literalVersion = net.isIP(hostname);
+  if (literalVersion === 4 || literalVersion === 6) {
     if (isPrivateIp(hostname)) {
       throw new DomainError(400, 'Local/private URLs cannot be fetched');
     }
-    return u;
+    return { url: u, pinnedAddress: hostname, pinnedFamily: literalVersion };
   }
 
   try {
@@ -71,63 +149,25 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
     if (records.length === 0 || records.some((r) => isPrivateIp(r.address))) {
       throw new DomainError(400, 'URL resolves to a private or unreachable address');
     }
+    const first = records[0];
+    return {
+      url: u,
+      pinnedAddress: first.address,
+      pinnedFamily: first.family === 6 ? 6 : 4,
+    };
   } catch (err) {
     if (err instanceof DomainError) throw err;
     throw new DomainError(502, `Could not resolve hostname: ${hostname}`);
   }
-  return u;
 }
 
-/** Extracts a YouTube video ID from common YouTube URL formats and returns a privacy-enhanced embed URL. */
-export function extractYouTubeEmbedUrl(rawUrl: string): string | null {
+function safeCodePoint(code: number): string {
+  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return '';
   try {
-    const u = new URL(rawUrl);
-    const host = u.hostname.replace(/^www\./, '').toLowerCase();
-    let videoId: string | null = null;
-
-    if (host === 'youtu.be') {
-      videoId = u.pathname.slice(1).split('/')[0] || null;
-    } else if (
-      host === 'youtube.com' ||
-      host === 'm.youtube.com' ||
-      host === 'youtube-nocookie.com'
-    ) {
-      if (u.pathname === '/watch') {
-        videoId = u.searchParams.get('v');
-      } else if (
-        u.pathname.startsWith('/embed/') ||
-        u.pathname.startsWith('/shorts/') ||
-        u.pathname.startsWith('/live/')
-      ) {
-        videoId = u.pathname.split('/')[2] || null;
-      }
-    }
-
-    if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
-      return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
-    }
+    return String.fromCodePoint(code);
   } catch {
-    // ignore invalid URL
+    return '';
   }
-  return null;
-}
-
-function extractVimeoId(rawUrl: string): string | null {
-  try {
-    const u = new URL(rawUrl);
-    const host = u.hostname.replace(/^www\./, '').toLowerCase();
-    if (host === 'vimeo.com') {
-      const m = u.pathname.match(/^\/(\d+)/);
-      return m ? m[1] : null;
-    }
-    if (host === 'player.vimeo.com') {
-      const m = u.pathname.match(/^\/video\/(\d+)/);
-      return m ? m[1] : null;
-    }
-  } catch {
-    // ignore
-  }
-  return null;
 }
 
 function decodeHtmlEntities(input: string): string {
@@ -137,29 +177,34 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
-      const code = parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&#(\d+);/g, (_, dec: string) => {
-      const code = parseInt(dec, 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-    });
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => safeCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => safeCodePoint(parseInt(dec, 10)));
+}
+
+function parseHtmlAttributes(rawAttrs: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const attrRegex = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+  let match: RegExpExecArray | null;
+  while ((match = attrRegex.exec(rawAttrs)) !== null) {
+    const name = match[1].toLowerCase();
+    const value = match[2] ?? match[3] ?? match[4] ?? '';
+    if (!map.has(name)) {
+      map.set(name, value);
+    }
+  }
+  return map;
 }
 
 function extractMetaTags(html: string): Map<string, string> {
   const tags = new Map<string, string>();
-  const metaRegex = /<meta\s+([^>]*?)>/gi;
+  const metaRegex = /<meta\s+((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
   let match: RegExpExecArray | null;
   while ((match = metaRegex.exec(html)) !== null) {
-    const attrs = match[1];
-    const keyMatch = attrs.match(/(?:property|name)\s*=\s*["']([^"']+)["']/i);
-    const contentMatch = attrs.match(/content\s*=\s*["']([^"']*)["']/i);
-    if (keyMatch && contentMatch) {
-      const key = keyMatch[1].trim().toLowerCase();
-      if (!tags.has(key)) {
-        tags.set(key, decodeHtmlEntities(contentMatch[1].trim()));
-      }
+    const attrs = parseHtmlAttributes(match[1]);
+    const key = (attrs.get('property') ?? attrs.get('name') ?? '').trim().toLowerCase();
+    const content = attrs.get('content');
+    if (key && content !== undefined && !tags.has(key)) {
+      tags.set(key, decodeHtmlEntities(content.trim()));
     }
   }
   return tags;
@@ -233,12 +278,7 @@ export function parseOpenGraphHtml(targetUrl: string, html: string): LinkPreview
   const siteName = cleanMetaText(meta.get('og:site_name') || fallbackHost || '').slice(0, 120) || null;
   const rawImage = meta.get('og:image:secure_url') || meta.get('og:image') || meta.get('twitter:image') || null;
   const previewImage = pickFirstImageUrl(rawImage, targetUrl);
-  const embedUrl =
-    extractYouTubeEmbedUrl(targetUrl) ??
-    (() => {
-      const vimeoId = extractVimeoId(targetUrl);
-      return vimeoId ? `https://player.vimeo.com/video/${vimeoId}` : null;
-    })();
+  const embedUrl = deriveEmbedUrl(targetUrl);
 
   return {
     url: targetUrl,
@@ -251,6 +291,201 @@ export function parseOpenGraphHtml(targetUrl: string, html: string): LinkPreview
 }
 
 const MAX_HTML_BYTES = 1024 * 1024; // 1 MB cap
+const MAX_REDIRECT_HOPS = 5;
+const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_HEADERS = {
+  Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+  'User-Agent': 'MatryoLinkPreview/1.0',
+};
+
+interface FetchedPage {
+  status: number;
+  url: string;
+  contentType: string;
+  location: string | null;
+  readHtml: () => Promise<string>;
+}
+
+function pinnedRequest(
+  target: ResolvedTarget,
+  headers: Record<string, string>,
+  timeoutMs: number,
+): Promise<FetchedPage> {
+  return new Promise((resolve, reject) => {
+    const client = target.url.protocol === 'https:' ? https : http;
+    const req = client.request(
+      {
+        protocol: target.url.protocol,
+        hostname: target.url.hostname.replace(/^\[|\]$/g, ''),
+        port: target.url.port || (target.url.protocol === 'https:' ? 443 : 80),
+        path: `${target.url.pathname}${target.url.search}`,
+        method: 'GET',
+        headers: {
+          ...headers,
+          Host: target.url.host,
+        },
+        servername: target.url.hostname.replace(/^\[|\]$/g, ''),
+        lookup: (_hostname, opts, cb) => {
+          if (typeof opts === 'object' && opts !== null && 'all' in opts && opts.all) {
+            cb(null, [{ address: target.pinnedAddress, family: target.pinnedFamily }]);
+          } else {
+            cb(null, target.pinnedAddress, target.pinnedFamily);
+          }
+        },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const contentTypeHeader = res.headers['content-type'];
+        const contentType = Array.isArray(contentTypeHeader)
+          ? contentTypeHeader.join(', ')
+          : (contentTypeHeader ?? '');
+        const locHeader = res.headers.location;
+        const location = Array.isArray(locHeader) ? locHeader[0] : (locHeader ?? null);
+
+        const isRedirect = status >= 300 && status < 400 && Boolean(location);
+        if (isRedirect) {
+          res.resume();
+        }
+
+        let htmlPromise: Promise<string> | null = null;
+        const readHtml = (): Promise<string> => {
+          if (htmlPromise) return htmlPromise;
+          htmlPromise = new Promise<string>((resolveHtml, rejectHtml) => {
+            const decoder = new TextDecoder();
+            let html = '';
+            let totalBytes = 0;
+            let finished = false;
+
+            const finish = () => {
+              if (finished) return;
+              finished = true;
+              html += decoder.decode();
+              resolveHtml(html);
+            };
+
+            res.on('data', (chunk: Buffer) => {
+              if (finished) return;
+              totalBytes += chunk.byteLength;
+              html += decoder.decode(chunk, { stream: true });
+              if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
+                res.destroy();
+                finish();
+              }
+            });
+            res.on('end', finish);
+            res.on('close', finish);
+            res.on('error', (err) => {
+              if (!finished) {
+                finished = true;
+                rejectHtml(err);
+              }
+            });
+          });
+          return htmlPromise;
+        };
+
+        resolve({
+          status,
+          url: target.url.toString(),
+          contentType,
+          location,
+          readHtml,
+        });
+      },
+    );
+
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error('Request timed out'));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function fetchHtmlWithSafeRedirects(
+  initialUrl: string,
+  fetchFn: typeof fetch,
+  skipDnsCheck: boolean,
+): Promise<{ status: number; url: string; contentType: string; readHtml: () => Promise<string> }> {
+  let currentUrl = initialUrl;
+  const usePinned = fetchFn === fetch && !skipDnsCheck;
+
+  for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
+    let page: FetchedPage;
+
+    if (usePinned) {
+      const target = await assertPublicHttpUrl(currentUrl);
+      try {
+        page = await pinnedRequest(target, REQUEST_HEADERS, REQUEST_TIMEOUT_MS);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'Connection failed';
+        throw new DomainError(502, `Could not fetch URL: ${reason}`);
+      }
+    } else {
+      if (!skipDnsCheck) {
+        await assertPublicHttpUrl(currentUrl);
+      }
+      let res: Response;
+      try {
+        res = await fetchFn(currentUrl, {
+          headers: REQUEST_HEADERS,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'Connection failed';
+        throw new DomainError(502, `Could not fetch URL: ${reason}`);
+      }
+
+      page = {
+        status: res.status,
+        url: res.url || currentUrl,
+        contentType: res.headers.get('content-type') ?? '',
+        location: res.headers.get('location'),
+        readHtml: async () => {
+          const reader = res.body?.getReader();
+          if (!reader) return (await res.text()).slice(0, MAX_HTML_BYTES);
+          const decoder = new TextDecoder();
+          let html = '';
+          let totalBytes = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            totalBytes += value.byteLength;
+            html += decoder.decode(value, { stream: true });
+            if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
+              await reader.cancel().catch(() => {});
+              break;
+            }
+          }
+          html += decoder.decode();
+          return html;
+        },
+      };
+    }
+
+    if (page.status >= 300 && page.status < 400 && page.location) {
+      if (hop === MAX_REDIRECT_HOPS) {
+        throw new DomainError(502, 'Too many redirects');
+      }
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(page.location, currentUrl);
+      } catch {
+        throw new DomainError(502, 'Invalid redirect location');
+      }
+      if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
+        throw new DomainError(400, 'Redirect to non-HTTP(S) URL is not allowed');
+      }
+      currentUrl = nextUrl.toString();
+      continue;
+    }
+
+    return page;
+  }
+
+  throw new DomainError(502, 'Too many redirects');
+}
 
 export async function fetchBuiltinPreview(
   targetUrl: string,
@@ -268,7 +503,7 @@ export async function fetchBuiltinPreview(
       const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`;
       const res = await fetchFn(oembedUrl, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (res.ok) {
         const data = (await res.json()) as {
@@ -303,7 +538,7 @@ export async function fetchBuiltinPreview(
       const oembedUrl = `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(targetUrl)}`;
       const res = await fetchFn(oembedUrl, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (res.ok) {
         const data = (await res.json()) as {
@@ -334,34 +569,23 @@ export async function fetchBuiltinPreview(
     }
   }
 
-  // 3) Direct Open Graph / meta tag fetch
-  let res: Response;
-  try {
-    res = await fetchFn(targetUrl, {
-      headers: {
-        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
-        'User-Agent': 'MatryoLinkPreview/1.0',
-      },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : 'Connection failed';
-    throw new DomainError(502, `Could not fetch URL: ${reason}`);
-  }
+  // 3) Direct Open Graph / meta tag fetch with manual redirect validation & DNS IP pinning
+  const page = await fetchHtmlWithSafeRedirects(targetUrl, fetchFn, skipDnsCheck);
 
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403 || res.status === 429) {
+  if (page.status < 200 || page.status >= 300) {
+    if (page.status === 401 || page.status === 403 || page.status === 429) {
       throw new DomainError(
         502,
-        `Target site blocked automated preview fetch (HTTP ${res.status}). You can add the link manually instead.`,
+        `Target site blocked automated preview fetch (HTTP ${page.status}). You can add the link manually instead.`,
       );
     }
-    throw new DomainError(502, `Target site responded with HTTP ${res.status}`);
+    throw new DomainError(502, `Target site responded with HTTP ${page.status}`);
   }
 
-  const contentType = res.headers.get('content-type') ?? '';
-  if (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) {
+  if (
+    !page.contentType.includes('text/html') &&
+    !page.contentType.includes('application/xhtml+xml')
+  ) {
     let host = targetUrl;
     try {
       host = new URL(targetUrl).hostname.replace(/^www\./, '');
@@ -378,27 +602,8 @@ export async function fetchBuiltinPreview(
     };
   }
 
-  const reader = res.body?.getReader();
-  let html = '';
-  if (reader) {
-    const decoder = new TextDecoder();
-    let totalBytes = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      html += decoder.decode(value, { stream: true });
-      if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
-        await reader.cancel().catch(() => {});
-        break;
-      }
-    }
-    html += decoder.decode();
-  } else {
-    html = (await res.text()).slice(0, MAX_HTML_BYTES);
-  }
-
-  return parseOpenGraphHtml(res.url || targetUrl, html);
+  const html = await page.readHtml();
+  return parseOpenGraphHtml(page.url || targetUrl, html);
 }
 
 /**

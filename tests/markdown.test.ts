@@ -34,6 +34,13 @@ describe('markdown summary', () => {
     expect(summary.plainSnippet).toBe('Hello world');
   });
 
+  it('does not flag mermaid-only cards as containing code blocks', () => {
+    const md = ['```mermaid', 'flowchart LR', '  A --> B', '```'].join('\n');
+    const summary = summarizeMarkdown(md);
+    expect(summary.hasMermaid).toBe(true);
+    expect(summary.hasCode).toBe(false);
+  });
+
   it('highlights multiline PHP, Twig, and aliased code fences with syntax tokens', () => {
     const php = highlightCodeBlock(
       '<?php\nfunction greet(string $name): string {\n  return "Hello " . $name;\n}',

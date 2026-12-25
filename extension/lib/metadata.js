@@ -54,23 +54,57 @@ export function extractVimeoId(rawUrl) {
   return null;
 }
 
+const TRACKING_PARAM_NAMES = new Set([
+  'fbclid',
+  'gclid',
+  'gclsrc',
+  'dclid',
+  'gbraid',
+  'wbraid',
+  'msclkid',
+  'mc_cid',
+  'mc_eid',
+  'yclid',
+  'igshid',
+  'si',
+  'feature',
+  'ref',
+  'ref_src',
+  'ref_url',
+  'spm',
+  'mkt_tok',
+  '_hsenc',
+  '_hsmi',
+  'hsctatracking',
+  'vero_id',
+  'vero_conv',
+  'oly_enc_id',
+  'oly_anon_id',
+  's_kwcid',
+  'epik',
+  'sc_cid',
+  'rb_clickid',
+]);
+
+function isTrackingParam(name) {
+  const lower = name.toLowerCase();
+  return lower.startsWith('utm_') || TRACKING_PARAM_NAMES.has(lower);
+}
+
 export function stripQueryParams(rawUrl) {
   try {
     const u = new URL(rawUrl.trim());
     if (u.protocol !== 'http:' && u.protocol !== 'https:') {
       return rawUrl.trim();
     }
-    const host = u.hostname.replace(/^www\./, '').toLowerCase();
-    const isYouTubeWatch =
-      (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') &&
-      u.pathname === '/watch';
-
-    if (isYouTubeWatch) {
-      const videoId = u.searchParams.get('v');
-      u.search = '';
-      if (videoId) u.searchParams.set('v', videoId);
-    } else {
-      u.search = '';
+    const keysToDelete = [];
+    for (const key of u.searchParams.keys()) {
+      if (isTrackingParam(key)) {
+        keysToDelete.push(key);
+      }
+    }
+    for (const key of keysToDelete) {
+      u.searchParams.delete(key);
     }
     return u.toString();
   } catch {
