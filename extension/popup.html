@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Matryo Companion</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-48.png" alt="" width="22" height="22" class="brand-icon" />
+        <span class="brand-name">Matryo</span>
+      </div>
+      <span id="saved-badge" class="saved-badge hidden" role="status">saved ✓</span>
+      <div class="topbar-actions">
+        <button type="button" id="toggle-settings-btn" class="icon-btn" title="Server settings">⚙</button>
+      </div>
+    </header>
+
+    <section id="settings-panel" class="settings-panel hidden">
+      <label for="server-url-input" class="field-label">Matryo Server URL</label>
+      <input
+        id="server-url-input"
+        type="url"
+        placeholder="http://localhost:5173"
+        spellcheck="false"
+      />
+      <label for="api-token-input" class="field-label field-label-spaced">Auth Bearer Token</label>
+      <input
+        id="api-token-input"
+        type="password"
+        placeholder="mtr_… (from Matryo Settings)"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <div class="settings-actions">
+        <span class="settings-hint">Optional if already signed in via browser cookies.</span>
+        <button type="button" id="save-server-btn" class="btn btn-primary btn-sm">Save</button>
+      </div>
+    </section>
+
+    <section id="auth-notice" class="notice hidden">
+      <p id="auth-notice-text">Sign in to Matryo first to load your boards and save links.</p>
+      <button type="button" id="open-login-btn" class="btn btn-primary btn-sm">Open Matryo</button>
+    </section>
+
+    <main id="app-content" class="hidden">
+      <nav class="tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          id="tab-save"
+          aria-selected="true"
+          class="tab active"
+        >
+          Save Link
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-refresh"
+          aria-selected="false"
+          class="tab"
+        >
+          Refresh Data
+        </button>
+      </nav>
+
+      <!-- Save Link View -->
+      <section id="panel-save" class="panel">
+        <div id="save-preview" class="preview-card">
+          <img id="preview-img" class="preview-img hidden" alt="" />
+          <div class="preview-body">
+            <input id="link-title" type="text" class="input" placeholder="Link title" maxlength="200" />
+            <textarea
+              id="link-description"
+              rows="2"
+              class="input textarea"
+              placeholder="Optional description"
+            ></textarea>
+            <p id="link-url-display" class="url-line"></p>
+            <label
+              class="checkbox-row checkbox-row-sm"
+              title="Strips tracking and query parameters on save (keeps YouTube video ID ?v=...)"
+            >
+              <input type="checkbox" id="strip-query-checkbox" checked />
+              <span>Remove query parameters</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="tree-section">
+          <div class="tree-header">
+            <span class="field-label">Destination (board, column, or collection)</span>
+          </div>
+          <input
+            id="save-tree-filter"
+            type="search"
+            class="input input-sm"
+            placeholder="Filter boards & columns…"
+          />
+          <div id="save-tree" class="tree" role="tree"></div>
+        </div>
+
+        <button type="button" id="save-link-btn" class="btn btn-primary btn-block" disabled>
+          Save Link
+        </button>
+      </section>
+
+      <!-- Refresh Data View -->
+      <section id="panel-refresh" class="panel hidden">
+        <p class="hint">
+          Select a board or collection to fetch missing titles, descriptions, and preview images
+          using your browser session (opens temporary background tabs only when direct fetch is
+          blocked).
+        </p>
+
+        <div class="tree-section">
+          <input
+            id="refresh-tree-filter"
+            type="search"
+            class="input input-sm"
+            placeholder="Filter boards & collections…"
+          />
+          <div id="refresh-tree" class="tree" role="tree"></div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="only-missing-checkbox" checked />
+          <span>Only refresh links missing preview image or description</span>
+        </label>
+
+        <div id="refresh-progress" class="progress-box hidden">
+          <div class="progress-track">
+            <div id="progress-bar" class="progress-bar"></div>
+          </div>
+          <p id="progress-text" class="progress-text"></p>
+        </div>
+
+        <div class="row">
+          <button type="button" id="start-refresh-btn" class="btn btn-primary btn-block" disabled>
+            Refresh Selected
+          </button>
+          <button type="button" id="stop-refresh-btn" class="btn btn-secondary hidden">Stop</button>
+        </div>
+      </section>
+
+      <div id="status-banner" class="status-banner hidden" role="status"></div>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

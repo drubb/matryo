@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      try {
+        var saved = localStorage.getItem('color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+        var fontSize = localStorage.getItem('matryo-font-size');
+        if (fontSize === 'small' || fontSize === 'medium' || fontSize === 'large') {
+          document.documentElement.dataset.fontSize = fontSize;
+        }
+        var cardLayout = localStorage.getItem('matryo-card-layout');
+        if (cardLayout === 'minimal' || cardLayout === 'standard' || cardLayout === 'detailed') {
+          document.documentElement.dataset.cardLayout = cardLayout;
+        }
+      } catch (e) {}
+    </script>
+    <title>Matryo — Nested Kanban</title>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

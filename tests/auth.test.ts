@@ -1,0 +1,195 @@
+import crypto from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { openDatabase } from '../src/lib/server/db.js';
+import {
+  authenticateUser,
+  clearFailedLogins,
+  createSession,
+  createSingleUser,
+  deleteSessionByHash,
+  generateApiToken,
+  getApiTokenStatus,
+  getSessionUser,
+  getUserByApiToken,
+  hasAnyUser,
+  hashToken,
+  isLoginRateLimited,
+  recordFailedLogin,
+  revokeApiToken,
+  SetupAlreadyCompletedError,
+  updateUserAccount,
+} from '../src/lib/server/auth.js';
+import { DomainError } from '../src/lib/server/boards.js';
+
+describe('single-user auth', () => {
+  it('enforces single-user setup and verifies passwords securely', () => {
+    const db = openDatabase(':memory:');
+    expect(hasAnyUser(db)).toBe(false);
+
+    const user = createSingleUser(db, 'Alice', 'super-secret-pass');
+    expect(user).toEqual({ id: 1, username: 'Alice' });
+    expect(hasAnyUser(db)).toBe(true);
+
+    // Second setup attempt must fail
+    expect(() => createSingleUser(db, 'Bob', 'another-secret-pass')).toThrow(
+      SetupAlreadyCompletedError,
+    );
+
+    // Raw password must not be stored; uses argon2id PHC format
+    const row = db.prepare('SELECT password_hash FROM users WHERE id = 1').get() as {
+      password_hash: string;
+    };
+    expect(row.password_hash.startsWith('$argon2id$v=19$m=65536,t=3,p=1$')).toBe(true);
+    expect(row.password_hash).not.toContain('super-secret-pass');
+
+    // Case-insensitive username login
+    expect(authenticateUser(db, 'alice', 'super-secret-pass')).toEqual({
+      id: 1,
+      username: 'Alice',
+    });
+    expect(authenticateUser(db, 'alice', 'wrong-password')).toBeNull();
+    expect(authenticateUser(db, 'nobody', 'super-secret-pass')).toBeNull();
+  });
+
+  it('stores hashed session tokens and supports invalidation', () => {
+    const db = openDatabase(':memory:');
+    const user = createSingleUser(db, 'Alice', 'super-secret-pass');
+
+    const rawToken = createSession(db, user.id);
+    const stored = db
+      .prepare('SELECT token_hash FROM sessions')
+      .get() as { token_hash: string };
+
+    expect(stored.token_hash).toBe(hashToken(rawToken));
+    expect(stored.token_hash).not.toBe(rawToken);
+
+    const session = getSessionUser(db, rawToken);
+    expect(session?.user).toEqual(user);
+
+    deleteSessionByHash(db, session!.tokenHash);
+    expect(getSessionUser(db, rawToken)).toBeNull();
+  });
+
+  it('rate-limits repeated failed logins', () => {
+    const ip = 'test-ip-rate-limit';
+    clearFailedLogins(ip);
+    const now = 1_000_000;
+
+    for (let i = 0; i < 9; i++) {
+      recordFailedLogin(ip, now + i * 10);
+      expect(isLoginRateLimited(ip, now + i * 10)).toBe(false);
+    }
+
+    recordFailedLogin(ip, now + 100);
+    expect(isLoginRateLimited(ip, now + 100)).toBe(true);
+
+    // Clears after success
+    clearFailedLogins(ip);
+    expect(isLoginRateLimited(ip, now + 100)).toBe(false);
+  });
+
+  it('updates username and password after verifying current password and revokes other sessions', () => {
+    const db = openDatabase(':memory:');
+    const user = createSingleUser(db, 'Alice', 'initial-secret-pass');
+    const currentRaw = createSession(db, user.id);
+    const otherRaw = createSession(db, user.id);
+    const currentHash = hashToken(currentRaw);
+
+    // Wrong current password must fail with 403 and change nothing
+    try {
+      updateUserAccount(db, user.id, 'wrong-password', { username: 'Bob' }, currentHash);
+      expect.unreachable('should have thrown');
+    } catch (err) {
+      expect(err).toBeInstanceOf(DomainError);
+      expect((err as DomainError).status).toBe(403);
+    }
+    expect(authenticateUser(db, 'Alice', 'initial-secret-pass')).toEqual({
+      id: 1,
+      username: 'Alice',
+    });
+
+    // Updating username preserves sessions
+    const renamed = updateUserAccount(
+      db,
+      user.id,
+      'initial-secret-pass',
+      { username: '  Alice2  ' },
+      currentHash,
+    );
+    expect(renamed).toEqual({ id: 1, username: 'Alice2' });
+    expect(getSessionUser(db, currentRaw)?.user.username).toBe('Alice2');
+    expect(getSessionUser(db, otherRaw)?.user.username).toBe('Alice2');
+
+    // Updating password invalidates other sessions while keeping the current session alive
+    updateUserAccount(
+      db,
+      user.id,
+      'initial-secret-pass',
+      { newPassword: 'brand-new-secret-pass' },
+      currentHash,
+    );
+    expect(authenticateUser(db, 'Alice2', 'initial-secret-pass')).toBeNull();
+    expect(authenticateUser(db, 'Alice2', 'brand-new-secret-pass')).toEqual({
+      id: 1,
+      username: 'Alice2',
+    });
+    expect(getSessionUser(db, currentRaw)?.user.username).toBe('Alice2');
+    expect(getSessionUser(db, otherRaw)).toBeNull();
+  });
+
+  it('transparently upgrades legacy scrypt hashes to argon2id on login', () => {
+    const db = openDatabase(':memory:');
+    const salt = crypto.randomBytes(16).toString('hex');
+    const legacyHash = `scrypt$${salt}$${crypto.scryptSync('legacy-pass', salt, 64).toString('hex')}`;
+    db.prepare('INSERT INTO users (id, username, password_hash) VALUES (1, ?, ?)').run(
+      'Legacy',
+      legacyHash,
+    );
+
+    expect(authenticateUser(db, 'legacy', 'wrong')).toBeNull();
+    const stillLegacy = db.prepare('SELECT password_hash FROM users WHERE id = 1').get() as {
+      password_hash: string;
+    };
+    expect(stillLegacy.password_hash.startsWith('scrypt$')).toBe(true);
+
+    expect(authenticateUser(db, 'legacy', 'legacy-pass')).toEqual({ id: 1, username: 'Legacy' });
+    const upgraded = db.prepare('SELECT password_hash FROM users WHERE id = 1').get() as {
+      password_hash: string;
+    };
+    expect(upgraded.password_hash.startsWith('$argon2id$v=19$m=65536,t=3,p=1$')).toBe(true);
+    expect(authenticateUser(db, 'legacy', 'legacy-pass')).toEqual({ id: 1, username: 'Legacy' });
+  });
+
+  it('generates, verifies, rotates, and revokes hashed API bearer tokens', () => {
+    const db = openDatabase(':memory:');
+    const user = createSingleUser(db, 'Alice', 'super-secret-pass');
+    expect(getApiTokenStatus(db)).toEqual({ hasToken: false, createdAt: null });
+
+    const first = generateApiToken(db);
+    expect(first.token.startsWith('mtr_')).toBe(true);
+    expect(getApiTokenStatus(db).hasToken).toBe(true);
+    expect(getApiTokenStatus(db).createdAt).toBe(first.createdAt);
+
+    // Raw token must never be stored in app_meta
+    const stored = db
+      .prepare('SELECT value FROM app_meta WHERE key = ?')
+      .get('api_token_hash') as { value: string };
+    expect(stored.value).toBe(hashToken(first.token));
+    expect(stored.value).not.toBe(first.token);
+
+    expect(getUserByApiToken(db, first.token)).toEqual(user);
+    expect(getUserByApiToken(db, 'mtr_invalid')).toBeNull();
+    expect(getUserByApiToken(db, undefined)).toBeNull();
+
+    // Rotating replaces the previous token immediately
+    const second = generateApiToken(db);
+    expect(second.token).not.toBe(first.token);
+    expect(getUserByApiToken(db, first.token)).toBeNull();
+    expect(getUserByApiToken(db, second.token)).toEqual(user);
+
+    // Revoking clears access
+    revokeApiToken(db);
+    expect(getApiTokenStatus(db)).toEqual({ hasToken: false, createdAt: null });
+    expect(getUserByApiToken(db, second.token)).toBeNull();
+  });
+});

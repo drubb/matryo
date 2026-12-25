@@ -1,0 +1,451 @@
+<script lang="ts">
+  import {
+    ExternalLink,
+    FileCode2,
+    FileText,
+    GripVertical,
+    Image as ImageIcon,
+    Columns3,
+    LayoutGrid,
+    Link2,
+    Pencil,
+    Play,
+    Star,
+    Trash2,
+    Workflow,
+    X,
+  } from '@lucide/svelte';
+  import type { EntrySummary } from '#lib/types.js';
+  import type { EntryDropMode } from '#lib/dnd.js';
+  import { summarizeMarkdown } from '#lib/markdown.js';
+  import LinkFallbackPreview from './LinkFallbackPreview.svelte';
+
+  let {
+    entry,
+    isDragging = false,
+    isKeyboardDragging = false,
+    highlighted = false,
+    dropMode = null,
+    canAcceptNest = false,
+    onDragStart,
+    onDragEnd,
+    onDragOver,
+    onDrop,
+    onToggleKeyboardDrag,
+    onToggleFavorite,
+    onEdit,
+    onDelete,
+    onOpenBoard,
+  }: {
+    entry: EntrySummary;
+    isDragging?: boolean;
+    isKeyboardDragging?: boolean;
+    highlighted?: boolean;
+    dropMode?: EntryDropMode | null;
+    canAcceptNest?: boolean;
+    onDragStart: (entry: EntrySummary, e: DragEvent) => void;
+    onDragEnd: () => void;
+    onDragOver: (entry: EntrySummary, mode: EntryDropMode, e: DragEvent) => void;
+    onDrop: (entry: EntrySummary, mode: EntryDropMode, e: DragEvent) => void;
+    onToggleKeyboardDrag?: (entry: EntrySummary) => void;
+    onToggleFavorite?: (entry: EntrySummary) => void;
+    onEdit: (entry: EntrySummary) => void;
+    onDelete: (entry: EntrySummary) => void;
+    onOpenBoard: (boardId: string) => void;
+  } = $props();
+
+  let isBoard = $derived(entry.type === 'board');
+  let isCollection = $derived(entry.type === 'collection');
+  let isContainer = $derived(isBoard || isCollection);
+  let isLink = $derived(entry.type === 'link');
+  let mdSummary = $derived(
+    entry.type === 'card' && entry.description ? summarizeMarkdown(entry.description) : null,
+  );
+  let playing = $state(false);
+  let imageBroken = $state(false);
+
+  $effect(() => {
+    // Reset broken state if preview image URL updates
+    void entry.previewImage;
+    imageBroken = false;
+  });
+
+  function computeMode(e: DragEvent): EntryDropMode {
+    const el = e.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const ratio = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+    if (isContainer && canAcceptNest && ratio >= 0.2 && ratio <= 0.8) {
+      return 'nest';
+    }
+    return ratio < 0.5 ? 'before' : 'after';
+  }
+
+  function handleDragOver(e: DragEvent) {
+    if (!e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const mode = computeMode(e);
+    e.dataTransfer.dropEffect = 'move';
+    onDragOver(entry, mode, e);
+  }
+
+  function handleDrop(e: DragEvent) {
+    if (!e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const mode = computeMode(e);
+    onDrop(entry, mode, e);
+  }
+
+  function handleMainClick() {
+    if (isContainer) {
+      onOpenBoard(entry.id);
+    } else {
+      onEdit(entry);
+    }
+  }
+
+  let cardCount = $derived(entry.cardCount ?? 0);
+  let boardCount = $derived(entry.boardCount ?? 0);
+  let countsLabel = $derived.by(() => {
+    const parts: string[] = [];
+    if (cardCount > 0 || boardCount === 0) {
+      parts.push(`${cardCount} ${cardCount === 1 ? 'card' : 'cards'}`);
+    }
+    if (boardCount > 0) {
+      parts.push(`${boardCount} ${boardCount === 1 ? 'board' : 'boards'}`);
+    }
+    return parts.join(' · ');
+  });
+
+  let activeEmbedUrl = $derived.by(() => {
+    if (!entry.embedUrl) return null;
+    try {
+      const u = new URL(entry.embedUrl);
+      if (u.hostname.includes('youtube')) {
+        u.searchParams.set('autoplay', '1');
+      }
+      return u.toString();
+    } catch {
+      return entry.embedUrl;
+    }
+  });
+</script>
+
+<div class="relative py-1">
+  {#if dropMode === 'before'}
+    <div
+      class="pointer-events-none absolute -top-0.5 right-1 left-1 z-10 h-0.5 rounded-full bg-[var(--accent)]"
+    ></div>
+  {/if}
+
+  <div
+    id={`entry-${entry.id}`}
+    role="listitem"
+    draggable={!playing}
+    ondragstart={(e) => onDragStart(entry, e)}
+    ondragend={onDragEnd}
+    ondragover={handleDragOver}
+    ondrop={handleDrop}
+    class="group relative rounded-xl transition-all {isDragging ? 'opacity-40 scale-[0.98]' : ''}"
+  >
+    <div
+      class="relative overflow-hidden rounded-xl border transition-all {isKeyboardDragging
+        ? 'border-[var(--accent)] bg-[var(--accent-soft)]/50 ring-2 ring-[var(--accent)] shadow-md'
+        : dropMode === 'nest' || highlighted
+          ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]/50'
+          : isContainer
+            ? 'border-[var(--border-board)] bg-[var(--bg-board-tile)] hover:border-[var(--accent)]'
+            : 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-card-hover)]'} shadow-xs"
+    >
+      {#if isLink}
+        <div class="relative aspect-video w-full overflow-hidden border-b border-[var(--border)] bg-[var(--bg-muted)]">
+          {#if playing && activeEmbedUrl}
+            <iframe
+              src={activeEmbedUrl}
+              title={entry.title}
+              class="h-full w-full border-0 bg-black"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowfullscreen
+              sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+              referrerpolicy="strict-origin-when-cross-origin"
+            ></iframe>
+            <button
+              type="button"
+              onclick={() => (playing = false)}
+              aria-label="Close video player"
+              title="Close video player"
+              class="absolute top-1.5 right-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-black"
+            >
+              <X class="h-3.5 w-3.5" />
+            </button>
+          {:else}
+            <button
+              type="button"
+              onclick={(e) => {
+                e.stopPropagation();
+                onEdit(entry);
+              }}
+              aria-label={`Edit link ${entry.title}`}
+              title="Edit link"
+              class="block h-full w-full cursor-pointer text-left focus-visible:outline-offset-[-2px]"
+            >
+              {#if entry.previewImage && !imageBroken}
+                <img
+                  src={entry.previewImage}
+                  alt={entry.title}
+                  loading="lazy"
+                  class="h-full w-full object-cover transition-opacity hover:opacity-95"
+                  onerror={() => (imageBroken = true)}
+                />
+              {:else}
+                <LinkFallbackPreview url={entry.url} siteName={entry.siteName} />
+              {/if}
+            </button>
+            {#if entry.embedUrl}
+              <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+                <button
+                  type="button"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    playing = true;
+                  }}
+                  aria-label={`Play ${entry.title}`}
+                  title="Play video"
+                  class="pointer-events-auto inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] shadow-lg transition-transform hover:scale-105"
+                >
+                  <Play class="ml-0.5 h-5 w-5 fill-current" />
+                </button>
+              </div>
+            {/if}
+          {/if}
+        </div>
+      {/if}
+
+      <div class="relative p-3">
+        <div class="flex items-start gap-1">
+          <button
+            type="button"
+            data-drag-handle={`entry:${entry.id}`}
+            onclick={(e) => e.stopPropagation()}
+            onkeydown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !isKeyboardDragging) {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleKeyboardDrag?.(entry);
+              }
+            }}
+            aria-label={`Drag ${entry.type} ${entry.title}`}
+            aria-pressed={isKeyboardDragging}
+            title="Drag to move, or press Enter/Space and use arrow keys"
+            class="-mt-0.5 -ml-1.5 inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {isKeyboardDragging
+              ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+              : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+          >
+            <GripVertical class="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          {#if isLink && entry.url}
+            <a
+              href={entry.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="block min-w-0 flex-1 text-left focus-visible:rounded"
+            >
+              <div class="flex items-center gap-1.5">
+                <span class="inline-flex shrink-0" title="Link">
+                  <Link2 class="h-3.5 w-3.5 text-[var(--accent)]" />
+                </span>
+                <span class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)] hover:underline">
+                  {entry.title}
+                  <span class="sr-only"> (opens in new tab)</span>
+                </span>
+                {#if entry.isFavorite}
+                  <span
+                    class="inline-flex shrink-0 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
+                    title="Favorite"
+                  >
+                    <Star
+                      class="h-3.5 w-3.5 fill-current text-[var(--star)]"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span class="sr-only"> (favorite)</span>
+                {/if}
+                <span class="inline-flex shrink-0" title="Opens in new tab">
+                  <ExternalLink class="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
+                </span>
+              </div>
+
+              {#if entry.siteName}
+                <p class="mt-0.5 truncate text-xs font-medium text-[var(--text-muted)]">
+                  {entry.siteName}
+                </p>
+              {/if}
+
+              {#if entry.description}
+                <p class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {entry.description}
+                </p>
+              {/if}
+            </a>
+          {:else}
+            <button
+              type="button"
+              onclick={handleMainClick}
+              class="block min-w-0 flex-1 cursor-pointer text-left focus-visible:rounded"
+            >
+              <div class="flex items-center gap-1.5">
+                {#if isCollection}
+                  <span class="inline-flex shrink-0" title="Collection">
+                    <LayoutGrid class="h-3.5 w-3.5 text-[var(--accent)]" />
+                  </span>
+                {:else if isBoard}
+                  <span class="inline-flex shrink-0" title="Board">
+                    <Columns3 class="h-3.5 w-3.5 text-[var(--accent)]" />
+                  </span>
+                {:else}
+                  <span class="inline-flex shrink-0" title="Card">
+                    <FileText class="h-3.5 w-3.5 text-[var(--accent)]" />
+                  </span>
+                {/if}
+                <span class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]">
+                  {entry.title}
+                </span>
+                {#if entry.isFavorite}
+                  <span
+                    class="inline-flex shrink-0 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
+                    title="Favorite"
+                  >
+                    <Star
+                      class="h-3.5 w-3.5 fill-current text-[var(--star)]"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span class="sr-only"> (favorite)</span>
+                {/if}
+              </div>
+
+              {#if mdSummary}
+                {#if mdSummary.firstImageUrl}
+                  <div class="mt-2 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
+                    <img
+                      src={mdSummary.firstImageUrl}
+                      alt=""
+                      loading="lazy"
+                      class="max-h-36 w-full object-cover"
+                    />
+                  </div>
+                {/if}
+                {#if mdSummary.plainSnippet}
+                  <p class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {mdSummary.plainSnippet}
+                  </p>
+                {/if}
+                {#if mdSummary.hasCode || mdSummary.hasMermaid || mdSummary.imageCount > 0}
+                  <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                    {#if mdSummary.hasCode}
+                      <span title="Contains code block" class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5">
+                        <FileCode2 class="h-2.5 w-2.5" /> Code
+                      </span>
+                    {/if}
+                    {#if mdSummary.hasMermaid}
+                      <span title="Contains diagram" class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5">
+                        <Workflow class="h-2.5 w-2.5" /> Diagram
+                      </span>
+                    {/if}
+                    {#if mdSummary.imageCount > 0}
+                      <span title={`${mdSummary.imageCount} ${mdSummary.imageCount === 1 ? 'image' : 'images'}`} class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5">
+                        <ImageIcon class="h-2.5 w-2.5" />
+                        {mdSummary.imageCount}
+                      </span>
+                    {/if}
+                  </div>
+                {/if}
+              {:else if entry.description}
+                <p class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {entry.description}
+                </p>
+              {/if}
+
+              {#if isContainer}
+                <div class="mt-2 flex items-center gap-2 text-xs font-medium text-[var(--accent)]">
+                  <span title={countsLabel} class="inline-flex items-center gap-1 rounded-md border border-[var(--border-board)]/60 bg-[var(--bg-surface)]/80 px-1.5 py-0.5">
+                    {#if isCollection}
+                      <LayoutGrid class="h-3 w-3 opacity-80" />
+                    {:else}
+                      <FileText class="h-3 w-3 opacity-80" />
+                    {/if}
+                    {countsLabel}
+                  </span>
+                </div>
+              {/if}
+            </button>
+          {/if}
+        </div>
+
+        <div
+          class="absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+        >
+          {#if onToggleFavorite}
+            <button
+              type="button"
+              onclick={(e) => {
+                e.stopPropagation();
+                onToggleFavorite(entry);
+              }}
+              aria-label={entry.isFavorite
+                ? `Remove ${entry.title} from favorites`
+                : `Add ${entry.title} to favorites`}
+              aria-pressed={Boolean(entry.isFavorite)}
+              title={entry.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] {entry.isFavorite
+                ? 'text-[var(--star)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+            >
+              <Star class="h-3.5 w-3.5 {entry.isFavorite ? 'fill-current' : ''}" />
+            </button>
+          {/if}
+          <button
+            type="button"
+            onclick={(e) => {
+              e.stopPropagation();
+              onEdit(entry);
+            }}
+            aria-label={`Edit ${entry.type} ${entry.title}`}
+            title={`Edit ${entry.type}`}
+            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+          >
+            <Pencil class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onclick={(e) => {
+              e.stopPropagation();
+              onDelete(entry);
+            }}
+            aria-label={`Delete ${entry.type} ${entry.title}`}
+            title={`Delete ${entry.type}`}
+            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+          >
+            <Trash2 class="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {#if dropMode === 'nest'}
+          <div
+            class="pointer-events-none mt-2 flex items-center justify-center rounded-lg border border-dashed border-[var(--accent)] bg-[var(--bg-surface)]/90 py-1 text-xs font-semibold text-[var(--accent)]"
+          >
+            Drop inside “{entry.title}”
+          </div>
+        {/if}
+      </div>
+    </div>
+  </div>
+
+  {#if dropMode === 'after'}
+    <div
+      class="pointer-events-none absolute right-1 -bottom-0.5 left-1 z-10 h-0.5 rounded-full bg-[var(--accent)]"
+    ></div>
+  {/if}
+</div>

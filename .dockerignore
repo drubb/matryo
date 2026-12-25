@@ -1,0 +1,16 @@
+node_modules
+.svelte-kit
+build
+data
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+.git
+.gitignore
+extension
+tests
+scripts
+.DS_Store

@@ -1,0 +1,484 @@
+<script lang="ts">
+  import {
+    ChevronDown,
+    ChevronRight,
+    Columns3,
+    GripVertical,
+    Home,
+    Layers,
+    LayoutGrid,
+  } from '@lucide/svelte';
+  import type { BoardTreeColumn, BoardTreeNode } from '#lib/types.js';
+  import {
+    getActiveDrag,
+    isSelfOrDescendantBoard,
+    setActiveDrag,
+    type SidebarDropTarget,
+  } from '#lib/dnd.js';
+  import Self from './SidebarTree.svelte';
+
+  let {
+    nodes,
+    rootTree = nodes,
+    activeBoardId,
+    ancestorIds,
+    depth = 0,
+    forceExpand = false,
+    dropTarget = null,
+    keyboardDragId = null,
+    keyboardDragKind = null,
+    onSetDropTarget,
+    onDrop,
+    onToggleKeyboardDragBoard,
+    onToggleKeyboardDragColumn,
+    onNavigate,
+  }: {
+    nodes: BoardTreeNode[];
+    rootTree?: BoardTreeNode[];
+    activeBoardId: string;
+    ancestorIds: Set<string>;
+    depth?: number;
+    forceExpand?: boolean;
+    dropTarget?: SidebarDropTarget | null;
+    keyboardDragId?: string | null;
+    keyboardDragKind?: 'entry' | 'column' | null;
+    onSetDropTarget?: (target: SidebarDropTarget | null) => void;
+    onDrop?: (target: SidebarDropTarget, e: DragEvent) => void;
+    onToggleKeyboardDragBoard?: (node: BoardTreeNode) => void;
+    onToggleKeyboardDragColumn?: (col: BoardTreeColumn) => void;
+    onNavigate?: () => void;
+  } = $props();
+
+  let expandedBoards = $state<Record<string, boolean>>({});
+  let expandedColumns = $state<Record<string, boolean>>({});
+
+  function isBoardExpanded(node: BoardTreeNode): boolean {
+    if (forceExpand) return true;
+    if (node.id in expandedBoards) return expandedBoards[node.id];
+    return node.id === 'root' || node.id === activeBoardId || ancestorIds.has(node.id);
+  }
+
+  function hasNestedItems(node: BoardTreeNode): boolean {
+    return node.columns.length > 0 || node.children.length > 0;
+  }
+
+  function toggleBoard(id: string, current: boolean) {
+    expandedBoards = { ...expandedBoards, [id]: !current };
+  }
+
+  function columnHasActiveDescendant(col: BoardTreeColumn): boolean {
+    for (const b of col.boards) {
+      if (b.id === activeBoardId || ancestorIds.has(b.id)) return true;
+      if (b.columns.some(columnHasActiveDescendant)) return true;
+    }
+    return false;
+  }
+
+  function isColumnExpanded(col: BoardTreeColumn): boolean {
+    if (forceExpand) return true;
+    if (col.id in expandedColumns) return expandedColumns[col.id];
+    return columnHasActiveDescendant(col) || col.boards.length > 0;
+  }
+
+  function toggleColumn(id: string, current: boolean) {
+    expandedColumns = { ...expandedColumns, [id]: !current };
+  }
+
+  function boardHref(boardId: string): string {
+    return boardId === 'root' ? '/' : `/boards/${boardId}`;
+  }
+
+  // --- Drag & Drop ---
+  function onBoardDragStart(node: BoardTreeNode, e: DragEvent) {
+    if (node.id === 'root') {
+      e.preventDefault();
+      return;
+    }
+    setActiveDrag({ kind: 'entry', id: node.id });
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('application/x-matryo-entry', node.id);
+      e.dataTransfer.setData('text/plain', node.title);
+    }
+  }
+
+  function onColumnDragStart(col: BoardTreeColumn, e: DragEvent) {
+    setActiveDrag({ kind: 'column', id: col.id, boardId: col.boardId });
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('application/x-matryo-column', col.id);
+      e.dataTransfer.setData('text/plain', col.title);
+    }
+  }
+
+  function onDragEnd() {
+    setActiveDrag(null);
+    onSetDropTarget?.(null);
+  }
+
+  function computeBoardTarget(
+    node: BoardTreeNode,
+    e: DragEvent,
+  ): SidebarDropTarget | null {
+    if (!e.dataTransfer?.types.includes('application/x-matryo-entry')) return null;
+    const active = getActiveDrag();
+    if (active?.kind === 'entry' && isSelfOrDescendantBoard(rootTree, active.id, node.id)) {
+      return null;
+    }
+
+    const el = e.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const ratio = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+
+    if (node.id === 'root' || !node.parentColumnId || (ratio >= 0.25 && ratio <= 0.75)) {
+      return {
+        kind: 'board',
+        id: node.id,
+        mode: 'nest',
+        columnId: node.parentColumnId,
+        position: node.position,
+      };
+    }
+
+    const mode = ratio < 0.25 ? 'before' : 'after';
+    return {
+      kind: 'board',
+      id: node.id,
+      mode,
+      columnId: node.parentColumnId,
+      position: mode === 'before' ? node.position : node.position + 1,
+    };
+  }
+
+  function computeColumnTarget(
+    col: BoardTreeColumn,
+    e: DragEvent,
+  ): SidebarDropTarget | null {
+    const isColDrag = e.dataTransfer?.types.includes('application/x-matryo-column');
+    const isEntryDrag = e.dataTransfer?.types.includes('application/x-matryo-entry');
+    const active = getActiveDrag();
+
+    if (isColDrag) {
+      if (active?.kind === 'column' && (active.boardId !== col.boardId || active.id === col.id)) {
+        return null;
+      }
+      const el = e.currentTarget as HTMLElement;
+      const rect = el.getBoundingClientRect();
+      const mode = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+      return {
+        kind: 'column',
+        id: col.id,
+        boardId: col.boardId,
+        mode,
+        position: mode === 'before' ? col.position : col.position + 1,
+      };
+    }
+
+    if (isEntryDrag) {
+      if (active?.kind === 'entry' && isSelfOrDescendantBoard(rootTree, active.id, col.boardId)) {
+        return null;
+      }
+      return {
+        kind: 'column',
+        id: col.id,
+        boardId: col.boardId,
+        mode: 'into',
+        position: col.position,
+      };
+    }
+
+    return null;
+  }
+
+  function handleBoardDragOver(node: BoardTreeNode, e: DragEvent) {
+    const target = computeBoardTarget(node, e);
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    onSetDropTarget?.(target);
+  }
+
+  function handleBoardDrop(node: BoardTreeNode, e: DragEvent) {
+    const target = computeBoardTarget(node, e);
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onDrop?.(target, e);
+  }
+
+  function handleColumnDragOver(col: BoardTreeColumn, e: DragEvent) {
+    const target = computeColumnTarget(col, e);
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    onSetDropTarget?.(target);
+  }
+
+  function handleColumnDrop(col: BoardTreeColumn, e: DragEvent) {
+    const target = computeColumnTarget(col, e);
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onDrop?.(target, e);
+  }
+</script>
+
+<ul class="space-y-0.5" role={depth === 0 ? 'tree' : 'group'}>
+  {#each nodes as node (node.id)}
+    <li
+      role="treeitem"
+      aria-selected={node.id === activeBoardId}
+      aria-expanded={hasNestedItems(node) ? isBoardExpanded(node) : undefined}
+    >
+      <div class="relative">
+        {#if dropTarget?.kind === 'board' && dropTarget.id === node.id && dropTarget.mode === 'before'}
+          <div
+            class="pointer-events-none absolute -top-0.5 right-1 left-2 z-10 h-0.5 rounded-full bg-[var(--accent)]"
+          ></div>
+        {/if}
+
+        <div
+          role="group"
+          aria-label={`Board ${node.title}`}
+          data-sidebar-board-id={node.id}
+          draggable={!forceExpand && node.id !== 'root'}
+          ondragstart={(e) => onBoardDragStart(node, e)}
+          ondragend={onDragEnd}
+          ondragover={(e) => handleBoardDragOver(node, e)}
+          ondrop={(e) => handleBoardDrop(node, e)}
+          class="group flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-sm transition-colors {keyboardDragKind ===
+            'entry' && keyboardDragId === node.id
+            ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+            : dropTarget?.kind === 'board' &&
+                dropTarget.id === node.id &&
+                dropTarget.mode === 'nest'
+              ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]/60'
+              : node.id === activeBoardId
+                ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+          style:padding-left={`${depth * 12 + 6}px`}
+        >
+          {#if hasNestedItems(node)}
+            <button
+              type="button"
+              onclick={(e) => {
+                e.stopPropagation();
+                toggleBoard(node.id, isBoardExpanded(node));
+              }}
+              aria-label={isBoardExpanded(node) ? `Collapse ${node.title}` : `Expand ${node.title}`}
+              title={isBoardExpanded(node) ? 'Collapse' : 'Expand'}
+              class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+            >
+              {#if isBoardExpanded(node)}
+                <ChevronDown class="h-3.5 w-3.5" />
+              {:else}
+                <ChevronRight class="h-3.5 w-3.5" />
+              {/if}
+            </button>
+          {:else}
+            <span class="inline-block h-5 w-5 shrink-0" aria-hidden="true"></span>
+          {/if}
+
+          <a
+            href={boardHref(node.id)}
+            onclick={() => onNavigate?.()}
+            class="flex min-w-0 flex-1 items-center gap-2 py-0.5"
+          >
+            {#if node.id === 'root'}
+              <span class="inline-flex shrink-0" title="Home board">
+                <Home class="h-3.5 w-3.5 opacity-80" />
+              </span>
+            {:else if node.type === 'collection'}
+              <span class="inline-flex shrink-0" title="Collection">
+                <LayoutGrid class="h-3.5 w-3.5 opacity-80" />
+              </span>
+            {:else}
+              <span class="inline-flex shrink-0" title="Board">
+                <Columns3 class="h-3.5 w-3.5 opacity-80" />
+              </span>
+            {/if}
+            <span class="truncate">{node.title}</span>
+          </a>
+
+          {#if !forceExpand && node.id !== 'root' && onToggleKeyboardDragBoard}
+            <button
+              type="button"
+              data-drag-handle={`sidebar-board:${node.id}`}
+              onclick={(e) => e.stopPropagation()}
+              onkeydown={(e) => {
+                if (
+                  (e.key === 'Enter' || e.key === ' ') &&
+                  !(keyboardDragKind === 'entry' && keyboardDragId === node.id)
+                ) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onToggleKeyboardDragBoard(node);
+                }
+              }}
+              aria-label={`Drag ${node.type} ${node.title}`}
+              aria-pressed={keyboardDragKind === 'entry' && keyboardDragId === node.id}
+              title={`Drag to move, or press Enter/Space and use arrow keys`}
+              class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {keyboardDragKind ===
+                'entry' && keyboardDragId === node.id
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+                : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'}"
+            >
+              <GripVertical class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
+
+        {#if dropTarget?.kind === 'board' && dropTarget.id === node.id && dropTarget.mode === 'after'}
+          <div
+            class="pointer-events-none absolute right-1 -bottom-0.5 left-2 z-10 h-0.5 rounded-full bg-[var(--accent)]"
+          ></div>
+        {/if}
+      </div>
+
+      {#if node.children.length > 0 && isBoardExpanded(node)}
+        <Self
+          nodes={node.children}
+          {rootTree}
+          {activeBoardId}
+          {ancestorIds}
+          depth={depth + 1}
+          {forceExpand}
+          {dropTarget}
+          {keyboardDragId}
+          {keyboardDragKind}
+          {onSetDropTarget}
+          {onDrop}
+          {onToggleKeyboardDragBoard}
+          {onToggleKeyboardDragColumn}
+          {onNavigate}
+        />
+      {:else if node.columns.length > 0 && isBoardExpanded(node)}
+        <ul class="mt-0.5 space-y-0.5" role="group">
+          {#each node.columns as col (col.id)}
+            <li
+              role="treeitem"
+              aria-selected="false"
+              aria-expanded={col.boards.length > 0 ? isColumnExpanded(col) : undefined}
+            >
+              <div class="relative">
+                {#if dropTarget?.kind === 'column' && dropTarget.id === col.id && dropTarget.mode === 'before'}
+                  <div
+                    class="pointer-events-none absolute -top-0.5 right-1 left-4 z-10 h-0.5 rounded-full bg-[var(--accent)]"
+                  ></div>
+                {/if}
+
+                <div
+                  role="group"
+                  aria-label={`Column ${col.title}`}
+                  data-sidebar-column-id={col.id}
+                  draggable={!forceExpand}
+                  ondragstart={(e) => onColumnDragStart(col, e)}
+                  ondragend={onDragEnd}
+                  ondragover={(e) => handleColumnDragOver(col, e)}
+                  ondrop={(e) => handleColumnDrop(col, e)}
+                  class="group flex items-center gap-1 rounded-lg px-1.5 py-1 text-sm transition-colors {keyboardDragKind ===
+                    'column' && keyboardDragId === col.id
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+                    : dropTarget?.kind === 'column' &&
+                        dropTarget.id === col.id &&
+                        dropTarget.mode === 'into'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]/60'
+                      : 'text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+                  style:padding-left={`${(depth + 1) * 12 + 6}px`}
+                >
+                  {#if col.boards.length > 0}
+                    <button
+                      type="button"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        toggleColumn(col.id, isColumnExpanded(col));
+                      }}
+                      aria-label={isColumnExpanded(col)
+                        ? `Collapse column ${col.title}`
+                        : `Expand column ${col.title}`}
+                      title={isColumnExpanded(col) ? 'Collapse column' : 'Expand column'}
+                      class="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                    >
+                      {#if isColumnExpanded(col)}
+                        <ChevronDown class="h-3 w-3" />
+                      {:else}
+                        <ChevronRight class="h-3 w-3" />
+                      {/if}
+                    </button>
+                  {:else}
+                    <span class="inline-block h-4 w-4 shrink-0" aria-hidden="true"></span>
+                  {/if}
+
+                  <a
+                    href={`${boardHref(node.id)}#col-${col.id}`}
+                    onclick={() => onNavigate?.()}
+                    class="flex min-w-0 flex-1 items-center gap-1.5 py-0.5"
+                  >
+                    <span class="inline-flex shrink-0" title="Column">
+                      <Layers class="h-3 w-3 opacity-70" />
+                    </span>
+                    <span class="truncate font-medium">{col.title}</span>
+                  </a>
+
+                  {#if !forceExpand && onToggleKeyboardDragColumn}
+                    <button
+                      type="button"
+                      data-drag-handle={`sidebar-column:${col.id}`}
+                      onclick={(e) => e.stopPropagation()}
+                      onkeydown={(e) => {
+                        if (
+                          (e.key === 'Enter' || e.key === ' ') &&
+                          !(keyboardDragKind === 'column' && keyboardDragId === col.id)
+                        ) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onToggleKeyboardDragColumn(col);
+                        }
+                      }}
+                      aria-label={`Drag column ${col.title}`}
+                      aria-pressed={keyboardDragKind === 'column' && keyboardDragId === col.id}
+                      title="Drag to reorder column, or press Enter/Space and use arrow keys"
+                      class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {keyboardDragKind ===
+                        'column' && keyboardDragId === col.id
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+                        : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'}"
+                    >
+                      <GripVertical class="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  {/if}
+                </div>
+
+                {#if dropTarget?.kind === 'column' && dropTarget.id === col.id && dropTarget.mode === 'after'}
+                  <div
+                    class="pointer-events-none absolute right-1 -bottom-0.5 left-4 z-10 h-0.5 rounded-full bg-[var(--accent)]"
+                  ></div>
+                {/if}
+              </div>
+
+              {#if col.boards.length > 0 && isColumnExpanded(col)}
+                <Self
+                  nodes={col.boards}
+                  {rootTree}
+                  {activeBoardId}
+                  {ancestorIds}
+                  depth={depth + 2}
+                  {forceExpand}
+                  {dropTarget}
+                  {keyboardDragId}
+                  {keyboardDragKind}
+                  {onSetDropTarget}
+                  {onDrop}
+                  {onToggleKeyboardDragBoard}
+                  {onToggleKeyboardDragColumn}
+                  {onNavigate}
+                />
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </li>
+  {/each}
+</ul>

@@ -1,0 +1,11 @@
+<script lang="ts">
+  import BoardView from '#lib/components/BoardView.svelte';
+
+  let { data } = $props();
+</script>
+
+<BoardView
+  initialDetail={data.boardDetail}
+  boardTree={data.boardTree}
+  templates={data.templates}
+/>

@@ -1,0 +1,283 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const PORT = Number(process.env.A11Y_PORT || 4179);
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const USER = 'a11y-tester';
+const PASS = 'a11y-secure-password';
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice'];
+
+function findBrowser() {
+  if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+    return process.env.PUPPETEER_EXECUTABLE_PATH;
+  }
+  const candidates = [
+    '/snap/bin/chromium',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error(
+    'No Chromium/Chrome binary found. Set PUPPETEER_EXECUTABLE_PATH to your browser path.',
+  );
+}
+
+function loadPourBundle() {
+  return fs.readFileSync(path.join(ROOT, 'node_modules/pour-cli/engine.iife.js'), 'utf8');
+}
+
+async function waitForServer(url, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${url}/api/auth/status`);
+      if (res.ok) return;
+    } catch {
+      // retry
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error(`Server did not respond at ${url} within ${timeoutMs}ms`);
+}
+
+async function seedSampleData() {
+  const loginRes = await fetch(`${ORIGIN}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    body: JSON.stringify({ username: USER, password: PASS }),
+  });
+  if (!loginRes.ok) {
+    throw new Error(`Login failed during seed: HTTP ${loginRes.status}`);
+  }
+  const cookie = loginRes.headers.getSetCookie()[0].split(';')[0];
+  const headers = { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: cookie };
+
+  const root = await (await fetch(`${ORIGIN}/api/boards/root`, { headers })).json();
+  const firstColId = root.columns[0].id;
+
+  const card = await (
+    await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        type: 'card',
+        title: 'Accessibility Audit Card',
+        description: 'Sample **Markdown** card with code:\n\n```php\n<?php\necho "hello";\n```',
+      }),
+    })
+  ).json();
+
+  await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      type: 'link',
+      title: 'WCAG 2.2 Specification',
+      description: 'Official W3C accessibility guidelines.',
+      url: 'https://www.w3.org/TR/WCAG22/',
+      siteName: 'w3.org',
+    }),
+  });
+
+  const subBoard = await (
+    await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        type: 'board',
+        title: 'Sub Project',
+        description: 'Nested Kanban board for auditing.',
+      }),
+    })
+  ).json();
+
+  const collection = await (
+    await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        type: 'collection',
+        title: 'Reading Collection',
+        description: 'Grid collection for auditing.',
+      }),
+    })
+  ).json();
+
+  const colDetail = await (await fetch(`${ORIGIN}/api/boards/${collection.id}`, { headers })).json();
+  await fetch(`${ORIGIN}/api/columns/${colDetail.columns[0].id}/entries`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      type: 'link',
+      title: 'Example Article',
+      description: 'Saved inside collection.',
+      url: 'https://example.com/article',
+      siteName: 'example.com',
+    }),
+  });
+
+  return { cookie, cardTitle: card.title, subBoardId: subBoard.id, collectionId: collection.id };
+}
+
+async function runAuditOnPage(page, pourBundle, label) {
+  await page.evaluate((code) => {
+    if (!window.PourEngine) {
+      // eslint-disable-next-line no-eval
+      (0, eval)(code);
+    }
+  }, pourBundle);
+
+  const result = await page.evaluate(async (tags) => {
+    return window.PourEngine.run(document, { tags, exclude: '#svelte-announcer' });
+  }, TAGS);
+
+  const violations = result.violations || [];
+  const incomplete = result.incomplete || [];
+  const vCount = violations.reduce((sum, r) => sum + (r.nodes?.length || 0), 0);
+  const rCount = incomplete.reduce((sum, r) => sum + (r.nodes?.length || 0), 0);
+
+  if (violations.length === 0) {
+    console.log(`  ✓ ${label}: 0 violations (${rCount} to review)`);
+  } else {
+    console.log(`  ✗ ${label}: ${vCount} violation(s) across ${violations.length} rule(s) (${rCount} to review)`);
+    for (const rule of violations) {
+      console.log(`    ● [${rule.impact}] ${rule.id} (${rule.nodes.length}): ${rule.help || rule.description}`);
+      for (const node of rule.nodes.slice(0, 3)) {
+        const msg = node.failureSummary || node.message || '';
+        console.log(`        ${node.target || node.selector || ''} ${msg ? `— ${msg.replace(/\s+/g, ' ').slice(0, 140)}` : ''}`);
+      }
+    }
+  }
+  return vCount;
+}
+
+async function main() {
+  const buildEntry = path.join(ROOT, 'build/index.js');
+  if (!fs.existsSync(buildEntry)) {
+    throw new Error('Production build missing. Run `pnpm build` first.');
+  }
+
+  const browserPath = findBrowser();
+  const pourBundle = loadPourBundle();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'matryo-a11y-'));
+  const dbPath = path.join(tmpDir, 'matryo.db');
+
+  const server = spawn(process.execPath, [buildEntry], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      ORIGIN,
+      DATABASE_PATH: dbPath,
+      COOKIE_SECURE: 'false',
+      MATRYO_USERNAME: USER,
+      MATRYO_PASSWORD: PASS,
+    },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+
+  let browser;
+  let totalViolations = 0;
+
+  try {
+    await waitForServer(ORIGIN);
+    const seed = await seedSampleData();
+
+    browser = await puppeteer.launch({
+      executablePath: browserPath,
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    });
+
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+
+    console.log('\nPour WCAG 2.2 A+AA + best-practice audit\n');
+
+    for (const theme of ['light', 'dark']) {
+      console.log(`Theme: ${theme}`);
+
+      // 1. Login page (unauthenticated)
+      await page.deleteCookie({ name: 'matryo_session', url: ORIGIN });
+      await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle0' });
+      await page.evaluate((t) => {
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', t);
+      }, theme);
+      await new Promise((r) => setTimeout(r, 80));
+      totalViolations += await runAuditOnPage(page, pourBundle, `/login (${theme})`);
+
+      // Sign in via real form submit to match browser cookie flow
+      await page.type('#username', USER);
+      await page.type('#password', PASS);
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: 'networkidle0' }),
+        page.click('button[type="submit"]'),
+      ]);
+
+      // Apply theme override
+      await page.evaluate((t) => {
+        localStorage.setItem('color-scheme', t);
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', t);
+      }, theme);
+      await new Promise((r) => setTimeout(r, 80));
+
+      // 2. Home board
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ (${theme})`);
+
+      // 3. Open card Markdown editor dialog
+      await page.evaluate((title) => {
+        const buttons = [...document.querySelectorAll('button')];
+        const hit = buttons.find((b) => b.textContent?.includes(title));
+        hit?.click();
+      }, seed.cardTitle);
+      await new Promise((r) => setTimeout(r, 150));
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ card modal (${theme})`);
+      await page.keyboard.press('Escape');
+      await new Promise((r) => setTimeout(r, 80));
+
+      // 4. Nested sub-board
+      await page.goto(`${ORIGIN}/boards/${seed.subBoardId}`, { waitUntil: 'networkidle0' });
+      await page.evaluate((t) => {
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', t);
+      }, theme);
+      await new Promise((r) => setTimeout(r, 80));
+      totalViolations += await runAuditOnPage(page, pourBundle, `/boards/:id (${theme})`);
+
+      // 5. Collection grid
+      await page.goto(`${ORIGIN}/boards/${seed.collectionId}`, { waitUntil: 'networkidle0' });
+      await page.evaluate((t) => {
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', t);
+      }, theme);
+      await new Promise((r) => setTimeout(r, 80));
+      totalViolations += await runAuditOnPage(page, pourBundle, `collection (${theme})`);
+    }
+
+    console.log(`\nTotal violations: ${totalViolations}\n`);
+    if (totalViolations > 0) {
+      process.exitCode = 1;
+    }
+  } finally {
+    await browser?.close().catch(() => {});
+    server.kill();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(2);
+});

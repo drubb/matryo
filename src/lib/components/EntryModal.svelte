@@ -1,0 +1,519 @@
+<script lang="ts">
+  import { Columns3, FileText, LayoutGrid, Link2, LoaderCircle, RefreshCw, Trash2, X } from '@lucide/svelte';
+  import type { BoardTreeNode, EntryType, LinkPreview } from '#lib/types.js';
+  import { apiRequest } from '#lib/api.js';
+  import { attachLightDismissFallback } from '#lib/dialog.js';
+  import { collectMoveBoardOptions } from '#lib/dnd.js';
+  import LinkFallbackPreview from './LinkFallbackPreview.svelte';
+  import MarkdownEditor from './MarkdownEditor.svelte';
+
+  export interface EditableEntry {
+    id: string;
+    type: EntryType;
+    title: string;
+    description: string;
+    url?: string | null;
+    previewImage?: string | null;
+    siteName?: string | null;
+    embedUrl?: string | null;
+    isRoot?: boolean;
+  }
+
+  let {
+    open = false,
+    entry = null,
+    currentBoardId,
+    currentColumnId = null,
+    currentIndex = 0,
+    localColumns = [],
+    boardTree = [],
+    onSave,
+    onDelete,
+    onClose,
+  }: {
+    open: boolean;
+    entry: EditableEntry | null;
+    currentBoardId: string;
+    currentColumnId?: string | null;
+    currentIndex?: number;
+    localColumns?: Array<{ id: string; title: string; itemCount: number }>;
+    boardTree: BoardTreeNode[];
+    onSave: (patch: {
+      title: string;
+      description: string;
+      targetBoardId?: string;
+      columnId?: string;
+      position?: number;
+      url?: string | null;
+      previewImage?: string | null;
+      siteName?: string | null;
+      embedUrl?: string | null;
+    }) => Promise<void>;
+    onDelete?: (entry: EditableEntry) => void;
+    onClose: () => void;
+  } = $props();
+
+  let dialogEl = $state<HTMLDialogElement | null>(null);
+  let title = $state('');
+  let description = $state('');
+  let linkUrl = $state('');
+  let previewImage = $state<string | null>(null);
+  let siteName = $state<string | null>(null);
+  let embedUrl = $state<string | null>(null);
+  let targetBoardId = $state('');
+  let targetColumnId = $state('');
+  let targetPosition = $state('0');
+  let fetching = $state(false);
+  let saving = $state(false);
+  let error = $state('');
+
+  const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
+
+  $effect(() => {
+    const el = dialogEl;
+    if (!el) return;
+    return attachLightDismissFallback(el, () => {
+      if (el.open) el.close();
+    });
+  });
+
+  $effect(() => {
+    const el = dialogEl;
+    if (!el) return;
+    if (open && entry) {
+      title = entry.title;
+      description = entry.description;
+      linkUrl = entry.url ?? '';
+      previewImage = entry.previewImage ?? null;
+      siteName = entry.siteName ?? null;
+      embedUrl = entry.embedUrl ?? null;
+      targetBoardId = currentBoardId;
+      targetColumnId = currentColumnId ?? '';
+      targetPosition = String(currentIndex);
+      error = '';
+      saving = false;
+      fetching = false;
+      if (!el.open) {
+        el.showModal();
+      }
+    } else if ((!open || !entry) && el.open) {
+      el.close();
+    }
+  });
+
+  let moveTargets = $derived(
+    collectMoveBoardOptions(
+      boardTree,
+      entry?.type === 'board' || entry?.type === 'collection' ? entry.id : null,
+    ),
+  );
+
+  let selectedTargetBoard = $derived(moveTargets.find((b) => b.id === targetBoardId) ?? null);
+  let selectedTargetColumns = $derived(selectedTargetBoard?.columns ?? []);
+  let isSameBoard = $derived(targetBoardId === currentBoardId);
+  let isSameColumn = $derived(
+    isSameBoard && (currentColumnId === null || targetColumnId === currentColumnId),
+  );
+  let exactPositionCount = $derived.by(() => {
+    if (!entry || entry.isRoot || entry.id === currentBoardId || !isSameBoard) return 0;
+    const col = localColumns.find((c) => c.id === targetColumnId);
+    if (!col) return 0;
+    return isSameColumn ? col.itemCount : col.itemCount + 1;
+  });
+
+  function handleTargetBoardChange() {
+    const board = moveTargets.find((b) => b.id === targetBoardId);
+    if (!board) return;
+    if (board.type === 'board' && board.columns.length > 0) {
+      if (board.id === currentBoardId && currentColumnId) {
+        targetColumnId = currentColumnId;
+        targetPosition = String(currentIndex);
+      } else {
+        targetColumnId = board.columns[0].id;
+        targetPosition = board.id === currentBoardId ? '0' : 'top';
+      }
+    } else {
+      targetColumnId = '';
+      targetPosition = board.id === currentBoardId ? String(currentIndex) : 'top';
+    }
+  }
+
+  function handleTargetColumnChange() {
+    if (isSameBoard && targetColumnId === currentColumnId) {
+      targetPosition = String(currentIndex);
+    } else if (isSameBoard) {
+      targetPosition = '0';
+    } else {
+      targetPosition = 'top';
+    }
+  }
+
+  function handleDialogClose() {
+    if (dialogEl) dialogEl.returnValue = '';
+    onClose();
+  }
+
+  async function refreshPreview() {
+    const cleanUrl = linkUrl.trim();
+    if (!cleanUrl || fetching) return;
+    fetching = true;
+    error = '';
+    try {
+      const preview = await apiRequest<LinkPreview>('/api/links/preview', {
+        method: 'POST',
+        body: JSON.stringify({ url: cleanUrl }),
+      });
+      title = preview.title;
+      description = preview.description;
+      previewImage = preview.previewImage;
+      siteName = preview.siteName;
+      embedUrl = preview.embedUrl;
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to refresh preview';
+    } finally {
+      fetching = false;
+    }
+  }
+
+  async function handleSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      error = 'Title is required';
+      return;
+    }
+    saving = true;
+    error = '';
+    try {
+      const patch: {
+        title: string;
+        description: string;
+        targetBoardId?: string;
+        columnId?: string;
+        position?: number;
+        url?: string | null;
+        previewImage?: string | null;
+        siteName?: string | null;
+        embedUrl?: string | null;
+      } = {
+        title: cleanTitle,
+        description,
+      };
+      if (entry?.type === 'link') {
+        patch.url = linkUrl.trim();
+        patch.previewImage = previewImage;
+        patch.siteName = siteName;
+        patch.embedUrl = embedUrl;
+      }
+      if (entry && !entry.isRoot && entry.id !== currentBoardId) {
+        if (!isSameBoard) {
+          if (selectedTargetBoard?.type === 'board' && selectedTargetColumns.length > 0 && targetColumnId) {
+            patch.columnId = targetColumnId;
+            patch.position = targetPosition === 'bottom' ? 1_000_000 : 0;
+          } else {
+            patch.targetBoardId = targetBoardId;
+            patch.position = targetPosition === 'bottom' ? 1_000_000 : 0;
+          }
+        } else if (
+          selectedTargetBoard?.type === 'board' &&
+          selectedTargetColumns.length > 0 &&
+          targetColumnId &&
+          !isSameColumn
+        ) {
+          patch.columnId = targetColumnId;
+          patch.position = exactPositionCount > 0 ? Number(targetPosition) : 0;
+        } else if (exactPositionCount > 0) {
+          const parsedPos = Number(targetPosition);
+          if (Number.isInteger(parsedPos) && parsedPos !== currentIndex) {
+            patch.columnId = targetColumnId;
+            patch.position = parsedPos;
+          }
+        }
+      }
+      await onSave(patch);
+      dialogEl?.close();
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to save changes';
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+<!-- svelte-ignore a11y_autofocus -->
+<dialog
+  bind:this={dialogEl}
+  aria-labelledby={headingId}
+  onclose={handleDialogClose}
+  class={entry?.type === 'card' ? 'dialog-wide' : ''}
+  {...({ closedby: 'any' } as Record<string, string>)}
+>
+  {#if entry}
+    <form onsubmit={handleSubmit} class="flex flex-col">
+      <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
+        <div class="flex items-center gap-2">
+          {#if entry.type === 'collection'}
+            <span
+              title="Collection"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+            >
+              <LayoutGrid class="h-4 w-4" />
+            </span>
+          {:else if entry.type === 'board'}
+            <span
+              title="Board"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+            >
+              <Columns3 class="h-4 w-4" />
+            </span>
+          {:else if entry.type === 'link'}
+            <span
+              title="Link"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+            >
+              <Link2 class="h-4 w-4" />
+            </span>
+          {:else}
+            <span
+              title="Card"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+            >
+              <FileText class="h-4 w-4" />
+            </span>
+          {/if}
+          <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
+            {entry.isRoot
+              ? 'Edit Workspace Board'
+              : entry.type === 'collection'
+                ? 'Edit Collection'
+                : entry.type === 'board'
+                  ? 'Edit Board'
+                  : entry.type === 'link'
+                    ? 'Edit Link'
+                    : 'Edit Card'}
+          </h1>
+        </div>
+        <button
+          type="button"
+          onclick={() => dialogEl?.close()}
+          aria-label="Close dialog"
+          title="Close dialog"
+          class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+        >
+          <X class="h-4 w-4" />
+        </button>
+      </div>
+
+      <div class="kanban-scroll max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">
+        {#if entry.type === 'link'}
+          <div>
+            <label for="entry-url" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+              URL
+            </label>
+            <div class="flex items-center gap-2">
+              <input
+                id="entry-url"
+                type="url"
+                bind:value={linkUrl}
+                required
+                placeholder="https://…"
+                class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+              />
+              <button
+                type="button"
+                onclick={refreshPreview}
+                disabled={fetching || !linkUrl.trim()}
+                title="Refresh metadata"
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
+              >
+                {#if fetching}
+                  <LoaderCircle class="h-3.5 w-3.5 animate-spin" />
+                {:else}
+                  <RefreshCw class="h-3.5 w-3.5" />
+                {/if}
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          <div class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
+            {#if previewImage}
+              <img
+                src={previewImage}
+                alt={title}
+                class="h-full w-full object-cover"
+                onerror={() => (previewImage = null)}
+              />
+            {:else}
+              <LinkFallbackPreview url={linkUrl} {siteName} />
+            {/if}
+          </div>
+        {/if}
+
+        <div>
+          <label for="entry-title" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+            Title
+          </label>
+          <input
+            id="entry-title"
+            name="title"
+            type="text"
+            bind:value={title}
+            required
+            maxlength="200"
+            autofocus
+            placeholder={entry.type === 'board' ? 'Board title' : 'Title'}
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+          />
+        </div>
+
+        <div>
+          <label
+            for="entry-description"
+            class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+          >
+            {entry.type === 'card' ? 'Description (Markdown)' : 'Description'}
+          </label>
+          {#if entry.type === 'card'}
+            <MarkdownEditor id="entry-description" bind:value={description} />
+          {:else}
+            <textarea
+              id="entry-description"
+              name="description"
+              rows="4"
+              bind:value={description}
+              maxlength="10000"
+              placeholder="Add details or notes..."
+              class="w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+            ></textarea>
+          {/if}
+        </div>
+
+        {#if !entry.isRoot && entry.id !== currentBoardId && moveTargets.length > 0 && (moveTargets.length > 1 || localColumns.length > 1 || (currentColumnId && (localColumns.find((c) => c.id === currentColumnId)?.itemCount ?? 0) > 1))}
+          <div class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/30 p-3">
+            <div>
+              <label
+                for="entry-location"
+                class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Board location
+              </label>
+              <select
+                id="entry-location"
+                bind:value={targetBoardId}
+                onchange={handleTargetBoardChange}
+                class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+              >
+                {#each moveTargets as target (target.id)}
+                  <option value={target.id}>
+                    {target.label}{target.id === currentBoardId ? ' (current)' : ''}
+                  </option>
+                {/each}
+              </select>
+            </div>
+
+            {#if selectedTargetBoard?.type === 'board' && selectedTargetColumns.length > 0}
+              <div>
+                <label
+                  for="entry-column"
+                  class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Column
+                </label>
+                <select
+                  id="entry-column"
+                  bind:value={targetColumnId}
+                  onchange={handleTargetColumnChange}
+                  class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+                >
+                  {#each selectedTargetColumns as col (col.id)}
+                    <option value={col.id}>
+                      {col.title}{isSameBoard && col.id === currentColumnId ? ' (current)' : ''}
+                    </option>
+                  {/each}
+                </select>
+              </div>
+            {/if}
+
+            <div>
+              <label
+                for="entry-position"
+                class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Position
+              </label>
+              <select
+                id="entry-position"
+                bind:value={targetPosition}
+                class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+              >
+                {#if exactPositionCount > 0}
+                  {#each Array.from({ length: exactPositionCount }, (_, i) => i) as idx (idx)}
+                    <option value={String(idx)}>
+                      {idx + 1}{idx === 0
+                        ? ' (top)'
+                        : idx === exactPositionCount - 1
+                          ? ' (bottom)'
+                          : ''}{isSameColumn && idx === currentIndex ? ' — current' : ''}
+                    </option>
+                  {/each}
+                {:else}
+                  <option value="top">Top (first position)</option>
+                  <option value="bottom">Bottom (last position)</option>
+                {/if}
+              </select>
+            </div>
+          </div>
+        {/if}
+
+        {#if error}
+          <p
+            role="alert"
+            class="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]"
+          >
+            {error}
+          </p>
+        {/if}
+      </div>
+
+      <div
+        class="flex items-center justify-between border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
+      >
+        <div class="flex items-center gap-1">
+          {#if !entry.isRoot && onDelete}
+            <button
+              type="button"
+              onclick={() => {
+                if (entry) {
+                  dialogEl?.close();
+                  onDelete(entry);
+                }
+              }}
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
+              title={`Delete ${entry.type}`}
+            >
+              <Trash2 class="h-4 w-4" />
+              Delete
+            </button>
+          {/if}
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick={() => dialogEl?.close()}
+            class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </form>
+  {/if}
+</dialog>

@@ -1,0 +1,32 @@
+<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .outer {
+      fill: #ece9ff;
+      stroke: #4f3cd9;
+    }
+    .middle {
+      fill: #ffffff;
+      stroke: #4f3cd9;
+      stroke-opacity: 0.75;
+    }
+    .inner {
+      fill: #4f3cd9;
+    }
+    @media (prefers-color-scheme: dark) {
+      .outer {
+        fill: #2a244f;
+        stroke: #a699ff;
+      }
+      .middle {
+        fill: #1b1f27;
+        stroke: #a699ff;
+      }
+      .inner {
+        fill: #a699ff;
+      }
+    }
+  </style>
+  <rect class="outer" x="2" y="2" width="28" height="28" rx="8" stroke-width="2" />
+  <rect class="middle" x="7.5" y="7.5" width="17" height="17" rx="5" stroke-width="1.8" />
+  <rect class="inner" x="12" y="12" width="8" height="8" rx="2.5" />
+</svg>
