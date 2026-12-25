@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, Eye, EyeOff, KeyRound, RefreshCw, Settings, Trash2, X } from '@lucide/svelte';
+  import { Check, Copy, Download, Eye, EyeOff, KeyRound, RefreshCw, Settings, Trash2, Upload, X } from '@lucide/svelte';
   import type { AppSettings, CardLayoutPreference, FontSizePreference } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
@@ -55,6 +55,13 @@
   let tokenError = $state('');
   let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // Data export / import
+  let importInputEl = $state<HTMLInputElement | null>(null);
+  let pendingImport = $state<{ filename: string; payload: unknown; counts: string } | null>(null);
+  let importing = $state(false);
+  let dataError = $state('');
+  let dataSuccess = $state('');
+
   const headingId = `settings-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
   let usernameChanged = $derived(usernameInput.trim() !== currentUsername);
@@ -95,6 +102,10 @@
         tokenCopied = false;
         tokenBusy = false;
         tokenError = '';
+        pendingImport = null;
+        importing = false;
+        dataError = '';
+        dataSuccess = '';
       }
       if (!el.open) el.showModal();
     } else {
@@ -184,6 +195,58 @@
       }, 2000);
     } catch {
       tokenError = 'Could not copy automatically. Select the token and copy manually.';
+    }
+  }
+
+  async function handleImportFileSelected(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    dataError = '';
+    dataSuccess = '';
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as {
+        version?: number;
+        entries?: unknown[];
+        columns?: unknown[];
+        templates?: unknown[];
+      };
+      if (parsed?.version !== 1 || !Array.isArray(parsed.entries) || !Array.isArray(parsed.columns)) {
+        throw new Error('This file is not a valid Matryo v1 JSON export.');
+      }
+      pendingImport = {
+        filename: file.name,
+        payload: parsed,
+        counts: `${parsed.entries.length} entries, ${parsed.columns.length} columns, ${(parsed.templates ?? []).length} templates`,
+      };
+    } catch (err) {
+      pendingImport = null;
+      dataError = err instanceof Error ? err.message : 'Could not read export file.';
+    }
+  }
+
+  async function confirmImport() {
+    if (!pendingImport || importing) return;
+    importing = true;
+    dataError = '';
+    dataSuccess = '';
+    try {
+      const res = await apiRequest<{ entries: number; columns: number; templates: number }>(
+        '/api/import',
+        {
+          method: 'POST',
+          body: JSON.stringify(pendingImport.payload),
+        },
+      );
+      dataSuccess = `Imported ${res.entries} entries, ${res.columns} columns, and ${res.templates} templates.`;
+      pendingImport = null;
+      await onApiTokenChanged?.();
+    } catch (err) {
+      dataError = err instanceof Error ? err.message : 'Import failed';
+    } finally {
+      importing = false;
     }
   }
 
@@ -654,6 +717,90 @@
             </button>
           {/if}
         </div>
+      </section>
+
+      <!-- Data Export & Import -->
+      <section class="space-y-3 border-t border-[var(--border)] pt-5">
+        <div>
+          <h2 class="text-sm font-semibold text-[var(--text-primary)]">Data &amp; Backup</h2>
+          <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
+            Export your boards, columns, cards, links, and templates as JSON. Uploaded image files
+            are stored separately under <code class="rounded bg-[var(--bg-muted)] px-1 font-mono">data/uploads</code>.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/export"
+            download
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)]"
+          >
+            <Download class="h-3.5 w-3.5" />
+            Export JSON
+          </a>
+          <button
+            type="button"
+            disabled={importing}
+            onclick={() => importInputEl?.click()}
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] disabled:opacity-50"
+          >
+            <Upload class="h-3.5 w-3.5" />
+            Import JSON
+          </button>
+          <input
+            bind:this={importInputEl}
+            type="file"
+            accept="application/json,.json"
+            class="hidden"
+            onchange={handleImportFileSelected}
+          />
+        </div>
+
+        {#if pendingImport}
+          <div class="space-y-2.5 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3">
+            <p class="text-xs leading-relaxed text-[var(--text-primary)]">
+              Replace all current boards, cards, links, and templates with
+              <strong>{pendingImport.filename}</strong> ({pendingImport.counts})? Your account
+              credentials and API token will not be changed.
+            </p>
+            <div class="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={importing}
+                onclick={() => (pendingImport = null)}
+                class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={importing}
+                onclick={confirmImport}
+                class="cursor-pointer rounded-lg bg-[var(--danger)] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {importing ? 'Importing…' : 'Replace & Import'}
+              </button>
+            </div>
+          </div>
+        {/if}
+
+        {#if dataError}
+          <p
+            role="alert"
+            class="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]"
+          >
+            {dataError}
+          </p>
+        {/if}
+
+        {#if dataSuccess}
+          <p
+            role="status"
+            class="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--accent)]"
+          >
+            {dataSuccess}
+          </p>
+        {/if}
       </section>
     </div>
 

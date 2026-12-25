@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../src/lib/server/db.js';
 import {
   authenticateUser,
@@ -7,6 +7,7 @@ import {
   createSession,
   createSingleUser,
   deleteSessionByHash,
+  ensureSetupCode,
   generateApiToken,
   getApiTokenStatus,
   getSessionUser,
@@ -18,6 +19,7 @@ import {
   revokeApiToken,
   SetupAlreadyCompletedError,
   updateUserAccount,
+  verifySetupCode,
 } from '../src/lib/server/auth.js';
 import { DomainError } from '../src/lib/server/boards.js';
 
@@ -207,5 +209,54 @@ describe('single-user auth', () => {
     revokeApiToken(db);
     expect(getApiTokenStatus(db)).toEqual({ hasToken: false, createdAt: null });
     expect(getUserByApiToken(db, second.token)).toBeNull();
+  });
+
+  it('protects first-run setup with a hashed one-time setup code and clears it after setup', () => {
+    const db = openDatabase(':memory:');
+    const prevEnv = process.env.MATRYO_SETUP_CODE;
+    const g = globalThis as typeof globalThis & { __matryoSetupCodeLogged?: string };
+    const prevGlobal = g.__matryoSetupCodeLogged;
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      delete process.env.MATRYO_SETUP_CODE;
+      delete g.__matryoSetupCodeLogged;
+
+      ensureSetupCode(db);
+      const generated = g.__matryoSetupCodeLogged!;
+      expect(generated).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+
+      // Plaintext code must not be stored in app_meta
+      const row = db
+        .prepare('SELECT value FROM app_meta WHERE key = ?')
+        .get('setup_code_hash') as { value: string };
+      expect(row.value).not.toContain(generated.replaceAll('-', ''));
+
+      // Accepts formatted, lowercase, and hyphenless forms
+      expect(verifySetupCode(db, generated)).toBe(true);
+      expect(verifySetupCode(db, generated.toLowerCase().replaceAll('-', ''))).toBe(true);
+      expect(verifySetupCode(db, 'WRONG-CODE-HERE')).toBe(false);
+      expect(verifySetupCode(db, '')).toBe(false);
+
+      // Supports MATRYO_SETUP_CODE env override
+      process.env.MATRYO_SETUP_CODE = 'my-custom-code';
+      ensureSetupCode(db);
+      expect(verifySetupCode(db, 'my-custom-code')).toBe(true);
+      expect(verifySetupCode(db, generated)).toBe(false);
+
+      // Cleared once the single user is created
+      createSingleUser(db, 'Alice', 'super-secret-pass');
+      const cleared = db
+        .prepare('SELECT value FROM app_meta WHERE key = ?')
+        .get('setup_code_hash');
+      expect(cleared).toBeUndefined();
+      expect(verifySetupCode(db, 'my-custom-code')).toBe(false);
+    } finally {
+      logSpy.mockRestore();
+      if (prevEnv === undefined) delete process.env.MATRYO_SETUP_CODE;
+      else process.env.MATRYO_SETUP_CODE = prevEnv;
+      if (prevGlobal === undefined) delete g.__matryoSetupCodeLogged;
+      else g.__matryoSetupCodeLogged = prevGlobal;
+    }
   });
 });

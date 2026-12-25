@@ -10,6 +10,26 @@ export default defineConfig({
     sveltekit({
       preprocess: vitePreprocess(),
       adapter: adapter(),
+      csp: {
+        mode: 'nonce',
+        directives: {
+          'default-src': ['self'],
+          'base-uri': ['self'],
+          'object-src': ['none'],
+          'frame-ancestors': ['self'],
+          'form-action': ['self'],
+          'script-src': ['self'],
+          'style-src': ['self', 'unsafe-inline'],
+          'img-src': ['self', 'data:', 'blob:', 'https:', 'http:'],
+          'font-src': ['self', 'data:'],
+          'connect-src': ['self'],
+          'frame-src': [
+            'https://www.youtube-nocookie.com',
+            'https://www.youtube.com',
+            'https://player.vimeo.com',
+          ],
+        },
+      },
     }),
   ],
   test: {

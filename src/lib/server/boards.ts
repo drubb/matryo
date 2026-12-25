@@ -10,6 +10,7 @@ import type {
   EntrySummary,
   EntryType,
   FavoriteItem,
+  SearchResult,
 } from '#lib/types.js';
 import { DEFAULT_COLUMNS, ROOT_BOARD_ID, withTransaction } from './db.js';
 import { isAllowedEmbedUrl } from '#lib/types.js';
@@ -1039,6 +1040,89 @@ export function listFavorites(db: DatabaseSync): FavoriteItem[] {
   };
   items.sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title));
   return items;
+}
+
+export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): SearchResult[] {
+  const tokens = (rawQuery.match(/[\p{L}\p{N}_]+/gu) ?? []).slice(0, 8);
+  if (tokens.length === 0) return [];
+  const ftsQuery = tokens.map((t) => `"${t}"*`).join(' ');
+  const clampedLimit = Math.max(1, Math.min(limit, 100));
+
+  const rows = db
+    .prepare(
+      `SELECT
+         e.id,
+         e.type,
+         e.title,
+         e.description,
+         e.url,
+         e.site_name,
+         c.board_id AS parent_board_id,
+         c.title AS parent_col_title,
+         bm25(entries_fts, 10.0, 2.0, 1.0, 1.0) AS rank
+       FROM entries_fts
+       JOIN entries e ON e.id = entries_fts.id
+       LEFT JOIN columns c ON c.id = e.column_id
+       WHERE entries_fts MATCH ?
+       ORDER BY rank ASC, e.title COLLATE NOCASE ASC
+       LIMIT ?`,
+    )
+    .all(ftsQuery, clampedLimit) as Array<{
+    id: string;
+    type: EntryType;
+    title: string;
+    description: string;
+    url: string | null;
+    site_name: string | null;
+    parent_board_id: string | null;
+    parent_col_title: string | null;
+  }>;
+
+  const firstLower = tokens[0].toLowerCase();
+  const buildSnippet = (row: (typeof rows)[number]): string => {
+    const cleanDesc = row.description.replace(/```[\s\S]*?```/g, ' ').replace(/\s+/g, ' ').trim();
+    const source = cleanDesc || row.url || row.site_name || '';
+    if (!source) return '';
+    const idx = source.toLowerCase().indexOf(firstLower);
+    if (idx === -1 || source.length <= 100) {
+      return source.slice(0, 100) + (source.length > 100 ? '…' : '');
+    }
+    const start = Math.max(0, idx - 32);
+    const end = Math.min(source.length, idx + 68);
+    return `${start > 0 ? '…' : ''}${source.slice(start, end).trim()}${end < source.length ? '…' : ''}`;
+  };
+
+  const results: SearchResult[] = [];
+  for (const r of rows) {
+    if (isContainerType(r.type)) {
+      const crumbs = getBreadcrumbs(db, r.id);
+      results.push({
+        id: r.id,
+        type: r.type,
+        title: r.title,
+        snippet: buildSnippet(r),
+        boardId: r.id,
+        location: crumbs.map((x) => x.title).join(' › '),
+      });
+    } else if (r.parent_board_id) {
+      const crumbs = getBreadcrumbs(db, r.parent_board_id);
+      const owner = crumbs[crumbs.length - 1];
+      const parts = crumbs.map((x) => x.title);
+      if (owner && owner.kind !== 'collection' && r.parent_col_title) {
+        parts.push(r.parent_col_title);
+      }
+      results.push({
+        id: r.id,
+        type: r.type,
+        title: r.title,
+        snippet: buildSnippet(r),
+        boardId: r.parent_board_id,
+        url: r.url,
+        location: parts.join(' › '),
+      });
+    }
+  }
+  return results;
 }
 
 export function deleteEntry(db: DatabaseSync, entryId: string): void {

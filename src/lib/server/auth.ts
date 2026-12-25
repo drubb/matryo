@@ -32,6 +32,89 @@ export class SetupAlreadyCompletedError extends Error {
   }
 }
 
+const META_SETUP_CODE_HASH = 'setup_code_hash';
+const SETUP_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const SETUP_CODE_GLOBAL_KEY = '__matryoSetupCodeLogged';
+
+function normalizeSetupCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[\s-]+/g, '');
+}
+
+function generateReadableSetupCode(): string {
+  const bytes = crypto.randomBytes(12);
+  let chars = '';
+  for (let i = 0; i < 12; i++) {
+    chars += SETUP_CODE_ALPHABET[bytes[i] % SETUP_CODE_ALPHABET.length];
+  }
+  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
+}
+
+function storeSetupCodeHash(db: DatabaseSync, code: string): void {
+  const normalized = normalizeSetupCode(code);
+  const hash = hashToken(`setup:${normalized}`);
+  db.prepare(
+    `INSERT INTO app_meta (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(META_SETUP_CODE_HASH, hash);
+}
+
+/**
+ * Ensures a hashed one-time setup code exists while the instance has no user account.
+ * Prints the generated code to the server log once per process (unless MATRYO_SETUP_CODE is set).
+ */
+export function ensureSetupCode(db: DatabaseSync): void {
+  if (hasAnyUser(db)) {
+    db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_SETUP_CODE_HASH);
+    return;
+  }
+
+  const g = globalThis as typeof globalThis & { __matryoSetupCodeLogged?: string };
+  const envCode = process.env.MATRYO_SETUP_CODE?.trim();
+  if (envCode) {
+    storeSetupCodeHash(db, envCode);
+    if (g[SETUP_CODE_GLOBAL_KEY] !== '__env__') {
+      g[SETUP_CODE_GLOBAL_KEY] = '__env__';
+      console.log('[matryo] First-run setup is protected by MATRYO_SETUP_CODE.');
+    }
+    return;
+  }
+
+  const existing = db
+    .prepare('SELECT value FROM app_meta WHERE key = ?')
+    .get(META_SETUP_CODE_HASH) as { value: string } | undefined;
+
+  if (existing?.value && g[SETUP_CODE_GLOBAL_KEY] && g[SETUP_CODE_GLOBAL_KEY] !== '__env__') {
+    return;
+  }
+
+  const code = generateReadableSetupCode();
+  storeSetupCodeHash(db, code);
+  g[SETUP_CODE_GLOBAL_KEY] = code;
+  console.log(
+    `\n[matryo] ============================================\n` +
+      `[matryo] First-run setup code: ${code}\n` +
+      `[matryo] Enter this code on /login to create your account,\n` +
+      `[matryo] or set MATRYO_USERNAME and MATRYO_PASSWORD.\n` +
+      `[matryo] ============================================\n`,
+  );
+}
+
+export function verifySetupCode(db: DatabaseSync, rawCode: string | undefined): boolean {
+  if (!rawCode) return false;
+  const normalized = normalizeSetupCode(rawCode);
+  if (!normalized) return false;
+
+  const row = db
+    .prepare('SELECT value FROM app_meta WHERE key = ?')
+    .get(META_SETUP_CODE_HASH) as { value: string } | undefined;
+  if (!row?.value || row.value.length !== 64) return false;
+
+  const incoming = Buffer.from(hashToken(`setup:${normalized}`), 'hex');
+  const stored = Buffer.from(row.value, 'hex');
+  if (incoming.length !== stored.length) return false;
+  return crypto.timingSafeEqual(incoming, stored);
+}
+
 export function createSingleUser(
   db: DatabaseSync,
   username: string,
@@ -50,6 +133,7 @@ export function createSingleUser(
       cleanUsername,
       passwordHash,
     );
+    db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_SETUP_CODE_HASH);
     return { id: 1, username: cleanUsername };
   });
 }

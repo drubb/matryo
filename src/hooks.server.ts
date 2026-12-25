@@ -1,7 +1,12 @@
 import { json, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getDb } from '#lib/server/db.js';
-import { getSessionUser, getUserByApiToken, SESSION_COOKIE_NAME } from '#lib/server/auth.js';
+import {
+  ensureSetupCode,
+  getSessionUser,
+  getUserByApiToken,
+  SESSION_COOKIE_NAME,
+} from '#lib/server/auth.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
 
 const PUBLIC_API_PATHS = new Set(['/api/auth/status', '/api/auth/setup', '/api/auth/login']);
@@ -36,6 +41,7 @@ function extractBearerToken(header: string | null): string | undefined {
 export const handle: Handle = async ({ event, resolve }) => {
   const db = getDb();
   scheduleUploadCleanup(db);
+  ensureSetupCode(db);
   const rawToken = event.cookies.get(SESSION_COOKIE_NAME);
   const session = getSessionUser(db, rawToken);
 

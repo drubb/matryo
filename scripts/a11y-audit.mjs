@@ -132,7 +132,6 @@ async function seedSampleData() {
 async function runAuditOnPage(page, pourBundle, label) {
   await page.evaluate((code) => {
     if (!window.PourEngine) {
-      // eslint-disable-next-line no-eval
       (0, eval)(code);
     }
   }, pourBundle);
@@ -214,7 +213,7 @@ async function main() {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
       }, theme);
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/login (${theme})`);
 
       // Sign in via real form submit to match browser cookie flow
@@ -231,7 +230,7 @@ async function main() {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
       }, theme);
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 250));
 
       // 2. Home board
       totalViolations += await runAuditOnPage(page, pourBundle, `/ (${theme})`);
@@ -263,7 +262,7 @@ async function main() {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
       }, theme);
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/boards/:id (${theme})`);
 
       // 5. Collection grid
@@ -272,7 +271,7 @@ async function main() {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
       }, theme);
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `collection (${theme})`);
 
       // 6. Mobile viewport + drawer
@@ -282,7 +281,7 @@ async function main() {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
       }, theme);
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/ mobile (${theme})`);
 
       await page.click('button[aria-label="Open boards sidebar"]');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openDatabase, ROOT_BOARD_ID } from '../src/lib/server/db.js';
+import { LATEST_SCHEMA_VERSION, openDatabase, ROOT_BOARD_ID } from '../src/lib/server/db.js';
 import {
   convertContainer,
   createColumn,
@@ -12,9 +12,11 @@ import {
   getColumnCascadeStats,
   getEntryCascadeStats,
   listFavorites,
+  searchEntries,
   updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import { exportWorkspace, importWorkspace } from '../src/lib/server/export.js';
 import { filterBoardTree } from '../src/lib/sidebar-filter.js';
 import {
   createTemplateFromBoard,
@@ -448,5 +450,89 @@ describe('nested kanban boards', () => {
     };
     expect(bRow.updated_at).toBe('2020-01-01 00:00:00');
     expect(cRow.updated_at).toBe('2020-01-01 00:00:00');
+  });
+
+  it('sets PRAGMA user_version and indexes entries via FTS5 triggers for search', () => {
+    const db = openDatabase(':memory:');
+    const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
+    expect(version.user_version).toBe(LATEST_SCHEMA_VERSION);
+
+    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const sub = createEntry(db, root.columns[0].id, { type: 'board', title: 'Research Lab' });
+    const subDetail = getBoardDetail(db, sub.id);
+    const card = createEntry(db, subDetail.columns[0].id, {
+      type: 'card',
+      title: 'Quantum Notes',
+      description: 'Entanglement experiments and C++ simulation tips.',
+    });
+    createEntry(db, subDetail.columns[0].id, {
+      type: 'link',
+      title: 'Svelte Docs',
+      url: 'https://svelte.dev/docs/kit',
+      siteName: 'svelte.dev',
+    });
+
+    const hitDesc = searchEntries(db, 'entanglement');
+    expect(hitDesc).toHaveLength(1);
+    expect(hitDesc[0].id).toBe(card.id);
+    expect(hitDesc[0].boardId).toBe(sub.id);
+    expect(hitDesc[0].location).toBe('Home › To Do › Research Lab › To Do');
+
+    // Punctuation-heavy queries must not throw FTS5 syntax errors
+    expect(() => searchEntries(db, 'c++ https://foo')).not.toThrow();
+
+    // Update syncs trigger
+    updateEntry(db, card.id, { description: 'Updated photon notes' });
+    expect(searchEntries(db, 'entanglement')).toEqual([]);
+    expect(searchEntries(db, 'photon')).toHaveLength(1);
+
+    // Delete syncs trigger
+    deleteEntry(db, card.id);
+    expect(searchEntries(db, 'photon')).toEqual([]);
+  });
+
+  it('exports and imports workspace JSON safely without touching credentials', () => {
+    const db = openDatabase(':memory:');
+    db.prepare('INSERT INTO users (id, username, password_hash) VALUES (1, ?, ?)').run(
+      'owner',
+      'hash-placeholder',
+    );
+    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const card = createEntry(db, root.columns[0].id, {
+      type: 'card',
+      title: 'Portable Card',
+      description: 'Round-trip body',
+    });
+
+    const exported = exportWorkspace(db);
+    expect(exported.version).toBe(1);
+    expect(JSON.stringify(exported)).not.toContain('hash-placeholder');
+
+    // Mutate workspace and re-import
+    deleteEntry(db, card.id);
+    expect(searchEntries(db, 'Portable')).toEqual([]);
+
+    const summary = importWorkspace(db, exported);
+    expect(summary.entries).toBe(exported.entries.length);
+    expect(searchEntries(db, 'Portable')).toHaveLength(1);
+
+    // Credentials remain untouched
+    const userRow = db.prepare('SELECT username FROM users WHERE id = 1').get() as {
+      username: string;
+    };
+    expect(userRow.username).toBe('owner');
+
+    // Rejects invalid export payloads
+    expect(() => importWorkspace(db, { version: 2, entries: [], columns: [] })).toThrow(
+      /Invalid export file/,
+    );
+    expect(() =>
+      importWorkspace(db, {
+        version: 1,
+        entries: [{ ...exported.entries[0], id: 'not-root' }],
+        columns: [],
+        templates: [],
+      }),
+    ).toThrow(/root board/);
   });
 });

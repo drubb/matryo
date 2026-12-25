@@ -11,6 +11,7 @@
   let needsSetup = $derived(data.needsSetup && !setupCompletedOverride);
   let username = $state('');
   let password = $state('');
+  let setupCode = $state('');
   let showPassword = $state(false);
   let submitting = $state(false);
   let error = $state('');
@@ -22,9 +23,12 @@
     submitting = true;
     try {
       const endpoint = needsSetup ? '/api/auth/setup' : '/api/auth/login';
+      const payload = needsSetup
+        ? { username: username.trim(), password, setupCode: setupCode.trim() }
+        : { username: username.trim(), password };
       await apiRequest(endpoint, {
         method: 'POST',
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify(payload),
       });
       await goto('/', { invalidateAll: true });
     } catch (err) {
@@ -59,6 +63,36 @@
     </div>
 
     <form onsubmit={handleSubmit} class="space-y-4">
+      {#if needsSetup}
+        <div>
+          <label
+            for="setup-code"
+            class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+          >
+            Setup code
+          </label>
+          <input
+            id="setup-code"
+            name="setupCode"
+            type="text"
+            autocomplete="one-time-code"
+            spellcheck="false"
+            autocapitalize="characters"
+            autocorrect="off"
+            enterkeyhint="next"
+            required
+            maxlength="64"
+            bind:value={setupCode}
+            placeholder="XXXX-XXXX-XXXX"
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 font-mono text-sm tracking-wider text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+          />
+          <p class="mt-1 text-xs text-[var(--text-muted)]">
+            Check the server logs for your one-time setup code (or set
+            <code class="rounded bg-[var(--bg-muted)] px-1 font-mono">MATRYO_SETUP_CODE</code>).
+          </p>
+        </div>
+      {/if}
+
       <div>
         <label
           for="username"

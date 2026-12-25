@@ -42,7 +42,7 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:5173`. On first run, Matryo shows a one-time **Create Account** screen.
+Open `http://localhost:5173`. On first run, Matryo prints a one-time setup code to the server logs — enter it on the **Create Account** screen (or pre-seed `MATRYO_USERNAME` and `MATRYO_PASSWORD`).
 
 ### Production Build
 
@@ -64,8 +64,9 @@ Copy [.env.example](.env.example) to `.env` for production configuration:
 | `BODY_SIZE_LIMIT` | `512K` (`11M` in Docker) | Max request body size for `@sveltejs/adapter-node`. Set to `11M` when running `node build` directly so image uploads up to 10 MB succeed. |
 | `DATABASE_PATH` | `./data/matryo.db` | Path to the SQLite database file (uploads are stored in an `uploads/` sibling directory). |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS. |
-| `MATRYO_USERNAME` | *(unset)* | Optional: pre-seed the single account username on first startup. |
-| `MATRYO_PASSWORD` | *(unset)* | Optional: pre-seed the single account password on first startup. |
+| `MATRYO_USERNAME` | *(unset)* | Optional: pre-seed the single account username on first startup (recommended for public deployments). |
+| `MATRYO_PASSWORD` | *(unset)* | Optional: pre-seed the single account password on first startup (recommended for public deployments). |
+| `MATRYO_SETUP_CODE` | *(auto-generated)* | Optional: specify the one-time setup code for `/login` when no user exists. If unset, a random code is printed to the server logs on startup. |
 | `ADDRESS_HEADER` | *(unset)* | Optional: e.g. `x-forwarded-for` behind a reverse proxy so rate limiting sees real client IPs. |
 | `PROTOCOL_HEADER` | *(unset)* | Optional: e.g. `x-forwarded-proto` behind a reverse proxy. |
 
@@ -94,7 +95,7 @@ docker run -d \
 4. Set environment variables: `PORT=3000`, `ORIGIN=https://your-domain.example`, `DATABASE_PATH=/app/data/matryo.db`, `COOKIE_SECURE=true`, plus `ADDRESS_HEADER=x-forwarded-for` and `PROTOCOL_HEADER=x-forwarded-proto` if needed behind the proxy.
 5. Optional health check: `GET /api/auth/status` (`200 OK` without auth).
 
-> **Backups:** Because SQLite uses WAL mode, back up the entire `/app/data` volume (or use `sqlite3 .backup` alongside `uploads/`) rather than copying `matryo.db` alone while running.
+> **Backups & Restore:** Because SQLite uses WAL mode, run `pnpm backup [target-dir]` (uses `VACUUM INTO` and copies `data/uploads/` consistently while running) or back up the entire `/app/data` volume. To restore, stop Matryo, copy `matryo.db` (remove old `-wal`/`-shm` files) and `uploads/` back into `/app/data`, and restart. You can also export/import workspace data as JSON under **Settings → Data & Backup** (uploaded images are stored separately under `data/uploads`).
 
 ## Browser Extension
 
@@ -114,6 +115,8 @@ The Manifest V3 Chrome extension lives in [`extension/`](extension/).
 | `pnpm preview` | Preview the production build locally |
 | `pnpm check` | Run `svelte-kit sync` and `svelte-check` |
 | `pnpm test` | Run Vitest unit tests |
+| `pnpm test:smoke` | Run HTTP & browser smoke tests against the production build |
+| `pnpm backup` | Create a consistent SQLite + `uploads/` backup under `./backups` |
 | `pnpm a11y:static` | Run static WCAG 2.2 checks (`pour check src --bp`) |
 | `pnpm a11y` | Run browser-based accessibility audit (`scripts/a11y-audit.mjs`) |
 
@@ -121,8 +124,9 @@ The Manifest V3 Chrome extension lives in [`extension/`](extension/).
 
 - Passwords are stored as salted **Argon2id** hashes (`$argon2id$v=19$m=65536,t=3,p=1$…`) and verified with `crypto.timingSafeEqual`. Legacy `scrypt` hashes are transparently upgraded on login.
 - Session tokens and API bearer tokens are stored only as SHA-256 hashes in SQLite; bearer tokens are displayed once on creation and cannot mint or revoke tokens.
+- First-run account creation requires a one-time setup code (logged on startup or set via `MATRYO_SETUP_CODE`) unless pre-seeded via `MATRYO_USERNAME` / `MATRYO_PASSWORD`.
 - Changing the password revokes all other active sessions and (by default) the API bearer token.
-- Login and password-change endpoints are rate-limited (10 failed attempts / 15 min per IP, in memory).
+- Login, setup, and password-change endpoints are rate-limited (10 failed attempts / 15 min per IP, in memory).
 - Built-in link preview fetching blocks private/reserved IPv4/IPv6 addresses, validates every redirect hop, pins resolved IPs, and caps downloaded HTML size.
 
 ## Project Structure

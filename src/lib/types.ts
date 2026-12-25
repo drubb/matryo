@@ -118,9 +118,20 @@ export interface CascadeStats {
   boards: number;
 }
 
+export interface SearchResult {
+  id: string;
+  type: EntryType;
+  title: string;
+  snippet: string;
+  boardId: string;
+  url?: string | null;
+  location: string;
+}
+
 export const setupSchema = z.object({
   username: z.string().trim().min(2, 'Username must be at least 2 characters').max(64),
   password: z.string().min(8, 'Password must be at least 8 characters').max(256),
+  setupCode: z.string().trim().min(1, 'Setup code is required').max(64),
 });
 
 export const loginSchema = z.object({

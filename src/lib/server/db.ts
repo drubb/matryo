@@ -5,6 +5,7 @@ import path from 'node:path';
 
 export const ROOT_BOARD_ID = 'root';
 export const DEFAULT_COLUMNS = ['To Do', 'In Progress', 'Done'] as const;
+export const LATEST_SCHEMA_VERSION = 2;
 
 let singleton: DatabaseSync | null = null;
 
@@ -109,11 +110,39 @@ export function openDatabase(dbPath: string): DatabaseSync {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
 
-  migrateAndSeed(db);
+  migrateAndSeed(db, isMemory ? undefined : path.resolve(dbPath));
   return db;
 }
 
-export function migrateAndSeed(db: DatabaseSync): void {
+function getSchemaVersion(db: DatabaseSync): number {
+  const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
+  return Number(row?.user_version ?? 0);
+}
+
+function backupBeforeMigration(db: DatabaseSync, dbPath: string, fromVersion: number): void {
+  if (!fs.existsSync(dbPath)) return;
+  const hasTables = db
+    .prepare(`SELECT 1 AS hit FROM sqlite_master WHERE type = 'table' AND name = 'entries' LIMIT 1`)
+    .get() as { hit: number } | undefined;
+  if (!hasTables) return;
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupPath = `${dbPath}.bak-v${fromVersion}-${stamp}`;
+  try {
+    const escaped = backupPath.replace(/'/g, "''");
+    db.exec(`VACUUM INTO '${escaped}'`);
+    console.log(`[matryo] Backed up database before migration to ${backupPath}`);
+  } catch (err) {
+    console.warn('[matryo] Could not create pre-migration database backup:', err);
+  }
+}
+
+export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
+  const currentVersion = getSchemaVersion(db);
+  if (dbFilePath && currentVersion < LATEST_SCHEMA_VERSION) {
+    backupBeforeMigration(db, dbFilePath, currentVersion);
+  }
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -252,6 +281,50 @@ export function migrateAndSeed(db: DatabaseSync): void {
   const colCols = db.prepare('PRAGMA table_info(columns)').all() as Array<{ name: string }>;
   if (!colCols.some((c) => c.name === 'is_favorite')) {
     db.exec('ALTER TABLE columns ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  if (getSchemaVersion(db) < 1) {
+    db.exec('PRAGMA user_version = 1;');
+  }
+
+  // Migration v2: FTS5 full-text search index across entries
+  if (getSchemaVersion(db) < 2) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(
+          id UNINDEXED,
+          title,
+          description,
+          url,
+          site_name,
+          tokenize = 'unicode61 remove_diacritics 2'
+        );
+
+        DROP TRIGGER IF EXISTS entries_fts_ai;
+        DROP TRIGGER IF EXISTS entries_fts_ad;
+        DROP TRIGGER IF EXISTS entries_fts_au;
+
+        CREATE TRIGGER entries_fts_ai AFTER INSERT ON entries BEGIN
+          INSERT INTO entries_fts(id, title, description, url, site_name)
+          VALUES (new.id, new.title, new.description, COALESCE(new.url, ''), COALESCE(new.site_name, ''));
+        END;
+
+        CREATE TRIGGER entries_fts_ad AFTER DELETE ON entries BEGIN
+          DELETE FROM entries_fts WHERE id = old.id;
+        END;
+
+        CREATE TRIGGER entries_fts_au AFTER UPDATE OF title, description, url, site_name ON entries BEGIN
+          DELETE FROM entries_fts WHERE id = old.id;
+          INSERT INTO entries_fts(id, title, description, url, site_name)
+          VALUES (new.id, new.title, new.description, COALESCE(new.url, ''), COALESCE(new.site_name, ''));
+        END;
+
+        DELETE FROM entries_fts;
+        INSERT INTO entries_fts(id, title, description, url, site_name)
+        SELECT id, title, description, COALESCE(url, ''), COALESCE(site_name, '') FROM entries;
+      `);
+      db.exec('PRAGMA user_version = 2;');
+    });
   }
 
   withTransaction(db, () => {

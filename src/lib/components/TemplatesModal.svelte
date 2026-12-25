@@ -16,7 +16,9 @@
   } = $props();
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
+  let confirmingDeleteId = $state<string | null>(null);
   let deletingId = $state<string | null>(null);
+  let wasOpen = false;
   const headingId = `templates-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
   $effect(() => {
@@ -30,15 +32,23 @@
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
-    if (open && !el.open) {
-      el.showModal();
-    } else if (!open && el.open) {
-      el.close();
+    if (open) {
+      if (!wasOpen) {
+        wasOpen = true;
+        confirmingDeleteId = null;
+        deletingId = null;
+      }
+      if (!el.open) el.showModal();
+    } else {
+      wasOpen = false;
+      confirmingDeleteId = null;
+      if (el.open) el.close();
     }
   });
 
   function handleDialogClose() {
     if (dialogEl) dialogEl.returnValue = '';
+    confirmingDeleteId = null;
     onClose();
   }
 
@@ -46,6 +56,7 @@
     deletingId = tpl.id;
     try {
       await onDelete(tpl);
+      confirmingDeleteId = null;
     } finally {
       deletingId = null;
     }
@@ -91,39 +102,68 @@
       {:else}
         {#each templates as tpl (tpl.id)}
           <div
-            class="flex items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-app)] p-3.5"
+            class="rounded-xl border border-[var(--border)] bg-[var(--bg-app)] p-3.5"
           >
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-semibold text-[var(--text-primary)]">{tpl.name}</p>
-              {#if tpl.description}
-                <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{tpl.description}</p>
-              {/if}
-              <div class="mt-2 flex flex-wrap gap-1.5">
-                {#if tpl.columns.length > 0}
-                  {#each tpl.columns as colTitle, idx (idx)}
-                    <span
-                      title="Column"
-                      class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]"
-                    >
-                      <Layers class="h-3 w-3 opacity-70" />
-                      {colTitle}
-                    </span>
-                  {/each}
-                {:else}
-                  <span class="text-xs text-[var(--text-muted)] italic">Empty (0 columns)</span>
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-[var(--text-primary)]">{tpl.name}</p>
+                {#if tpl.description}
+                  <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{tpl.description}</p>
                 {/if}
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  {#if tpl.columns.length > 0}
+                    {#each tpl.columns as colTitle, idx (idx)}
+                      <span
+                        title="Column"
+                        class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]"
+                      >
+                        <Layers class="h-3 w-3 opacity-70" />
+                        {colTitle}
+                      </span>
+                    {/each}
+                  {:else}
+                    <span class="text-xs text-[var(--text-muted)] italic">Empty (0 columns)</span>
+                  {/if}
+                </div>
               </div>
+              {#if confirmingDeleteId !== tpl.id}
+                <button
+                  type="button"
+                  disabled={deletingId === tpl.id}
+                  onclick={() => (confirmingDeleteId = tpl.id)}
+                  aria-label={`Delete template ${tpl.name}`}
+                  title="Delete template"
+                  class="shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] disabled:opacity-50"
+                >
+                  <Trash2 class="h-4 w-4" />
+                </button>
+              {/if}
             </div>
-            <button
-              type="button"
-              disabled={deletingId === tpl.id}
-              onclick={() => handleDelete(tpl)}
-              aria-label={`Delete template ${tpl.name}`}
-              title="Delete template"
-              class="shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] disabled:opacity-50"
-            >
-              <Trash2 class="h-4 w-4" />
-            </button>
+            {#if confirmingDeleteId === tpl.id}
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+                <p class="text-xs font-medium text-[var(--text-primary)]">
+                  Delete template “{tpl.name}”? Existing boards are not affected.
+                </p>
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={deletingId === tpl.id}
+                    onclick={() => (confirmingDeleteId = null)}
+                    class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId === tpl.id}
+                    onclick={() => handleDelete(tpl)}
+                    class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-white transition-colors hover:opacity-90 disabled:opacity-50"
+                  >
+                    {deletingId === tpl.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                </div>
+              </div>
+            {/if}
           </div>
         {/each}
       {/if}

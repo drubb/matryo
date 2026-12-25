@@ -27,6 +27,7 @@
     CardLayoutPreference,
     FavoriteItem,
     FontSizePreference,
+    SearchResult,
   } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
@@ -108,6 +109,8 @@
 
   let isFiltering = $derived(searchQuery.trim().length > 0);
   let filteredBoardTree = $derived(filterBoardTree(data.boardTree, searchQuery));
+  let searchResults = $state<SearchResult[]>([]);
+  let searching = $state(false);
   let filteredFavorites = $derived.by(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return data.favorites;
@@ -115,6 +118,49 @@
       (f) => f.title.toLowerCase().includes(q) || f.location.toLowerCase().includes(q),
     );
   });
+
+  $effect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      searchResults = [];
+      searching = false;
+      return;
+    }
+    const controller = new AbortController();
+    searching = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+          credentials: 'same-origin',
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const payload = (await res.json()) as { results?: SearchResult[] };
+        if (!controller.signal.aborted) {
+          searchResults = payload.results ?? [];
+        }
+      } catch {
+        // Ignore aborted or failed search requests
+      } finally {
+        if (!controller.signal.aborted) {
+          searching = false;
+        }
+      }
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
+
+  function searchResultHref(item: SearchResult): string {
+    if (item.type === 'board' || item.type === 'collection') {
+      return item.id === 'root' ? '/' : `/boards/${item.id}`;
+    }
+    const base = item.boardId === 'root' ? '/' : `/boards/${item.boardId}`;
+    return `${base}#entry-${item.id}`;
+  }
 
   function favoriteHref(fav: FavoriteItem): string {
     const base = fav.boardId === 'root' ? '/' : `/boards/${fav.boardId}`;
@@ -638,7 +684,7 @@
           <input
             type="search"
             bind:value={searchQuery}
-            placeholder="Filter boards & columns…"
+            placeholder="Search boards, cards & links…"
             aria-label="Filter boards and columns"
             title="Filter boards and columns"
             onkeydown={(e) => {
@@ -715,6 +761,57 @@
                 </li>
               {/each}
             </ul>
+          </div>
+        {/if}
+
+        {#if isFiltering && searchQuery.trim().length >= 2}
+          <div class="mb-4">
+            <p class="mb-1.5 flex items-center justify-between px-2 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+              <span>Matches</span>
+              {#if searching}
+                <span class="font-normal normal-case">Searching…</span>
+              {:else}
+                <span class="tabular-nums">{searchResults.length}</span>
+              {/if}
+            </p>
+            {#if searchResults.length > 0}
+              <ul class="space-y-1">
+                {#each searchResults as hit (`desktop-search-${hit.id}`)}
+                  <li>
+                    <a
+                      href={searchResultHref(hit)}
+                      title={hit.location}
+                      class="block rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--bg-muted)]"
+                    >
+                      <div class="flex items-center gap-1.5 text-sm font-medium text-[var(--text-primary)]">
+                        {#if hit.type === 'board'}
+                          <Columns3 class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                        {:else if hit.type === 'collection'}
+                          <LayoutGrid class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                        {:else if hit.type === 'link'}
+                          <Link2 class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                        {:else}
+                          <FileText class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                        {/if}
+                        <span class="truncate">{hit.title}</span>
+                      </div>
+                      {#if hit.snippet}
+                        <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-secondary)]">
+                          {hit.snippet}
+                        </p>
+                      {/if}
+                      <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-muted)]">
+                        {hit.location}
+                      </p>
+                    </a>
+                  </li>
+                {/each}
+              </ul>
+            {:else if !searching}
+              <p class="px-2 py-1.5 text-xs text-[var(--text-muted)]">
+                No matching cards or links
+              </p>
+            {/if}
           </div>
         {/if}
 
@@ -810,7 +907,7 @@
             <input
               type="search"
               bind:value={searchQuery}
-              placeholder="Filter boards & columns…"
+              placeholder="Search boards, cards & links…"
               aria-label="Filter boards and columns"
               onkeydown={(e) => {
                 if (e.key === 'Escape') searchQuery = '';
@@ -875,6 +972,58 @@
                   </li>
                 {/each}
               </ul>
+            </div>
+          {/if}
+
+          {#if isFiltering && searchQuery.trim().length >= 2}
+            <div class="mb-4">
+              <p class="mb-1.5 flex items-center justify-between px-2 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                <span>Matches</span>
+                {#if searching}
+                  <span class="font-normal normal-case">Searching…</span>
+                {:else}
+                  <span class="tabular-nums">{searchResults.length}</span>
+                {/if}
+              </p>
+              {#if searchResults.length > 0}
+                <ul class="space-y-1">
+                  {#each searchResults as hit (`mobile-search-${hit.id}`)}
+                    <li>
+                      <a
+                        href={searchResultHref(hit)}
+                        title={hit.location}
+                        onclick={() => (mobileMenuOpen = false)}
+                        class="block rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--bg-muted)]"
+                      >
+                        <div class="flex items-center gap-1.5 text-sm font-medium text-[var(--text-primary)]">
+                          {#if hit.type === 'board'}
+                            <Columns3 class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                          {:else if hit.type === 'collection'}
+                            <LayoutGrid class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                          {:else if hit.type === 'link'}
+                            <Link2 class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                          {:else}
+                            <FileText class="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                          {/if}
+                          <span class="truncate">{hit.title}</span>
+                        </div>
+                        {#if hit.snippet}
+                          <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-secondary)]">
+                            {hit.snippet}
+                          </p>
+                        {/if}
+                        <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-muted)]">
+                          {hit.location}
+                        </p>
+                      </a>
+                    </li>
+                  {/each}
+                </ul>
+              {:else if !searching}
+                <p class="px-2 py-1.5 text-xs text-[var(--text-muted)]">
+                  No matching cards or links
+                </p>
+              {/if}
             </div>
           {/if}
 
