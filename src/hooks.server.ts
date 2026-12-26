@@ -48,6 +48,8 @@ function applySecurityHeaders(response: Response): Response {
   if (!headers.has('X-Frame-Options')) {
     headers.set('X-Frame-Options', 'SAMEORIGIN');
   }
+  // Keeps instances out of search engines. A robots.txt that blocks crawlers would hide this header.
+  headers.set('X-Robots-Tag', 'noindex, nofollow');
   return response;
 }
 

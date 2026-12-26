@@ -120,6 +120,13 @@ async function runHttpTests() {
       );
     });
 
+    await test('search engines are told not to index public pages and API responses', async () => {
+      for (const path of ['/login', '/invite/unknown', '/reset/unknown', '/api/auth/status']) {
+        const res = await fetch(`${srv1.origin}${path}`, { redirect: 'manual' });
+        assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', path);
+      }
+    });
+
     await test('first-run setup requires valid setup code and rejects repeat setup', async () => {
       const badCode = await fetch(`${srv1.origin}/api/auth/setup`, {
         method: 'POST',

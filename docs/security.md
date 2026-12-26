@@ -34,6 +34,10 @@ All other endpoints need a browser session.
 
 The server checks access on every request. Boards, images, and other items of another account look the same as ones that do not exist (`404`).
 
+## Search engines
+
+Matryo asks search engines not to list any of its pages, including the sign-in page and invite and reset links (`X-Robots-Tag: noindex, nofollow`). This does not hide a public instance from people or scanners that look for it. If it does not need to be public, put it behind a VPN or access control in your reverse proxy. Do not block crawlers with a `robots.txt`, because they would then never see the header.
+
 ## Requests to other sites
 
 Matryo downloads titles, preview images, and site icons from the pages you save. This built-in fetcher blocks private and reserved IPv4 and IPv6 addresses, checks every redirect, connects only to the address it has checked, and limits the size of pages and images.
