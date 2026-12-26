@@ -159,23 +159,18 @@ Live updates use a connection that stays open (server-sent events at `/api/event
 
 An export or import covers only your own boards, including comments with the names of their authors. Imported comments of other people keep the name but are not linked to an account. An import replaces them, so other people lose access to boards you shared. `pnpm backup` and the automatic copies contain the data of all accounts.
 
-### Upgrading to schema version 7
+### Upgrading to 2.0.0 (schema version 7)
 
-- Adds templates for everyone. Existing templates stay private. As with every schema change, a backup copy is saved first, and older versions cannot open the database afterwards.
+- The database is migrated on the first start, after a backup copy has been saved next to it (`matryo.db.bak-v…`). Older Matryo versions cannot open the migrated database.
+- Everything stays with your account, which becomes an admin. Sign-ins, API token, and links to boards keep working. Nothing is shared until you share it.
+- Imports no longer overwrite IDs that other accounts use, and replace IDs that Matryo did not create itself.
+- Update the browser extension as well, so that it shows boards other people share with you.
 
-### Upgrading to schema version 6
+To go back to 1.x, stop Matryo and restore the backup. Everything that was added or changed since the upgrade is lost.
 
-- Adds assignees, comments, and the activity log. As with every schema change, a backup copy is saved first, and older versions cannot open the database afterwards.
-
-### Upgrading to schema version 5
-
-- Adds what shared boards need to the trash. As with every schema change, a backup copy is saved first, and older versions cannot open the database afterwards.
-
-### Upgrading to schema version 4
-
-- The database is migrated on the first start, after a backup copy has been saved. All existing boards stay with your account, which becomes an admin. Sign-ins, API token, and links to boards keep working.
-- Older Matryo versions cannot open the migrated database, so keep the backup if you might go back.
-- Imports no longer overwrite IDs that other accounts use. Such entries get new IDs.
+1. Move `matryo.db`, `matryo.db-wal`, and `matryo.db-shm` out of the data folder.
+2. Copy the `matryo.db.bak-v…` file from the time of the upgrade to `matryo.db`.
+3. Start the older version.
 
 ### Upgrading to schema version 3
 
