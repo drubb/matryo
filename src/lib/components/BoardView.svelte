@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getContext, tick } from 'svelte';
+  import { getContext, tick, untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { ArchiveRestore } from '@lucide/svelte';
@@ -99,6 +99,11 @@
   let editingLocation = $derived(editingEntry ? boardState.findEntry(editingEntry.id) : null);
 
   $effect(() => kbDnd.registerBoardBridge(keyboardDrag));
+  // Before the page updates, so the dragged item does not jump back and forth.
+  $effect.pre(() => {
+    void initialDetail;
+    untrack(keyboardDrag.handleReload);
+  });
 
   // --- Scroll to and highlight the target of #col-<id> and #entry-<id> links ---
   let highlightedId = $state<string | null>(null);

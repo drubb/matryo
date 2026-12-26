@@ -790,6 +790,69 @@ async function runUploadAndBrowserTests() {
       await api(`/api/columns/${col1Id}`, 'PATCH', { position: 0 });
     });
 
+    await test('a late reload after a keyboard drop does not disturb what comes next', async () => {
+      await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Slow Card',
+      });
+      const columnHandle = `column:${col1Id}`;
+      const focusedHandle = () =>
+        page.evaluate(() => document.activeElement?.getAttribute('data-drag-handle'));
+      let held = [];
+      const holdReloads = (request) => {
+        if (request.url().includes('__data.json')) held.push(request);
+        else void request.continue();
+      };
+      /** Drops the card, runs `during` before the board reloads, and lets the reload finish. */
+      const dropCardThen = async (key, during) => {
+        held = [];
+        await page.setRequestInterception(true);
+        page.on('request', holdReloads);
+        await page.focus('button[aria-label="Drag card Slow Card"]');
+        for (const k of ['Enter', key, 'Enter']) await page.keyboard.press(k);
+        await waitFor('the board starts to reload', () => held.length > 0);
+        await during();
+        page.off('request', holdReloads);
+        await page.setRequestInterception(false);
+        for (const request of held) await request.continue();
+        await page.waitForFunction(() => document.body.textContent.includes('Dropped Slow Card'));
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+      };
+      const columnIndex = async () =>
+        (await api('/api/boards/root')).columns.findIndex((c) => c.id === col1Id);
+
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await dropCardThen('ArrowRight', () => page.focus(`[data-drag-handle="${columnHandle}"]`));
+      assert.equal(await focusedHandle(), columnHandle, 'the focus jumped back to the card');
+
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await dropCardThen('ArrowLeft', async () => {
+        await page.focus(`[data-drag-handle="${columnHandle}"]`);
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowRight');
+      });
+      assert.equal(await focusedHandle(), columnHandle, 'the focus left the dragged column');
+      await page.keyboard.press('Enter');
+      await waitFor(
+        'the column is stored in second place',
+        async () => (await columnIndex()) === 1,
+      );
+
+      await api(`/api/columns/${col1Id}`, 'PATCH', { position: 0 });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await dropCardThen('ArrowRight', async () => {
+        await page.focus(`[data-drag-handle="${columnHandle}"]`);
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowRight');
+      });
+      await page.keyboard.press('Escape');
+      const firstColumn = await page.$eval('[data-drag-handle^="column:"]', (el) =>
+        el.getAttribute('data-drag-handle'),
+      );
+      assert.equal(firstColumn, columnHandle, 'cancelling did not move the column back');
+      assert.equal(await columnIndex(), 0);
+    });
+
     await test('deleting a card offers undo, and undo restores it', async () => {
       const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
         type: 'card',

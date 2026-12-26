@@ -62,6 +62,19 @@ export interface KeyboardDragBridge {
   focusBoardHandle: (kind: 'entry' | 'column', id: string) => void;
 }
 
+/**
+ * Call this before saving a drop. The result tells whether the user has focused something else in
+ * the meantime, so that the focus is not taken away from there.
+ */
+export function watchFocus(): () => boolean {
+  const before = document.activeElement;
+  return () => {
+    const now = document.activeElement;
+    // Moving the focused handle within the page can leave nothing but the body focused.
+    return now !== null && now !== before && now !== document.body;
+  };
+}
+
 export interface KeyboardDragController {
   readonly active: KeyboardDragItem | null;
   readonly zone: KeyboardDragZone | null;

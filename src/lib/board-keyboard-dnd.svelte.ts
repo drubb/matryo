@@ -3,6 +3,7 @@ import type { BoardDragDrop } from './board-dnd.svelte.js';
 import { isContainerType, type BoardState } from './board-state.svelte.js';
 import {
   isSelfOrDescendantBoard,
+  watchFocus,
   type KeyboardDragBridge,
   type KeyboardDragController,
   type KeyboardDragItem,
@@ -30,6 +31,8 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
   #mouse: BoardDragDrop;
   #tree: () => BoardTreeNode[];
   #snapshot: ColumnWithEntries[] | null = null;
+  /** Repeats the last move on screen, for when the board is reloaded during the drag. */
+  #repeatMove: (() => void) | null = null;
   #dropColumn = 0;
   #dropPosition = 0;
 
@@ -50,7 +53,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
   startEntry = (entry: EntrySummary): void => {
     const found = this.#state.findEntry(entry.id);
     if (!found) return;
-    this.#snapshot = this.#state.columns;
+    this.#begin();
     this.#controller.start({
       kind: 'entry',
       id: entry.id,
@@ -66,7 +69,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
   startColumn = (column: ColumnWithEntries): void => {
     const index = this.#state.columns.findIndex((c) => c.id === column.id);
     if (index === -1) return;
-    this.#snapshot = this.#state.columns;
+    this.#begin();
     this.#controller.start({
       kind: 'column',
       id: column.id,
@@ -77,6 +80,30 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       originIndex: index,
     });
   };
+
+  #begin(): void {
+    this.#snapshot = this.#state.columns;
+    this.#repeatMove = null;
+  }
+
+  #move(active: KeyboardDragItem, move: () => void): void {
+    this.#repeatMove = move;
+    move();
+    focusBoardHandle(active.kind, active.id);
+  }
+
+  /** The save of an earlier drop can reload the board during the next drag. */
+  handleReload = (): void => {
+    const active = this.#controller.active;
+    if (!active) return;
+    if (this.#snapshot) this.#snapshot = this.#state.columns;
+    if (this.#repeatMove) this.#move(active, this.#repeatMove);
+  };
+
+  /** Focuses a dropped item, unless the user is already doing something else. */
+  #focusDropped(kind: 'entry' | 'column', id: string, hasMovedOn: () => boolean): void {
+    if (!this.#controller.active && !hasMovedOn()) focusBoardHandle(kind, id);
+  }
 
   /** Collections have a single hidden column, so its name is left out of announcements. */
   #inColumn(column: ColumnWithEntries): string {
@@ -103,6 +130,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     this.#mouse.entryDropTarget = null;
     if (this.#snapshot) this.#state.columns = this.#snapshot;
     this.#snapshot = null;
+    this.#repeatMove = null;
   }
 
   enterFromSidebar = (item: KeyboardDragItem): boolean => {
@@ -139,8 +167,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     if (index === -1) return false;
     const target = index + (key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0);
     if (target === index || target < 0 || target >= columns.length) return true;
-    this.#state.moveColumnLocally(active.id, target);
-    focusBoardHandle('column', active.id);
+    this.#move(active, () => this.#state.moveColumnLocally(active.id, target));
     this.#controller.announce(
       `Moved column ${active.title} to position ${target + 1} of ${columns.length}.`,
     );
@@ -175,8 +202,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     if (key === 'ArrowUp' || key === 'ArrowDown') {
       const target = source.index + (key === 'ArrowUp' ? -1 : 1);
       if (target < 0 || target >= source.column.entries.length) return true;
-      this.#state.moveEntryLocally(active.id, source.column.id, target);
-      focusBoardHandle('entry', active.id);
+      this.#move(active, () => this.#state.moveEntryLocally(active.id, source.column.id, target));
       this.#controller.announce(
         `Moved ${active.title} to position ${target + 1} of ${source.column.entries.length}${this.#inColumn(source.column)}.`,
       );
@@ -193,8 +219,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     const target = columns[columnIndex + (key === 'ArrowLeft' ? -1 : 1)];
     if (isCollection || !target) return true;
     const position = Math.min(source.index, target.entries.length);
-    this.#state.moveEntryLocally(active.id, target.id, position);
-    focusBoardHandle('entry', active.id);
+    this.#move(active, () => this.#state.moveEntryLocally(active.id, target.id, position));
     this.#controller.announce(
       `Moved ${active.title} to ${target.title}, position ${position + 1} of ${target.entries.length + 1}.`,
     );
@@ -222,10 +247,12 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       const position = this.#dropPosition;
       this.#mouse.entryDropTarget = null;
       this.#snapshot = null;
+      this.#repeatMove = null;
       if (!column) return;
+      const hasMovedOn = watchFocus();
       await this.#state.receiveEntry(active.id, column, position);
       this.#controller.announce(`Dropped ${active.title} at position ${position + 1}.`);
-      focusBoardHandle('entry', active.id);
+      this.#focusDropped('entry', active.id, hasMovedOn);
       return;
     }
 
@@ -245,18 +272,23 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
   ): Promise<void> {
     const previous = this.#snapshot;
     this.#snapshot = null;
+    this.#repeatMove = null;
     if (unchanged || index === -1) {
       focusBoardHandle(active.kind, active.id);
       this.#controller.announce(`${active.title} stayed in position ${active.originIndex + 1}.`);
       return;
     }
+    const hasMovedOn = watchFocus();
     try {
       await send();
       await this.#state.refresh();
       this.#controller.announce(`Dropped ${what} at position ${index + 1}.`);
-      focusBoardHandle(active.kind, active.id);
+      this.#focusDropped(active.kind, active.id, hasMovedOn);
     } catch (err) {
-      if (previous) this.#state.columns = previous;
+      if (previous) {
+        this.#state.columns = previous;
+        this.handleReload();
+      }
       toasts.showError(err, `Failed to move ${what}`);
     }
   }

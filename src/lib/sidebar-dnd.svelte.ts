@@ -9,6 +9,7 @@ import {
   locateColumnInTree,
   sameSidebarTarget,
   setActiveDrag,
+  watchFocus,
   type KeyboardDragBridge,
   type KeyboardDragController,
   type KeyboardDragItem,
@@ -221,14 +222,15 @@ export class SidebarDragController implements KeyboardDragController {
       await this.#restoreFocus(current);
       return;
     }
+    const hasMovedOn = watchFocus();
     try {
       await this.#moveTo(current.kind, current.id, target);
       this.announce(`Dropped ${current.title}: ${label}.`);
       await tick();
-      this.#focusHandle(current.kind, current.id);
+      if (!this.active && !hasMovedOn()) this.#focusHandle(current.kind, current.id);
     } catch (err) {
       toasts.showError(err, 'Move failed');
-      await this.#restoreFocus(current);
+      if (!this.active && !hasMovedOn()) await this.#restoreFocus(current);
     }
   };
 
