@@ -25,7 +25,6 @@
     Label,
     SearchResult,
   } from '#lib/types.js';
-  import Breadcrumbs from '#lib/components/Breadcrumbs.svelte';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import LabelsModal from '#lib/components/LabelsModal.svelte';
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
@@ -68,13 +67,10 @@
       (f) => f.title.toLowerCase().includes(q) || f.location.toLowerCase().includes(q),
     );
   });
-  let breadcrumbs = $derived<BreadcrumbItem[]>(
-    page.data.boardDetail?.breadcrumbs ?? [{ id: 'root', title: 'Home', kind: 'board' }],
-  );
   let activeBoardId = $derived<string>(page.data.boardDetail?.board.id ?? 'root');
   let ancestorIds = $derived(
     new Set(
-      breadcrumbs
+      ((page.data.boardDetail?.breadcrumbs ?? []) as BreadcrumbItem[])
         .slice(0, -1)
         .filter((b) => b.kind !== 'column')
         .map((b) => b.id),
@@ -304,13 +300,13 @@
           <PanelLeft class="h-4 w-4" />
         </button>
 
-        {#if !sidebarOpen}
-          <a href="/" class="hidden shrink-0 md:inline-flex" aria-label="Matryo Home">
-            <MatryoLogo size={24} />
-          </a>
-        {/if}
-
-        <Breadcrumbs items={breadcrumbs} />
+        <a
+          href="/"
+          class="inline-flex shrink-0 {sidebarOpen ? 'md:hidden' : ''}"
+          aria-label="Matryo Home"
+        >
+          <MatryoLogo size={24} />
+        </a>
       </div>
 
       <div class="flex shrink-0 items-center gap-2">

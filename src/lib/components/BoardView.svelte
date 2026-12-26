@@ -28,6 +28,7 @@
   import ArchiveModal from './ArchiveModal.svelte';
   import BoardFilterBar from './BoardFilterBar.svelte';
   import BoardHeader from './BoardHeader.svelte';
+  import Breadcrumbs from './Breadcrumbs.svelte';
   import Column from './Column.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import ConvertModal from './ConvertModal.svelte';
@@ -319,6 +320,8 @@
     </div>
   {/if}
 
+  <Breadcrumbs items={initialDetail.breadcrumbs} />
+
   <BoardHeader
     {board}
     access={initialDetail.access}
@@ -326,6 +329,7 @@
     {labels}
     archivedCount={initialDetail.archivedCount}
     isShared={initialDetail.isShared}
+    hasPath={initialDetail.breadcrumbs.length > 1}
     filterOpen={filter.open}
     filterActive={filter.active}
     onToggleFilter={() => {
