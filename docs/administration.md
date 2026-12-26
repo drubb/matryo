@@ -30,11 +30,12 @@ Set `BACKUP_INTERVAL_HOURS`, and Matryo creates backups on its own while it is r
 -e BACKUP_KEEP=7 \
 ```
 
-- The first backup is created right after the start, or within a minute on a new instance. After that, only the time since the last one counts, so restarts make no difference.
+- The first backup is created right after the start, or within a minute on a new instance. After that, only the time since the last one counts, so restarts make no difference. You cannot choose a time of day. With an interval of 24 hours, backups run at about the time of the first one.
 - They are stored as `matryo-scheduled-…` in `backups/` next to the database (`/app/data/backups` in Docker), or in the folder from `BACKUP_DIR`.
 - After each new backup, the oldest scheduled ones beyond `BACKUP_KEEP` are deleted. Backups you made yourself always stay.
 - Every backup contains all images, so plan for `BACKUP_KEEP` + 1 times the size of `uploads/` and the database.
 - The server log shows the settings at the start, each backup, and each failure. After a failure, Matryo keeps the older backups and tries again an hour later.
+- Both numbers have to be whole numbers without a unit. With a value such as `24h`, scheduled backups stay off, and the log says `Scheduled backups are OFF`. Check the log after changing the settings: `docker logs matryo`.
 
 **By default, the backups are in the same volume as the data. If you lose the volume, you lose both.** Mount a folder from another disk, or copy the backups to another place regularly:
 
@@ -77,6 +78,18 @@ docker run --rm -v matryo_data:/app/data ghcr.io/drubb/matryo:latest sh -c '
   rm -f matryo.db-wal matryo.db-shm &&
   cp backups/<backup-folder>/matryo.db matryo.db &&
   cp -r backups/<backup-folder>/uploads .'
+docker start matryo
+```
+
+If your backups are in another folder of the host (`BACKUP_DIR`), mount it and use its path in both `cp` commands:
+
+```bash
+docker stop matryo
+docker run --rm -v matryo_data:/app/data -v /mnt/other-disk/matryo:/backups ghcr.io/drubb/matryo:latest sh -c '
+  cd /app/data &&
+  rm -f matryo.db-wal matryo.db-shm &&
+  cp /backups/<backup-folder>/matryo.db matryo.db &&
+  cp -r /backups/<backup-folder>/uploads .'
 docker start matryo
 ```
 
