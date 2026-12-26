@@ -67,6 +67,13 @@ function startServer(port, dbPath, extraEnv = {}) {
   return { server, origin, getLogs: () => logs };
 }
 
+function storeSiteIcon(dataDir, origin, content) {
+  const iconDir = path.join(dataDir, 'site-icons');
+  fs.mkdirSync(iconDir, { recursive: true });
+  const name = crypto.createHash('sha256').update(origin).digest('hex');
+  fs.writeFileSync(path.join(iconDir, name), content);
+}
+
 async function test(name, fn) {
   await fn();
   console.log(`  ✓ ${name}`);
@@ -237,12 +244,7 @@ async function runHttpTests() {
       assert.equal(local.headers.get('location'), 'http://127.0.0.1:9/favicon.ico');
 
       // Stored files are checked again when they are read, and SVG is served in a sandbox
-      const store = (origin, content) => {
-        const iconDir = path.join(tmpDefault, 'site-icons');
-        fs.mkdirSync(iconDir, { recursive: true });
-        const name = crypto.createHash('sha256').update(origin).digest('hex');
-        fs.writeFileSync(path.join(iconDir, name), content);
-      };
+      const store = (origin, content) => storeSiteIcon(tmpDefault, origin, content);
       store('http://127.0.0.1:10', '<svg xmlns="http://www.w3.org/2000/svg"/>');
       store('http://127.0.0.1:11', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>');
       const svg = await icon('http://127.0.0.1:10', cookieHeaders);
@@ -767,6 +769,32 @@ async function runUploadAndBrowserTests() {
       const saved = await api(`/api/entries/${link.id}`);
       assert.equal(saved.title, 'Broken Image (edited)');
       assert.equal(saved.previewImage, previewImage);
+    });
+
+    await test('a card shows the globe when the site icon is invisible', async () => {
+      const add = async (origin, path) => {
+        storeSiteIcon(
+          tmpDir,
+          origin,
+          `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">${path}</svg>`,
+        );
+        const body = { type: 'link', title: origin, url: `${origin}/` };
+        return (await api(`/api/columns/${col2Id}/entries`, 'POST', body)).id;
+      };
+      const visible = await add('http://127.0.0.1:12', '<path d="M0 0h32v32H0z"/>');
+      const invisible = await add('http://127.0.0.1:13', '');
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      for (const id of [visible, invisible]) {
+        await page.$eval(`#entry-${id}`, (el) => el.scrollIntoView());
+      }
+      await page.waitForSelector(`#entry-${invisible} [title="Website link"]`);
+      await page.waitForFunction(
+        (sel) => document.querySelector(sel)?.naturalWidth === 32,
+        {},
+        `#entry-${visible} img`,
+      );
+      assert.equal(await page.$(`#entry-${invisible} img`), null);
+      assert.equal(await page.$(`#entry-${visible} [title="Website link"]`), null);
     });
 
     await test('metadata fetched for one URL is not saved with another', async () => {

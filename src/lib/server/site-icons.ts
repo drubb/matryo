@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { parseIconLinks } from './html-head.js';
+import { repairIco } from './ico.js';
 import { fetchPageHead, fetchRemoteImage, PrivateAddressError } from './link-preview.js';
 import { getUploadsDir, sniffImageExtension } from './uploads.js';
 
@@ -92,7 +93,12 @@ export function isPlainSvg(bytes: Uint8Array): boolean {
 function toIcon(bytes: Uint8Array): SiteIcon | null {
   const isIco = Buffer.from(bytes.subarray(0, 4)).toString('hex') === '00000100';
   const type = isIco ? 'ico' : (sniffImageExtension(bytes) ?? (isPlainSvg(bytes) ? 'svg' : null));
-  return type ? { kind: 'icon', bytes, contentType: MIME_BY_TYPE[type] } : null;
+  if (!type) return null;
+  return {
+    kind: 'icon',
+    bytes: isIco ? repairIco(bytes) : bytes,
+    contentType: MIME_BY_TYPE[type],
+  };
 }
 
 /** Tries the usual address first, then the icons named in the HTML of the site's home page. */

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Globe } from '@lucide/svelte';
-  import { onImageError } from '#lib/image-error.js';
+  import { onImageError, onInvisibleImage } from '#lib/image-error.js';
 
   let {
     url = null,
@@ -64,6 +64,7 @@
       referrerpolicy="no-referrer"
       class="h-8 w-8 rounded-md object-contain"
       {@attach onImageError(() => (faviconBroken = true))}
+      {@attach onInvisibleImage(() => (faviconBroken = true))}
     />
   {:else}
     <span class="inline-flex shrink-0" title="Website link">

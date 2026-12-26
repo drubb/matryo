@@ -15,6 +15,7 @@ import {
   exportWorkspace,
   parseWorkspaceExport,
 } from '../src/lib/server/export.js';
+import { repairIco } from '../src/lib/server/ico.js';
 import { fetchBuiltinPreview } from '../src/lib/server/link-preview.js';
 import { cachePreviewImage, queueRemotePreviewImages } from '../src/lib/server/preview-images.js';
 import {
@@ -253,6 +254,60 @@ describe('site icons', () => {
         'https://www.declared.example/b.png',
       ]);
       expect(fetchPage).toHaveBeenCalledTimes(1);
+    }));
+
+  it('drops damaged images from an ICO file and keeps the intact ones', () =>
+    withDir(async (dir) => {
+      const bitmap = (width: number, height: number) => {
+        const data = Buffer.alloc(48, 7);
+        data.writeUInt32LE(40, 0);
+        data.writeInt32LE(width, 4);
+        data.writeInt32LE(height * 2, 8);
+        return data;
+      };
+      const png = (width: number, height: number) => {
+        const data = Buffer.alloc(40, 9);
+        PNG.copy(data);
+        data.writeUInt32BE(width, 16);
+        data.writeUInt32BE(height, 20);
+        return data;
+      };
+      const ico = (...images: Array<[listed: number, data: Buffer]>) => {
+        const header = Buffer.from([0, 0, 1, 0, images.length, 0]);
+        let offset = 6 + images.length * 16;
+        const entries = images.map(([listed, data]) => {
+          const entry = Buffer.alloc(16);
+          entry[0] = entry[1] = listed % 256;
+          entry.writeUInt32LE(data.length, 8);
+          entry.writeUInt32LE(offset, 12);
+          offset += data.length;
+          return entry;
+        });
+        return Buffer.concat([header, ...entries, ...images.map(([, data]) => data)]);
+      };
+
+      // Like a real file whose bitmaps are listed as 256 x 256 but contain other sizes
+      const damaged = ico([256, bitmap(172, 276)], [256, png(256, 256)], [256, bitmap(256, 328)]);
+      const repaired = ico([256, png(256, 256)]);
+      expect(Buffer.from(repairIco(damaged))).toEqual(repaired);
+
+      const cutOff = ico([32, bitmap(32, 32)], [16, bitmap(16, 16)]).subarray(0, -1);
+      expect(Buffer.from(repairIco(cutOff))).toEqual(ico([32, bitmap(32, 32)]));
+
+      const intact = ico([16, bitmap(16, 16)], [32, bitmap(32, 32)], [256, png(512, 512)]);
+      const hopeless = ico([256, bitmap(172, 276)]);
+      for (const file of [intact, hopeless, ICO, ICO.subarray(0, 4), Buffer.alloc(0)]) {
+        expect(repairIco(file)).toBe(file);
+      }
+
+      // Icons stored before this repair existed are fixed when they are read.
+      const get = () =>
+        getSiteIcon('https://ico.example', { dir, fetchImage: async () => repaired });
+      await get();
+      const [name] = await fs.readdir(dir);
+      await fs.writeFile(path.join(dir, name), damaged);
+      const icon = await get();
+      expect(icon.kind === 'icon' && Buffer.from(icon.bytes)).toEqual(repaired);
     }));
 
   it('accepts plain SVG icons and refuses active content', () =>
