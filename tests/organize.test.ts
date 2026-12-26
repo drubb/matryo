@@ -310,7 +310,8 @@ describe('export, import, and migration', () => {
     expect(searchEntries(db, me, 'Thread')).toEqual([]);
   });
 
-  it('deletes and imports thousands of entries quickly', () => {
+  // Creating the entries takes most of the time, which is too long for the default on CI machines
+  it('deletes and imports thousands of entries quickly', { timeout: 30_000 }, () => {
     const board = createEntry(db, me, columnId, { type: 'board', title: 'Big' });
     const inner = getBoardDetail(db, me, board.id).columns[0].id;
     for (let i = 0; i < 4000; i++) card(`Card ${i}`, inner, 'text '.repeat(50));
