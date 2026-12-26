@@ -246,6 +246,18 @@ dialog::backdrop {
 [data-color='purple'] {
   --label-hue: light-dark(#9333ea, #c084fc);
 }
+[data-color='pink'] {
+  --label-hue: light-dark(#db2777, #f472b6);
+}
+[data-color='brown'] {
+  --label-hue: light-dark(#854d2b, #b98a68);
+}
+[data-color='lime'] {
+  --label-hue: light-dark(#4d7c0f, #bef264);
+}
+[data-color='sky'] {
+  --label-hue: light-dark(#0369a1, #7dd3fc);
+}
 .label-chip {
   color: var(--text-primary);
 }
