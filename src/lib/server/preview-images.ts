@@ -4,6 +4,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import { fetchRemoteImage } from './link-preview.js';
 import { getUploadsDir, saveUpload, sniffImageExtension } from './uploads.js';
 
+interface CacheOptions {
+  fetchImage?: (url: string) => Promise<Uint8Array>;
+  dir?: string;
+}
+
 /**
  * Copies a link's remote preview image into the uploads folder and points the entry at the copy.
  * The page then loads without contacting the linked site. If anything fails, the remote URL stays.
@@ -11,7 +16,7 @@ import { getUploadsDir, saveUpload, sniffImageExtension } from './uploads.js';
 export async function cachePreviewImage(
   db: DatabaseSync,
   entryId: string,
-  options: { fetchImage?: (url: string) => Promise<Uint8Array>; dir?: string } = {},
+  options: CacheOptions = {},
 ): Promise<boolean> {
   const row = db
     .prepare(`SELECT preview_image FROM entries WHERE id = ? AND preview_image LIKE 'http%'`)
@@ -37,24 +42,38 @@ export async function cachePreviewImage(
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Caches preview images in the background, one at a time. */
-export function queuePreviewImageCache(db: DatabaseSync, entryIds: string[]): void {
+/** Caches preview images in the background, one at a time. Resolves when all of them are done. */
+export function queuePreviewImageCache(
+  db: DatabaseSync,
+  entryIds: string[],
+  options: CacheOptions = {},
+): Promise<unknown> {
   for (const id of entryIds) {
-    queue = queue.then(() => cachePreviewImage(db, id)).catch(() => false);
+    queue = queue.then(() => cachePreviewImage(db, id, options)).catch(() => false);
   }
+  return queue;
+}
+
+/** Caches the images of all links that still point to another site, for example after an import. */
+export function queueRemotePreviewImages(
+  db: DatabaseSync,
+  options: CacheOptions = {},
+): Promise<unknown> {
+  const rows = db
+    .prepare(`SELECT id FROM entries WHERE type = 'link' AND preview_image LIKE 'http%'`)
+    .all() as Array<{ id: string }>;
+  return queuePreviewImageCache(
+    db,
+    rows.map((r) => r.id),
+    options,
+  );
 }
 
 let backfillScheduled = false;
 
-/** Once per server start, caches images of links that were saved before caching existed. */
+/** Once per server start, caches images that are still remote, such as earlier failed downloads. */
 export function schedulePreviewImageBackfill(db: DatabaseSync): void {
   if (backfillScheduled) return;
   backfillScheduled = true;
-  const rows = db
-    .prepare(`SELECT id FROM entries WHERE type = 'link' AND preview_image LIKE 'http%'`)
-    .all() as Array<{ id: string }>;
-  queuePreviewImageCache(
-    db,
-    rows.map((r) => r.id),
-  );
+  void queueRemotePreviewImages(db);
 }

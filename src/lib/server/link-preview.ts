@@ -111,6 +111,16 @@ export function isPrivateIp(ip: string): boolean {
   return true;
 }
 
+/** Thrown for addresses in private networks, which the server must not contact. */
+export class PrivateAddressError extends DomainError {
+  readonly origin: string;
+
+  constructor(url: URL, message = 'Local/private URLs cannot be fetched') {
+    super(400, message);
+    this.origin = url.origin;
+  }
+}
+
 interface ResolvedTarget {
   url: URL;
   pinnedAddress: string;
@@ -129,13 +139,13 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
   }
   const hostname = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local')) {
-    throw new DomainError(400, 'Local/private URLs cannot be fetched');
+    throw new PrivateAddressError(u);
   }
 
   const literalVersion = net.isIP(hostname);
   if (literalVersion === 4 || literalVersion === 6) {
     if (isPrivateIp(hostname)) {
-      throw new DomainError(400, 'Local/private URLs cannot be fetched');
+      throw new PrivateAddressError(u);
     }
     return { url: u, pinnedAddress: hostname, pinnedFamily: literalVersion };
   }
@@ -143,7 +153,7 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
   try {
     const records = await dns.lookup(hostname, { all: true });
     if (records.length === 0 || records.some((r) => isPrivateIp(r.address))) {
-      throw new DomainError(400, 'URL resolves to a private or unreachable address');
+      throw new PrivateAddressError(u, 'URL resolves to a private or unreachable address');
     }
     const first = records[0];
     return {
@@ -200,7 +210,7 @@ const HTML_REQUEST_HEADERS = {
 };
 
 const IMAGE_REQUEST_HEADERS = {
-  Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9',
+  Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9,image/*;q=0.5',
   'User-Agent': 'MatryoLinkPreview/1.0',
 };
 
@@ -652,4 +662,14 @@ export async function fetchRemoteImage(
     throw new DomainError(502, 'Image is larger than 5 MB');
   }
   return body;
+}
+
+/** Downloads the head of a web page. `url` is the address after redirects. */
+export async function fetchPageHead(pageUrl: string): Promise<{ url: string; html: string }> {
+  const page = await fetchWithSafeRedirects(pageUrl, HTML_REQUEST_HEADERS, fetch, false);
+  if (page.status < 200 || page.status >= 300) {
+    throw new DomainError(502, `Target site responded with HTTP ${page.status}`);
+  }
+  const body = await page.readBody({ maxBytes: MAX_HTML_BYTES, stopAfterHead: true });
+  return { url: page.url || pageUrl, html: decodeHtml(body, page.contentType) };
 }

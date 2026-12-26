@@ -8,6 +8,7 @@ import {
   SESSION_COOKIE_NAME,
 } from '#lib/server/auth.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
+import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
 
 const PUBLIC_API_PATHS = new Set(['/api/auth/status', '/api/auth/setup', '/api/auth/login']);
@@ -52,6 +53,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   const db = getDb();
   scheduleUploadCleanup(db);
   schedulePreviewImageBackfill(db);
+  scheduleSiteIconCleanup(db);
   ensureSetupCode(db);
   const rawToken = event.cookies.get(SESSION_COOKIE_NAME);
   const session = getSessionUser(db, rawToken);

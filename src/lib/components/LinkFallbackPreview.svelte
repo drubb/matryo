@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { Globe } from '@lucide/svelte';
   import { onImageError } from '#lib/image-error.js';
 
@@ -29,11 +30,23 @@
     parsed ? parsed.hostname.replace(/^www\./, '').toLowerCase() : siteName || 'link',
   );
 
-  let faviconUrl = $derived(parsed ? `${parsed.origin}/favicon.ico` : null);
+  let origin = $derived(parsed?.origin ?? null);
+  let iconOrigin = $state(untrack(() => origin));
+  let faviconUrl = $derived(
+    iconOrigin && iconOrigin === origin
+      ? `/api/site-icon?origin=${encodeURIComponent(iconOrigin)}`
+      : null,
+  );
 
+  // While an address is being typed, wait for a pause so that half-typed sites are not contacted.
   $effect(() => {
-    void faviconUrl;
-    faviconBroken = false;
+    const next = origin;
+    if (next === untrack(() => iconOrigin)) return;
+    const timer = setTimeout(() => {
+      iconOrigin = next;
+      faviconBroken = false;
+    }, 600);
+    return () => clearTimeout(timer);
   });
 </script>
 

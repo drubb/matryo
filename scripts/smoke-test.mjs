@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -213,6 +214,7 @@ async function runHttpTests() {
       // Everything the extension does not need stays closed to tokens
       for (const [path, method] of [
         ['/api/export', 'GET'],
+        ['/api/site-icon?origin=https://example.com', 'GET'],
         ['/api/import', 'POST'],
         ['/api/trash', 'DELETE'],
         [`/api/columns/${columnId}`, 'DELETE'],
@@ -220,6 +222,45 @@ async function runHttpTests() {
       ]) {
         assert.equal((await asExtension(path, method)).status, 403, `${method} ${path}`);
       }
+    });
+
+    await test('site icons need a login and only private sites are left to the browser', async () => {
+      const icon = (origin, headers) =>
+        fetch(`${srv1.origin}/api/site-icon?origin=${encodeURIComponent(origin)}`, {
+          headers,
+          redirect: 'manual',
+        });
+      assert.equal((await icon('http://127.0.0.1:9')).status, 401);
+      assert.equal((await icon('javascript:alert(1)', cookieHeaders)).status, 400);
+      const local = await icon('http://127.0.0.1:9/some/page', cookieHeaders);
+      assert.equal(local.status, 307);
+      assert.equal(local.headers.get('location'), 'http://127.0.0.1:9/favicon.ico');
+
+      // Stored files are checked again when they are read, and SVG is served in a sandbox
+      const store = (origin, content) => {
+        const iconDir = path.join(tmpDefault, 'site-icons');
+        fs.mkdirSync(iconDir, { recursive: true });
+        const name = crypto.createHash('sha256').update(origin).digest('hex');
+        fs.writeFileSync(path.join(iconDir, name), content);
+      };
+      store('http://127.0.0.1:10', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+      store('http://127.0.0.1:11', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>');
+      const svg = await icon('http://127.0.0.1:10', cookieHeaders);
+      assert.equal(svg.status, 200);
+      assert.match(svg.headers.get('content-type'), /^image\/svg\+xml/);
+      assert.equal(svg.headers.get('x-content-type-options'), 'nosniff');
+      const policy = svg.headers.get('content-security-policy');
+      assert.match(policy, /default-src 'none'/);
+      assert.match(policy, /sandbox$/);
+      assert.equal((await icon('http://127.0.0.1:11', cookieHeaders)).status, 307);
+
+      const html = await (await fetch(`${srv1.origin}/`, { headers: { Cookie: cookie } })).text();
+      const sources = [...html.matchAll(/<img[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
+      assert.ok(
+        sources.some((src) => src.startsWith('/api/site-icon?origin=')),
+        'no site icon',
+      );
+      assert.ok(!sources.some((src) => src.endsWith('/favicon.ico')), 'direct site icon');
     });
 
     await test('board content is part of the server-rendered HTML', async () => {

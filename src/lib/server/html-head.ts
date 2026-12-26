@@ -1,4 +1,4 @@
-// Reads the few things a link preview needs from an HTML head: meta tags and the title.
+// Reads the few things a link preview needs from an HTML head: meta tags, the title, and icons.
 // The scanner only ever moves forward, so malformed markup costs no more than its length.
 
 /** Named references for U+00A0 to U+00FF, in code point order. */
@@ -115,8 +115,8 @@ function readAttributes(html: string, start: number): { attrs: Map<string, strin
   return { attrs, end: html.length };
 }
 
-function* readMetaTags(html: string): Generator<Map<string, string>> {
-  const open = /<meta(?=[\s/])/gi;
+function* readTags(html: string, name: 'meta' | 'link' | 'base'): Generator<Map<string, string>> {
+  const open = new RegExp(`<${name}(?=[\\s/])`, 'gi');
   while (open.exec(html)) {
     const { attrs, end } = readAttributes(html, open.lastIndex);
     open.lastIndex = end;
@@ -136,7 +136,7 @@ function readTitle(html: string): string {
 
 export function parseHead(html: string): { meta: Map<string, string>; title: string } {
   const meta = new Map<string, string>();
-  for (const attrs of readMetaTags(html)) {
+  for (const attrs of readTags(html, 'meta')) {
     const key = (attrs.get('property') ?? attrs.get('name') ?? '').trim().toLowerCase();
     const content = attrs.get('content');
     if (key && content !== undefined && !meta.has(key)) {
@@ -144,6 +144,43 @@ export function parseHead(html: string): { meta: Map<string, string>; title: str
     }
   }
   return { meta, title: decodeHtmlEntities(readTitle(html).replace(/\s+/g, ' ').trim()) };
+}
+
+/** Lower is better. Cards show icons at 32 pixels, so slightly larger ones are ideal. */
+function iconRank(rel: string[], sizes: string, isSvg: boolean): number {
+  if (!rel.includes('icon')) return 10_000; // Home screen icons only as a last resort
+  if (isSvg) return 2500; // After bitmaps that are large enough, before tiny ones
+  const size = Math.max(0, ...sizes.split(/\s+/).map((s) => parseInt(s, 10) || 0));
+  if (size === 0) return 2000;
+  return size >= 32 ? Math.min(size, 1999) : 3000 - size;
+}
+
+/**
+ * Lists the addresses of the icons a page declares, best first.
+ */
+export function parseIconLinks(html: string, pageUrl: string): string[] {
+  const resolve = (href: string | undefined, base: string): URL | null => {
+    const value = decodeHtmlEntities(href?.trim() ?? '');
+    return value && URL.canParse(value, base) ? new URL(value, base) : null;
+  };
+  let base = pageUrl;
+  for (const attrs of readTags(html, 'base')) {
+    if (!attrs.has('href')) continue;
+    base = resolve(attrs.get('href'), pageUrl)?.href ?? pageUrl;
+    break;
+  }
+
+  const icons = new Map<string, number>();
+  for (const attrs of readTags(html, 'link')) {
+    const rel = (attrs.get('rel') ?? '').toLowerCase().split(/\s+/);
+    if (!rel.some((r) => r === 'icon' || r.startsWith('apple-touch-icon'))) continue;
+    const url = resolve(attrs.get('href'), base);
+    if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) continue;
+    const isSvg = /svg/i.test(attrs.get('type') ?? '') || /\.svg$/i.test(url.pathname);
+    url.hash = '';
+    if (!icons.has(url.href)) icons.set(url.href, iconRank(rel, attrs.get('sizes') ?? '', isSvg));
+  }
+  return [...icons].sort((a, b) => a[1] - b[1]).map(([href]) => href);
 }
 
 function decoderFor(label: string | undefined): TextDecoder | null {
@@ -157,7 +194,7 @@ function decoderFor(label: string | undefined): TextDecoder | null {
 
 function charsetFromMeta(bytes: Uint8Array): string | undefined {
   const start = Buffer.from(bytes.subarray(0, 4096)).toString('latin1');
-  for (const attrs of readMetaTags(start)) {
+  for (const attrs of readTags(start, 'meta')) {
     const charset =
       attrs.get('charset') ??
       (attrs.get('http-equiv')?.toLowerCase() === 'content-type'

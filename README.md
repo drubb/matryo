@@ -9,7 +9,7 @@ A self-hosted, single-user **nested Kanban** workspace. Like Matryoshka dolls, a
 - **Board** — A horizontal Kanban board made of columns. Boards can live at the root (`Home`) or nested inside any column of another board.
 - **Collection** — A columnless grid view for organizing items, links, or nested boards without workflow stages. You can convert between a board and a collection at any time.
 - **Card** — A rich note with a title and Markdown body supporting syntax-highlighted code blocks (`highlight.js`), Mermaid diagrams, tables, checklists, and pasted/uploaded images.
-- **Link** — A bookmark card with automatic metadata fetching (built-in YouTube/Vimeo oEmbed and Open Graph tags), inline YouTube/Vimeo video playback, duplicate-link detection, optional query-parameter stripping, and direct site favicon fallback when no preview image is available.
+- **Link** — A bookmark card with automatic metadata fetching (built-in YouTube/Vimeo oEmbed and Open Graph tags), inline YouTube/Vimeo video playback, duplicate-link detection, optional query-parameter stripping, and the site's icon when no preview image is available. Preview images and icons are stored locally.
 - **Template** — Save any board's column structure (names and order) as a reusable template for new boards or collection-to-board conversions.
 - **Favorites** — Pin boards, collections, columns, cards, or links for quick access in the sidebar.
 
@@ -65,7 +65,7 @@ Copy [.env.example](.env.example) to `.env` for production configuration:
 | `PORT`              | `3000`                    | HTTP port for production (`node build`). Dev server uses Vite's default `5173`.                                                                                                                                            |
 | `ORIGIN`            | _(required in prod)_      | Public origin URL used by `@sveltejs/adapter-node` for CSRF/origin checks (e.g. `http://localhost:3000` or `https://your-domain.example`). Without it, adapter-node assumes HTTPS and rejects plain HTTP sign-in requests. |
 | `BODY_SIZE_LIMIT`   | `512K` (`256M` in Docker) | Max request body size for `@sveltejs/adapter-node`. Set to `256M` when running `node build` directly so JSON imports (which contain all images) and 10 MB image uploads succeed.                                           |
-| `DATABASE_PATH`     | `./data/matryo.db`        | Path to the SQLite database file (uploads are stored in an `uploads/` sibling directory).                                                                                                                                  |
+| `DATABASE_PATH`     | `./data/matryo.db`        | Path to the SQLite database file (uploads and site icons are stored next to it in `uploads/` and `site-icons/`).                                                                                                           |
 | `COOKIE_SECURE`     | `false`                   | Set to `true` when serving over HTTPS.                                                                                                                                                                                     |
 | `MATRYO_USERNAME`   | _(unset)_                 | Optional: pre-seed the single account username on first startup (recommended for public deployments).                                                                                                                      |
 | `MATRYO_PASSWORD`   | _(unset)_                 | Optional: pre-seed the single account password on first startup (recommended for public deployments).                                                                                                                      |
@@ -94,7 +94,7 @@ docker run -d \
 
 1. Connect your GitHub repository and select **Build Pack: `Dockerfile`**.
 2. Set **Ports Exposes** to `3000` and configure your HTTPS domain.
-3. Add a **Persistent Storage** volume mounted at **`/app/data`** (stores `matryo.db`, WAL files, and `uploads/`).
+3. Add a **Persistent Storage** volume mounted at **`/app/data`** (stores `matryo.db`, WAL files, `uploads/`, and `site-icons/`).
 4. Set environment variables: `PORT=3000`, `ORIGIN=https://your-domain.example`, `DATABASE_PATH=/app/data/matryo.db`, `COOKIE_SECURE=true`, plus `ADDRESS_HEADER=x-forwarded-for` and `PROTOCOL_HEADER=x-forwarded-proto` if needed behind the proxy.
 5. Optional health check: `GET /api/auth/status` (`200 OK` without auth).
 
@@ -142,7 +142,7 @@ The Manifest V3 Chrome extension lives in [`extension/`](extension/).
 - First-run account creation requires a one-time setup code (logged on startup or set via `MATRYO_SETUP_CODE`) unless pre-seeded via `MATRYO_USERNAME` / `MATRYO_PASSWORD`.
 - Changing the password revokes all other active sessions and (by default) the API bearer token.
 - Login, setup, and password-change endpoints are rate-limited (10 failed attempts / 15 min per IP, in memory).
-- Built-in link preview fetching blocks private/reserved IPv4/IPv6 addresses, validates every redirect hop, pins resolved IPs, and caps the size of downloaded pages and images.
+- Built-in link preview fetching blocks private/reserved IPv4/IPv6 addresses, validates every redirect hop, pins resolved IPs, and caps the size of downloaded pages and images. Site icons of bookmarks in a private network are therefore loaded by your browser directly.
 
 ## Project Structure
 

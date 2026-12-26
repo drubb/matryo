@@ -39,7 +39,8 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 3), backups before migrations and imports, `withTransaction`, Argon2id password hashing + legacy `scrypt$` verification/rehash.
 - `src/lib/server/auth.ts` — Single-user setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API bearer tokens.
 - `src/lib/server/boards.ts` — Boards, columns, entries, search, archive. `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
-- `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background and once per server start.
+- `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background when a link is saved, after an import, and once per server start.
+- `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
 - `src/lib/server/settings.ts` — App preferences stored in `app_meta` (`fontSize`, `cardLayout`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
@@ -47,7 +48,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
 - `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
-- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `links/preview`).
+- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `links/preview`, `site-icon`).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `tests/` — Vitest unit tests (`auth`, `boards`, `board-filter`, `extension`, `links`, `markdown`, `organize`, `preview`).
 
@@ -69,8 +70,8 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - **Privacy & security:**
   - Never store plaintext passwords, session tokens, or API bearer tokens.
   - Keep `POST` / `DELETE /api/auth/token` restricted to cookie sessions (not bearer tokens).
-  - Do not send bookmarked URLs to third-party favicon proxies (`LinkFallbackPreview.svelte` loads `${origin}/favicon.ico` with `referrerpolicy="no-referrer"`).
-- **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files) and `uploads/` under `/app/data`. Never commit `data/` or `.env`.
+  - Do not send bookmarked URLs to third-party favicon proxies (`/api/site-icon` downloads `${origin}/favicon.ico`, or else an icon named in the home page's HTML, and redirects the browser there only for private networks; `LinkFallbackPreview.svelte` keeps `referrerpolicy="no-referrer"`).
+- **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files), `uploads/`, and `site-icons/` under `/app/data`. Never commit `data/` or `.env`.
 - **Known static a11y baseline:** `pnpm a11y:static` reports two pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`). Do not introduce new findings. It misreads self-closing icons with an explicit `aria-hidden` as open elements; Lucide icons set that attribute themselves.
 
 ## Release Workflow

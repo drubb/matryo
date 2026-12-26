@@ -7,6 +7,7 @@ import {
   writeImportedUploads,
 } from '#lib/server/export.js';
 import { handleError, isPayloadTooLargeError } from '#lib/server/http.js';
+import { queueRemotePreviewImages } from '#lib/server/preview-images.js';
 import { restoreReferencedUploadsFromTrash } from '#lib/server/uploads.js';
 
 const MAX_IMPORT_BYTES = 256 * 1024 * 1024; // 256 MB
@@ -39,6 +40,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const importedUploads = await writeImportedUploads(data.uploads);
     const summary = applyWorkspaceImport(db, data);
     const restoredUploads = await restoreReferencedUploadsFromTrash(db).catch(() => 0);
+    void queueRemotePreviewImages(db);
     return json({ ok: true, ...summary, importedUploads, restoredUploads });
   } catch (err) {
     if (isPayloadTooLargeError(err)) {
