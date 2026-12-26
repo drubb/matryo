@@ -677,7 +677,14 @@ function switchTab(tab) {
   $('panel-refresh').classList.toggle('hidden', isSave);
 }
 
+function showVersion() {
+  // Prereleases carry their full name in version_name, since Chrome only allows numbers in version.
+  const { version, version_name: versionName } = chrome.runtime.getManifest();
+  $('extension-version').textContent = `Version ${versionName ?? version}`;
+}
+
 async function init() {
+  showVersion();
   const stored = await chrome.storage.local.get([
     STORAGE_KEYS.serverUrl,
     STORAGE_KEYS.apiToken,

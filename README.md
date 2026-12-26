@@ -180,11 +180,14 @@ To go back to 1.x, stop Matryo and restore the backup. Everything that was added
 
 ## Browser Extension
 
-The Manifest V3 Chrome extension lives in [`extension/`](extension/).
+The Manifest V3 Chrome extension lives in [`extension/`](extension/). Each release also contains it as `matryo-extension-vX.Y.Z.zip`, with the same version number as Matryo.
 
-1. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select `extension/`.
-2. Open the extension popup, click **⚙**, and set your **Matryo Server URL** (default: `http://localhost:5173`).
-3. Either stay signed in to Matryo in Chrome, or generate a bearer token in **Matryo → Settings → Browser Extension Token** and paste it into the extension.
+1. Download the zip from the [latest release](https://github.com/drubb/matryo/releases/latest) and unzip it, or use `extension/` from your copy of the repository.
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select that folder.
+3. Open the extension popup, click **⚙**, and set your **Matryo Server URL** (default: `http://localhost:5173`).
+4. Either stay signed in to Matryo in Chrome, or generate a bearer token in **Matryo → Settings → Browser Extension Token** and paste it into the extension.
+
+To update it later, see [extension/README.md](extension/README.md#update).
 
 ## Scripts
 

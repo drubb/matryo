@@ -89,7 +89,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 
 ## Release Workflow
 
-1. Bump versions together when applicable: `package.json` (`version`) and `extension/manifest.json` (`version` if extension changed). Use SemVer (`MAJOR.MINOR.PATCH`).
+1. Set the same `version` in `package.json` and `extension/manifest.json`, even if the extension did not change. Use SemVer (`MAJOR.MINOR.PATCH`). For a prerelease such as `2.1.0-beta.1`, the manifest gets `"version": "2.1.0"` and `"version_name": "2.1.0-beta.1"`, because Chrome only allows numbers in `version`. Remove `version_name` again for the final release. `tests/extension.test.ts` and the release workflow check this.
 2. Verify:
    ```bash
    pnpm format:check && pnpm lint && pnpm check && pnpm test && pnpm build && pnpm test:smoke && pnpm a11y
@@ -101,5 +101,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
    git tag -a vX.Y.Z -m "Matryo vX.Y.Z"
    git push origin main --tags
    ```
-4. Publish the GitHub Release (UI or `gh release create vX.Y.Z --title "vX.Y.Z" --generate-notes`).
+4. Publish the GitHub Release (UI or `gh release create vX.Y.Z --title "vX.Y.Z" --generate-notes`). Never name a separate extension version in the notes. Use one of these sentences:
+   - "Update the browser extension: download `matryo-extension-vX.Y.Z.zip` below."
+   - "The browser extension has only a new version number. You don't need to update it."
 5. For Coolify deployments, ensure a persistent volume is mounted at `/app/data` and `ORIGIN`, `DATABASE_PATH`, `COOKIE_SECURE=true`, and (behind a proxy) `ADDRESS_HEADER=x-forwarded-for` / `PROTOCOL_HEADER=x-forwarded-proto` are set.

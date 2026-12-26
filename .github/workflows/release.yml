@@ -28,12 +28,18 @@ jobs:
           node-version: '26'
           cache: 'pnpm'
 
-      - name: Verify tag matches package.json version
+      - name: Verify tag matches Matryo and extension versions
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
           PKG_VERSION="$(node -p "require('./package.json').version")"
           if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
             echo "Tag version ($TAG_VERSION) does not match package.json version ($PKG_VERSION)"
+            exit 1
+          fi
+          # Prereleases keep their full name in version_name, since Chrome only allows numbers in version
+          EXT_VERSION="$(node -p "const m = require('./extension/manifest.json'); m.version_name ?? m.version")"
+          if [ "$TAG_VERSION" != "$EXT_VERSION" ]; then
+            echo "Tag version ($TAG_VERSION) does not match extension/manifest.json version ($EXT_VERSION)"
             exit 1
           fi
           echo "Verified release version: $PKG_VERSION"

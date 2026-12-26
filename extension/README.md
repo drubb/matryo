@@ -7,16 +7,20 @@ A lightweight Manifest V3 Chrome extension for Matryo with two features:
 
 ## Install (Unpacked)
 
-1. Clone this repository to your machine:
-   ```bash
-   git clone https://github.com/drubb/matryo.git
-   ```
+1. Download `matryo-extension-vX.Y.Z.zip` from the [latest release](https://github.com/drubb/matryo/releases/latest) and unzip it into a folder that you keep. If you have cloned the repository, you can use its `extension/` folder instead.
 2. Open `chrome://extensions` in Chrome.
 3. Enable **Developer mode** (top right).
-4. Click **Load unpacked** and select the `extension/` folder inside your local copy of the repository.
+4. Click **Load unpacked** and select that folder.
 5. Click the Matryo extension icon, click **⚙** if needed to set your Matryo server URL (default: `http://localhost:5173`), and either paste the **Auth Bearer Token** generated in **Matryo → Settings → Browser Extension Token** or make sure you are signed in to Matryo in Chrome.
 
 The token can only read boards, look up saved links, and create or update entries.
+
+## Update
+
+The extension has the same version number as the Matryo release it belongs to. The release notes say whether you need to update it. Click **⚙** in the popup to see which version you have.
+
+1. Replace the contents of your extension folder with those of the new zip, or pull the repository. Keep the folder in the same place, otherwise Chrome treats it as a new extension and you have to enter the server URL and token again.
+2. Open `chrome://extensions` and click the reload icon of Matryo Companion.
 
 ## Development
 

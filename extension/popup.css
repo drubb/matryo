@@ -224,6 +224,10 @@ body {
   line-height: 1.3;
 }
 
+.settings-version {
+  margin: 8px 0 0;
+}
+
 .input,
 #server-url-input,
 #api-token-input {
