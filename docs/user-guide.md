@@ -1,0 +1,92 @@
+# User guide
+
+## What boards are made of
+
+Every account has a **Home**, the board at the top. Everything else is nested inside it.
+
+| Item       | Purpose                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Board      | Columns next to each other, for work that moves through stages. It can be placed in any column of another board.                     |
+| Collection | A grid without columns, for things that have no workflow. You can turn a board into a collection and back at any time.               |
+| Card       | A title and Markdown text with highlighted code, Mermaid diagrams, tables, checklists, and images that you paste or upload.          |
+| Link       | A bookmark that gets its title, description, and preview image from the page. YouTube and Vimeo videos can be played in the preview. |
+
+Matryo tells you when you save a link that already exists, and can remove tracking parameters such as `utm_source` from its address. Preview images and site icons are stored on your server.
+
+## Organizing
+
+- Tag entries with colored labels, set a due date, and tick tasks directly in the preview. Cards show overdue dates and the progress of their tasks.
+- Filter a board by text, label, due date, or assigned person. The search field in the sidebar filters the tree and finds boards, cards, and links by their title and text.
+- Mark boards, collections, columns, cards, or links as favorites to reach them from the sidebar.
+- Archive finished entries to clear a board without losing them.
+- Deleted entries, columns, and boards stay in the trash for 30 days. You can undo a deletion right away from the notification.
+
+If an entry was changed elsewhere while you were editing it, Matryo asks before anything is overwritten.
+
+## Moving things
+
+Drag cards, columns, boards, and collections by their handle, also between the board and the sidebar tree. You can set the board, column, and position of an entry in its dialog as well.
+
+### Keyboard
+
+| Key                       | Action                                                          |
+| ------------------------- | --------------------------------------------------------------- |
+| `Enter` or `Space`        | On a drag handle: pick the item up, then drop it                |
+| Arrow keys                | Move the picked-up item, also between the board and the sidebar |
+| `Escape`                  | Cancel and return to where you started                          |
+| `Tab`                     | Cancel and move on to the next element                          |
+| `Ctrl`/`Cmd` + `]` or `[` | In the Markdown editor: indent or outdent                       |
+| `Ctrl`/`Cmd` + `Enter`    | In a comment: send it                                           |
+
+Screen readers announce each step of a move.
+
+## Templates
+
+Save the columns of a board, with their names and order, as a template. You can use it for new boards and when you turn a collection into a board.
+
+Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can take it back, and only you or an admin can delete it. Boards that were made from it stay as they are. The option appears as soon as there is a second account.
+
+## Sharing boards
+
+Open a board and click **Share** to give other users access to it and everything inside it. Home itself cannot be shared.
+
+| Access   | Allows                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Can view | Open boards, cards, links, and the archive, and mark favorites                                                                      |
+| Can edit | Also create, change, move, and delete everything inside the board, but not move, archive, or delete the shared board itself         |
+| Owner    | Also share the board, take away access, and move items out of it. Boards belong to the user whose Home they are in, never to admins |
+
+- Shared boards appear under **Shared with me** in the sidebar and in the browser extension. You can leave them at any time.
+- Access given on a nested board adds to the access from the boards around it. It can be raised there, but not reduced.
+- Everyone with access can see who else has it. To share boards, all signed-in users can see the names of the active accounts.
+- Deleted items go to the trash of the owner. Whoever deleted them can undo that right away, and restored boards are shared again as before.
+- Labels belong to the owner. Editors can assign the ones that are already used on the boards they can see.
+- Moving something to a board of another user makes that user the owner. Matryo asks before it does that.
+
+## Working together
+
+Shared boards offer a few things that private boards leave out:
+
+- Changes by others appear on their own. While you drag something or have a dialog open, they wait until you are done.
+- Everyone with access to a board can be assigned to the cards, links, and boards in it. An assignment ends when the person loses access.
+- Editors and the owner can comment on cards and links, and viewers can read along. Authors can change and delete their comments, and the owner of the board can delete all of them.
+- **Activity** lists who added, changed, moved, archived, deleted, or commented on something, for 90 days. It starts when a board is shared, and new members only see what happened since they joined.
+
+Matryo sends no notifications.
+
+## Appearance
+
+In the settings, choose between small, medium, and large text and between minimal, standard, and detailed cards. The theme can be light, dark, or follow your system.
+
+## Export and import
+
+Under **Settings → Data & Backup**, you can save your boards as a JSON file, including images, and import such a file.
+
+- An export covers only your own boards, including comments with the names of their authors.
+- An import replaces your boards, so other people lose access to boards you shared.
+- Imported comments of other people keep the name but are not linked to an account.
+- Imported templates are private, even if you had made them available to everyone.
+
+## Browser extension
+
+The Chrome extension saves the current tab to any board and refreshes missing link previews. See [its instructions](../extension/README.md) for installing and connecting it.

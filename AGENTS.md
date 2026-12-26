@@ -56,6 +56,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
+- `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
 - `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `organize`, `preview`, `sharing`, `templates`).
 
 ## Conventions & Gotchas

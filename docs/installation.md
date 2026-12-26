@@ -1,0 +1,96 @@
+# Installation
+
+Matryo runs as a single container or Node.js process and keeps all its data in one folder. The [quick start](../README.md#quick-start) covers a local test. This page describes permanent installations.
+
+## Docker
+
+Each release is published as `ghcr.io/drubb/matryo` for `amd64` and `arm64`, with these tags:
+
+| Tag      | Content                                     |
+| -------- | ------------------------------------------- |
+| `latest` | The newest release, without prereleases     |
+| `2.1`    | The newest patch release of a minor version |
+| `2.1.1`  | Exactly this release                        |
+
+For a server with a domain, run Matryo behind a reverse proxy that handles HTTPS:
+
+```bash
+docker run -d \
+  --name matryo \
+  --restart unless-stopped \
+  -p 127.0.0.1:3000:3000 \
+  -v matryo_data:/app/data \
+  -e ORIGIN=https://your-domain.example \
+  -e COOKIE_SECURE=true \
+  -e ADDRESS_HEADER=x-forwarded-for \
+  -e PROTOCOL_HEADER=x-forwarded-proto \
+  ghcr.io/drubb/matryo:latest
+```
+
+The volume at `/app/data` holds the database, `uploads/`, and `site-icons/`. Without it, your data is lost when the container is replaced.
+
+The container runs as the user `node` (UID 1000). If you mount a folder of the host instead of a volume, that user needs write access to it. The built-in health check requests `/api/auth/status`, which works without signing in.
+
+### Build the image yourself
+
+```bash
+docker build -t matryo .
+```
+
+Then use `matryo` instead of `ghcr.io/drubb/matryo:latest` in the commands above.
+
+## Coolify
+
+1. Connect the GitHub repository and select **Build Pack: `Dockerfile`**.
+2. Set **Ports Exposes** to `3000` and configure your HTTPS domain.
+3. Add a **Persistent Storage** volume mounted at `/app/data`.
+4. Set the environment variables `PORT=3000`, `ORIGIN=https://your-domain.example`, `DATABASE_PATH=/app/data/matryo.db`, and `COOKIE_SECURE=true`. Behind the proxy, also set `ADDRESS_HEADER=x-forwarded-for` and `PROTOCOL_HEADER=x-forwarded-proto`.
+5. Optionally add a health check for `GET /api/auth/status`, which answers `200 OK`.
+
+## Node.js without Docker
+
+You need Node.js `>= 24.7.0`, because Matryo uses its built-in `node:sqlite` and `crypto.argon2Sync`, and pnpm `12.x`.
+
+```bash
+pnpm install
+pnpm build
+cp .env.example .env         # then adjust the values
+node --env-file=.env build
+```
+
+`pnpm start` also starts the server, but does not read `.env`. Use it when your shell, systemd, or hosting platform sets the variables.
+
+## First account
+
+While there is no account, Matryo writes a one-time setup code to the server log and asks for it at `/login`. The code appears on the first request, such as the health check or opening the page.
+
+For public deployments, set `MATRYO_USERNAME` and `MATRYO_PASSWORD` before the first start instead. The account then exists from the beginning.
+
+## Environment variables
+
+[.env.example](../.env.example) contains a starting point for production.
+
+| Variable            | Default                   | Description                                                                                                                                                                     |
+| ------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`              | `3000`                    | HTTP port of the production server. The development server uses `5173`.                                                                                                         |
+| `ORIGIN`            | _(required)_              | Public address, such as `https://your-domain.example`. It is used to check where requests come from. Without it, the server assumes HTTPS and rejects sign-ins over plain HTTP. |
+| `BODY_SIZE_LIMIT`   | `512K` (`256M` in Docker) | Largest accepted request. Set it to `256M` without Docker, so that image uploads (up to 10 MB) and JSON imports (which contain all images) work.                                |
+| `DATABASE_PATH`     | `./data/matryo.db`        | Path of the SQLite database. `uploads/` and `site-icons/` are stored next to it. The Docker image uses `/app/data/matryo.db`.                                                   |
+| `COOKIE_SECURE`     | `false`                   | Set it to `true` when Matryo is served over HTTPS.                                                                                                                              |
+| `MATRYO_USERNAME`   | _(unset)_                 | Username of the first account, an admin, created on the first start.                                                                                                            |
+| `MATRYO_PASSWORD`   | _(unset)_                 | Password of the first account.                                                                                                                                                  |
+| `MATRYO_SETUP_CODE` | _(generated)_             | Your own one-time setup code. If it is unset, a random code is written to the server log.                                                                                       |
+| `ADDRESS_HEADER`    | _(unset)_                 | Header with the client's IP address behind a reverse proxy, such as `x-forwarded-for`. Rate limiting needs it to tell clients apart.                                            |
+| `PROTOCOL_HEADER`   | _(unset)_                 | Header with the original protocol behind a reverse proxy, such as `x-forwarded-proto`.                                                                                          |
+
+Set the two header variables only if a proxy in front of Matryo sets these headers. Otherwise, clients could send any value themselves.
+
+## Reverse proxies and live updates
+
+Live updates use a connection that stays open (server-sent events at `/api/events`). Reverse proxies usually pass it on without changes. If updates arrive late or only after a reload, turn off response buffering for that path. nginx follows the `X-Accel-Buffering: no` header that Matryo sends.
+
+Use HTTP/2 between browser and proxy if you can. Without it, browsers only allow six connections per site, which limits how many Matryo windows can be visible at the same time.
+
+## Next steps
+
+Set up [backups](administration.md#backups) and [invite other people](administration.md#accounts).
