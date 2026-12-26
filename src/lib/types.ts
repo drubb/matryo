@@ -79,6 +79,9 @@ export interface EntrySummary {
   dueDate: string | null;
   archivedAt: string | null;
   labelIds: string[];
+  /** People who take care of this entry. */
+  assignees: Person[];
+  commentCount: number;
   /** Increases with every content change; used to detect conflicting edits. */
   revision: number;
   createdAt: string;
@@ -106,6 +109,71 @@ export interface Label {
   name: string;
   color: LabelColor;
   usageCount: number;
+}
+
+export interface EntryComment {
+  id: string;
+  /** Name to show, also for accounts that no longer exist. */
+  author: string;
+  body: string;
+  /** UTC time as YYYY-MM-DD HH:MM:SS. */
+  createdAt: string;
+  isEdited: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+export type ActivityKind =
+  | 'created'
+  | 'edited'
+  | 'assigned'
+  | 'commented'
+  | 'moved'
+  | 'moved_in'
+  | 'moved_out'
+  | 'archived'
+  | 'unarchived'
+  | 'deleted'
+  | 'restored'
+  | 'converted'
+  | 'renamed';
+
+export interface ActivityDetail {
+  /** What was edited, such as `title` or `due date`. */
+  fields?: string[];
+  /** Names of people who were assigned. */
+  people?: string[];
+  /** Title of the column something was created in or moved to. */
+  column?: string;
+  /** Earlier title of a renamed column. */
+  from?: string;
+}
+
+export interface ActivityItem {
+  id: number;
+  person: string;
+  kind: ActivityKind;
+  type: EntryType | 'column';
+  /** Title at that time. */
+  title: string;
+  detail: ActivityDetail;
+  boardId: string;
+  /** Title of the board, if it is one inside the board that was asked for. */
+  board: string | null;
+  /** Set as long as the entry is still on that board. */
+  entryId: string | null;
+  createdAt: string;
+}
+
+/** Tells an open page what to reload. */
+export interface LiveEvent {
+  boards: string[];
+  /** Whether the sidebar shows the change. */
+  sidebar: boolean;
+  /** The user may no longer see the board that is open. */
+  lostAccess: boolean;
+  /** Entries with new, changed, or deleted comments. */
+  comments: string[];
 }
 
 export interface TrashItem {
@@ -180,6 +248,8 @@ export interface BoardDetail {
   canManage: boolean;
   /** Null on the user's own boards. */
   owner: Person | null;
+  /** Whether anyone besides the owner can open the board. */
+  isShared: boolean;
   /** Labels of the owner that are used on boards the user can see. Null on their own boards. */
   labels: Label[] | null;
 }
@@ -444,6 +514,7 @@ export const updateEntrySchema = z
     embedUrl: embedUrlSchema.nullable().optional(),
     dueDate: dueDateSchema.nullable().optional(),
     labelIds: z.array(z.string().min(1)).max(50).optional(),
+    assigneeIds: z.array(z.number().int().positive()).max(50).optional(),
     archived: z.boolean().optional(),
     /** Reject the update with 409 if the entry has changed since this revision was read. */
     expectedRevision: z.number().int().min(1).optional(),
@@ -457,6 +528,14 @@ export const updateEntrySchema = z
       ),
     { message: 'Nothing to update' },
   );
+
+export const commentSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Write something first')
+    .max(5000, 'Comments can have up to 5000 characters'),
+});
 
 export type CreateEntryPayload = z.input<typeof createEntrySchema>;
 export type UpdateEntryPayload = z.input<typeof updateEntrySchema>;

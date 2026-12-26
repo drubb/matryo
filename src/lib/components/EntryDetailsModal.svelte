@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ExternalLink } from '@lucide/svelte';
   import type { EntrySummary, Label } from '#lib/types.js';
+  import CommentList from './CommentList.svelte';
   import EntryMeta from './EntryMeta.svelte';
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import MarkdownPreview from './MarkdownPreview.svelte';
@@ -10,8 +11,14 @@
   let {
     entry,
     labels,
+    onCommentCountChanged,
     onClose,
-  }: { entry: EntrySummary | null; labels: Label[]; onClose: () => void } = $props();
+  }: {
+    entry: EntrySummary | null;
+    labels: Label[];
+    onCommentCountChanged: (entryId: string, count: number) => void;
+    onClose: () => void;
+  } = $props();
 </script>
 
 <Modal open={entry !== null} title={entry?.title ?? ''} wide={entry?.type === 'card'} {onClose}>
@@ -40,6 +47,11 @@
           {entry.description}
         </p>
       {/if}
+      <CommentList
+        entryId={entry.id}
+        canWrite={false}
+        onCountChanged={(count) => onCommentCountChanged(entry.id, count)}
+      />
     </div>
   {/if}
 </Modal>

@@ -8,12 +8,15 @@ import {
   ownerIdOf,
   requireEntry,
   ROOT_BOARD_ID,
+  SUBTREE,
   toApiId,
   VISIBLE_BOARDS,
   type Actor,
 } from './access.js';
+import { removeStaleAssignees } from './assignees.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
+import { notifyEntry } from './events.js';
 
 interface PersonRow {
   id: number;
@@ -120,6 +123,7 @@ export function setBoardMember(
       `INSERT INTO board_members (board_id, user_id, role) VALUES (?, ?, ?)
        ON CONFLICT (board_id, user_id) DO UPDATE SET role = excluded.role`,
     ).run(boardId, userId, role);
+    notifyEntry(db, boardId);
   });
 }
 
@@ -135,12 +139,14 @@ export function removeBoardMember(
     if (userId !== actor.id && !canAccess(db, actor, boardId, 'owner')) {
       throw new DomainError(403, 'Only the owner can remove other people');
     }
+    notifyEntry(db, boardId);
     const res = db
       .prepare('DELETE FROM board_members WHERE board_id = ? AND user_id = ?')
       .run(boardId, userId);
     if (Number(res.changes) === 0) {
       throw new DomainError(404, 'This access was not given on this board');
     }
+    removeStaleAssignees(db, boardId);
   });
 }
 
@@ -155,14 +161,6 @@ export function countSharedBoards(db: DatabaseSync, owner: Actor): number {
     .get(...ownBoardsParams(owner)) as { n: number };
   return Number(row.n);
 }
-
-const SUBTREE = `WITH RECURSIVE subtree(id) AS (
-  SELECT ?
-  UNION
-  SELECT e.id FROM subtree s
-  JOIN columns c ON c.board_id = s.id
-  JOIN entries e ON e.column_id = c.id
-)`;
 
 /** Explains what a move to another owner means, for the user to confirm. */
 export function describeTransfer(db: DatabaseSync, entryId: string, newOwnerId: number): string {

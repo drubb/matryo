@@ -4,6 +4,7 @@ import type { Label, LabelColor } from '#lib/types.js';
 import { VISIBLE_BOARDS, visibleBoardsParams, type Actor } from './access.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
+import { notifyOwnBoards } from './events.js';
 
 interface RawLabelRow {
   id: string;
@@ -78,6 +79,7 @@ export function createLabel(
       name,
       input.color,
     );
+    notifyOwnBoards(db, actor);
     return getLabel(db, actor, id);
   });
 }
@@ -97,6 +99,7 @@ export function updateLabel(
       input.color ?? current.color,
       id,
     );
+    notifyOwnBoards(db, actor);
     return getLabel(db, actor, id);
   });
 }
@@ -104,6 +107,7 @@ export function updateLabel(
 export function deleteLabel(db: DatabaseSync, actor: Actor, id: string): void {
   const res = db.prepare('DELETE FROM labels WHERE id = ? AND user_id = ?').run(id, actor.id);
   if (Number(res.changes) === 0) throw new DomainError(404, 'Label not found');
+  notifyOwnBoards(db, actor);
 }
 
 /**

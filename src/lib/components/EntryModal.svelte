@@ -25,6 +25,8 @@
   import { onImageError } from '#lib/image-error.js';
   import { personName } from '#lib/people.js';
   import { deriveEmbedUrl } from '#lib/url.js';
+  import AssigneePicker from './AssigneePicker.svelte';
+  import CommentList from './CommentList.svelte';
   import LabelPicker from './LabelPicker.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
   import MarkdownEditor from './MarkdownEditor.svelte';
@@ -39,6 +41,8 @@
     boardTree = [],
     owner = null,
     labels,
+    isShared = false,
+    onCommentCountChanged,
     onSave,
     onArchive,
     onDelete,
@@ -54,6 +58,9 @@
     /** Owner of the board, if it belongs to somebody else. */
     owner?: Person | null;
     labels: Label[];
+    /** Whether anyone else can open the current board. */
+    isShared?: boolean;
+    onCommentCountChanged?: (entryId: string, count: number) => void;
     onSave: (patch: UpdateEntryPayload) => Promise<void>;
     onArchive?: (entry: EntrySummary, archived: boolean) => Promise<void>;
     onDelete?: (entry: EntrySummary) => void;
@@ -71,6 +78,9 @@
   let embedUrl = $state<string | null>(null);
   let dueDate = $state('');
   let labelIds = $state<string[]>([]);
+  let assigneeIds = $state<number[]>([]);
+  let hasUnsavedComment = $state(false);
+  let commentList = $state<ReturnType<typeof CommentList> | null>(null);
   /** URL of a preview image that failed to load. The image itself stays part of the entry. */
   let brokenImage = $state<string | null>(null);
   /** The version of the entry that the fields were filled from. */
@@ -90,6 +100,12 @@
 
   let isRoot = $derived(entry?.id === 'root');
   let isArchived = $derived(Boolean(entry?.archivedAt));
+  let isContainer = $derived(entry?.type === 'board' || entry?.type === 'collection');
+  // Nobody else is there on private boards, so they stay as simple as before.
+  let showAssignees = $derived(
+    !isRoot && (isShared || entry?.isShared || (base?.assignees.length ?? 0) > 0),
+  );
+  let showComments = $derived(!isContainer && (isShared || (base?.commentCount ?? 0) > 0));
 
   const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -103,13 +119,18 @@
       embedUrl,
       dueDate,
       labelIds: labelIds.toSorted(),
+      assigneeIds: assigneeIds.toSorted((a, b) => a - b),
       targetBoardId,
       targetColumnId,
       targetPosition,
     });
   }
 
-  let isDirty = $derived(open && initialSnapshot !== '' && makeSnapshot() !== initialSnapshot);
+  let isDirty = $derived(
+    open &&
+      initialSnapshot !== '' &&
+      (makeSnapshot() !== initialSnapshot || (showComments && hasUnsavedComment)),
+  );
 
   beforeNavigate(({ cancel }) => {
     if (!isDirty) return;
@@ -196,6 +217,7 @@
     embedUrl = source.embedUrl ?? null;
     dueDate = source.dueDate ?? '';
     labelIds = source.labelIds;
+    assigneeIds = source.assignees.map((p) => p.id);
     brokenImage = null;
     conflict = false;
     pendingPreviewText = null;
@@ -216,6 +238,7 @@
         fetching = false;
         uploading = false;
         confirmingDiscard = false;
+        hasUnsavedComment = false;
         initialSnapshot = makeSnapshot();
       }
       if (!el.open) {
@@ -358,6 +381,10 @@
     if (description !== base.description) patch.description = description;
     if (dueDate !== (base.dueDate ?? '')) patch.dueDate = dueDate || null;
     if (labelIds.toSorted().join() !== base.labelIds.toSorted().join()) patch.labelIds = labelIds;
+    const assignedBefore = new Set(base.assignees.map((p) => p.id));
+    if (assignedBefore.symmetricDifference(new Set(assigneeIds)).size > 0) {
+      patch.assigneeIds = assigneeIds;
+    }
     if (base.type !== 'link') return patch;
 
     const cleanUrl = linkUrl.trim();
@@ -410,6 +437,8 @@
     saving = true;
     error = '';
     try {
+      // First, because a comment can be sent again without a conflict if the rest fails.
+      if (showComments) await commentList?.saveUnsaved();
       const patch = contentPatch(cleanTitle);
       if (entry && !isRoot && entry.id !== currentBoardId) {
         if (!isSameBoard) {
@@ -650,6 +679,13 @@
             ownerName={owner && personName(owner)}
             onLabelsChanged={() => invalidateAll()}
           />
+          {#if showAssignees && base}
+            <AssigneePicker
+              boardId={isContainer ? entry.id : currentBoardId}
+              assigned={base.assignees}
+              bind:selected={assigneeIds}
+            />
+          {/if}
         </div>
 
         {#if !isRoot && !entry.archivedAt && entry.id !== currentBoardId && moveTargets.length > 0 && (moveTargets.length > 1 || localColumns.length > 1 || (currentColumnId && (localColumns.find((c) => c.id === currentColumnId)?.itemCount ?? 0) > 1))}
@@ -729,6 +765,16 @@
               </select>
             </div>
           </div>
+        {/if}
+
+        {#if showComments && open}
+          <CommentList
+            bind:this={commentList}
+            bind:hasUnsaved={hasUnsavedComment}
+            entryId={entry.id}
+            canWrite
+            onCountChanged={(count) => entry && onCommentCountChanged?.(entry.id, count)}
+          />
         {/if}
 
         {#if error}

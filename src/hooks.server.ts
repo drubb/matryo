@@ -7,6 +7,7 @@ import {
   getUserByApiToken,
   SESSION_COOKIE_NAME,
 } from '#lib/server/auth.js';
+import { withEventSource } from '#lib/server/events.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
@@ -128,5 +129,6 @@ export const handle: Handle = async ({ event, resolve }) => {
     throw redirect(303, '/login');
   }
 
-  return applySecurityHeaders(await resolve(event));
+  const client = event.request.headers.get('x-matryo-client');
+  return applySecurityHeaders(await withEventSource(client, () => resolve(event)));
 };

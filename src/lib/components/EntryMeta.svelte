@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { CalendarClock, ListChecks } from '@lucide/svelte';
+  import { CalendarClock, ListChecks, MessageSquare, UserRound } from '@lucide/svelte';
   import { formatDueDate, getDueState } from '#lib/due-date.js';
+  import { personName } from '#lib/people.js';
   import type { EntrySummary, Label } from '#lib/types.js';
   import LabelChip from './LabelChip.svelte';
 
@@ -9,7 +10,7 @@
     labels,
     tasks = null,
   }: {
-    entry: Pick<EntrySummary, 'labelIds' | 'dueDate'>;
+    entry: Pick<EntrySummary, 'labelIds' | 'dueDate' | 'assignees' | 'commentCount'>;
     labels: Label[];
     tasks?: { done: number; total: number } | null;
   } = $props();
@@ -21,7 +22,7 @@
   );
 </script>
 
-{#if entryLabels.length > 0 || entry.dueDate || tasks}
+{#if entryLabels.length > 0 || entry.dueDate || tasks || entry.assignees.length > 0 || entry.commentCount > 0}
   <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium">
     {#each entryLabels as label (label.id)}
       <LabelChip {label} />
@@ -48,6 +49,26 @@
         <ListChecks class="h-3 w-3" aria-hidden="true" />
         {tasks.done}/{tasks.total}
         <span class="sr-only">tasks done</span>
+      </span>
+    {/if}
+    {#each entry.assignees as person (person.id)}
+      <span
+        title={`Assigned to ${personName(person)}`}
+        class="inline-flex max-w-32 items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-secondary)]"
+      >
+        <UserRound class="h-3 w-3 shrink-0" aria-hidden="true" />
+        <span class="sr-only">Assigned to</span>
+        <span class="truncate">{personName(person)}</span>
+      </span>
+    {/each}
+    {#if entry.commentCount > 0}
+      <span
+        title={`${entry.commentCount} ${entry.commentCount === 1 ? 'comment' : 'comments'}`}
+        class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-muted)] tabular-nums"
+      >
+        <MessageSquare class="h-3 w-3" aria-hidden="true" />
+        {entry.commentCount}
+        <span class="sr-only">{entry.commentCount === 1 ? 'comment' : 'comments'}</span>
       </span>
     {/if}
   </div>

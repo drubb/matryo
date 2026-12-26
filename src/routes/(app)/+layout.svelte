@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { setContext, type Snippet } from 'svelte';
+  import { setContext, untrack, type Snippet } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { LogOut, PanelLeft, PanelLeftClose, X } from '@lucide/svelte';
@@ -9,6 +9,7 @@
   import { KEYBOARD_DND_CONTEXT } from '#lib/dnd.js';
   import { transferPrompt } from '#lib/entry-api.svelte.js';
   import { applyFontSize } from '#lib/font-size.js';
+  import { liveUpdates } from '#lib/live.js';
   import { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import { filterBoardTree } from '#lib/sidebar-filter.js';
   import { toasts } from '#lib/toast.svelte.js';
@@ -37,6 +38,7 @@
   import UsersModal from '#lib/components/UsersModal.svelte';
 
   type AppLayoutData = {
+    liveVersion: string;
     user: CurrentUser;
     boardTree: BoardTreeNode[];
     favorites: FavoriteItem[];
@@ -86,6 +88,8 @@
     showSidebar: () => (sidebarOpen = true),
   });
   setContext(KEYBOARD_DND_CONTEXT, drag);
+
+  $effect(() => untrack(() => liveUpdates.start(data.liveVersion, () => drag.active !== null)));
 
   $effect(() => {
     applyFontSize(data.settings.fontSize, true);

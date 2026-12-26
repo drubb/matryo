@@ -1,14 +1,23 @@
 <script lang="ts">
   import type { BoardFilter, DueFilter } from '#lib/board-filter.svelte.js';
-  import type { Label } from '#lib/types.js';
+  import { personName } from '#lib/people.js';
+  import type { Label, Person } from '#lib/types.js';
   import LabelChip from './LabelChip.svelte';
 
   let {
     filter,
     labels,
+    people,
     visibleCount,
     totalCount,
-  }: { filter: BoardFilter; labels: Label[]; visibleCount: number; totalCount: number } = $props();
+  }: {
+    filter: BoardFilter;
+    labels: Label[];
+    /** Everyone who is assigned to something on this board. */
+    people: Person[];
+    visibleCount: number;
+    totalCount: number;
+  } = $props();
 
   const DUE_OPTIONS: Array<{ value: DueFilter; label: string }> = [
     { value: 'any', label: 'Any due date' },
@@ -37,6 +46,15 @@
       <option value={option.value}>{option.label}</option>
     {/each}
   </select>
+  {#if people.length > 0 || filter.person !== 'any'}
+    <select bind:value={filter.person} aria-label="Filter by person" class="{fieldClass} max-w-44">
+      <option value="any">Anyone</option>
+      <option value="none">Nobody assigned</option>
+      {#each people as person (person.id)}
+        <option value={String(person.id)}>{personName(person)}</option>
+      {/each}
+    </select>
+  {/if}
   {#each labels as label (label.id)}
     <button
       type="button"

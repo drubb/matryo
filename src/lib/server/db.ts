@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 5;
+export const LATEST_SCHEMA_VERSION = 6;
 
 let singleton: DatabaseSync | null = null;
 
@@ -392,6 +392,50 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         ALTER TABLE trash ADD COLUMN deleted_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
         CREATE INDEX idx_trash_deleted_by ON trash(deleted_by);
         PRAGMA user_version = 5;
+      `);
+    });
+  }
+
+  // Migration v6: assignees, comments, and the activity log
+  if (getSchemaVersion(db) < 6) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE entry_assignees (
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          PRIMARY KEY (entry_id, user_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX idx_entry_assignees_user ON entry_assignees(user_id);
+
+        CREATE TABLE comments (
+          id TEXT PRIMARY KEY,
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          -- Only set for imported comments of other people
+          author_name TEXT NOT NULL DEFAULT '',
+          body TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT
+        );
+        CREATE INDEX idx_comments_entry ON comments(entry_id, created_at);
+        CREATE INDEX idx_comments_user ON comments(user_id);
+
+        CREATE TABLE activity (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          board_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          kind TEXT NOT NULL,
+          -- May be gone by now, so this is no reference
+          subject_id TEXT NOT NULL,
+          subject_type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          detail_json TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX idx_activity_board ON activity(board_id);
+        CREATE INDEX idx_activity_subject ON activity(subject_id);
+        CREATE INDEX idx_activity_user ON activity(user_id);
+        PRAGMA user_version = 6;
       `);
     });
   }

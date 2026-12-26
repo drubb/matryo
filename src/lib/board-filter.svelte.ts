@@ -7,11 +7,13 @@ export interface BoardFilterCriteria {
   text: string;
   labelIds: string[];
   due: DueFilter;
+  /** ID of an assigned person, `none` for entries without one, or `any`. */
+  person: string;
 }
 
 export function matchesFilter(
   entry: EntrySummary,
-  { text, labelIds, due }: BoardFilterCriteria,
+  { text, labelIds, due, person }: BoardFilterCriteria,
   now = new Date(),
 ): boolean {
   const query = text.trim().toLowerCase();
@@ -25,6 +27,10 @@ export function matchesFilter(
     if (!haystack.some((value) => value.toLowerCase().includes(query))) return false;
   }
   if (labelIds.length > 0 && !labelIds.some((id) => entry.labelIds.includes(id))) return false;
+  if (person === 'none' && entry.assignees.length > 0) return false;
+  if (person !== 'any' && person !== 'none') {
+    if (!entry.assignees.some((p) => String(p.id) === person)) return false;
+  }
   if (due === 'any') return true;
   if (!entry.dueDate) return due === 'none';
   if (due === 'none') return false;
@@ -37,7 +43,13 @@ export class BoardFilter implements BoardFilterCriteria {
   text = $state('');
   labelIds = $state<string[]>([]);
   due = $state<DueFilter>('any');
-  active = $derived(this.text.trim() !== '' || this.labelIds.length > 0 || this.due !== 'any');
+  person = $state('any');
+  active = $derived(
+    this.text.trim() !== '' ||
+      this.labelIds.length > 0 ||
+      this.due !== 'any' ||
+      this.person !== 'any',
+  );
 
   matches = (entry: EntrySummary): boolean => !this.active || matchesFilter(entry, this);
 
@@ -51,5 +63,6 @@ export class BoardFilter implements BoardFilterCriteria {
     this.text = '';
     this.labelIds = [];
     this.due = 'any';
+    this.person = 'any';
   }
 }

@@ -27,9 +27,10 @@ describe('matchesFilter', () => {
     url: 'https://example.com/post',
     labelIds: ['a', 'b'],
     dueDate: '2026-12-28',
-  } as EntrySummary;
+    assignees: [{ id: 7, username: 'ada', displayName: '' }],
+  } as unknown as EntrySummary;
   const matches = (criteria: Partial<BoardFilterCriteria>, target = entry) =>
-    matchesFilter(target, { text: '', labelIds: [], due: 'any', ...criteria }, NOW);
+    matchesFilter(target, { text: '', labelIds: [], due: 'any', person: 'any', ...criteria }, NOW);
 
   it('searches title, text and URL', () => {
     expect(matches({ text: ' RELEASE ' })).toBe(true);
@@ -42,6 +43,15 @@ describe('matchesFilter', () => {
     expect(matches({ labelIds: ['b', 'c'] })).toBe(true);
     expect(matches({ labelIds: ['c'] })).toBe(false);
     expect(matches({ labelIds: ['a'], text: 'missing' })).toBe(false);
+  });
+
+  it('filters by person', () => {
+    const unassigned = { ...entry, assignees: [] };
+    expect(matches({ person: '7' })).toBe(true);
+    expect(matches({ person: '8' })).toBe(false);
+    expect(matches({ person: '7' }, unassigned)).toBe(false);
+    expect(matches({ person: 'none' })).toBe(false);
+    expect(matches({ person: 'none' }, unassigned)).toBe(true);
   });
 
   it('filters by due date', () => {

@@ -304,6 +304,18 @@ export function getSessionUser(
   return { user: mapSessionUser(row), tokenHash };
 }
 
+/** For connections that stay open longer than a single request. */
+export function isSessionActive(db: DatabaseSync, tokenHash: string): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 AS hit FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND datetime(s.expires_at) > datetime('now')
+         AND u.disabled_at IS NULL`,
+    )
+    .get(tokenHash);
+  return row !== undefined;
+}
+
 export function deleteSessionByHash(db: DatabaseSync, tokenHash: string | null): void {
   if (!tokenHash) return;
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);

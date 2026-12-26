@@ -19,6 +19,7 @@ import type {
 } from '#lib/types.js';
 import {
   accessTo,
+  audienceOf,
   canManage,
   entryPointIds,
   ownerIdOf,
@@ -32,11 +33,14 @@ import {
   visibleBoardsParams,
   type Actor,
 } from './access.js';
+import { clearActivity, logActivity } from './activity.js';
+import { removeStaleAssignees, setEntryAssignees } from './assignees.js';
 import { withTransaction } from './db.js';
 import { isAllowedEmbedUrl } from '#lib/types.js';
 import { summarizeMarkdown } from '#lib/markdown-summary.js';
 import { stripQueryParams } from '#lib/url.js';
 import { DomainError } from './errors.js';
+import { notifyEntry, notifyUser } from './events.js';
 import { listSharedLabels, setEntryLabels } from './labels.js';
 import { describeTransfer, getPerson, transferToOwner } from './members.js';
 import { moveToTrash } from './trash.js';
@@ -61,6 +65,8 @@ interface RawEntryRow {
   archived_at: string | null;
   revision: number;
   label_ids?: string | null;
+  assignees_json: string;
+  comment_count: number;
   created_at: string;
   updated_at: string;
   card_count?: number;
@@ -94,6 +100,8 @@ function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
     dueDate: row.due_date,
     archivedAt: row.archived_at,
     labelIds: row.label_ids ? row.label_ids.split(',') : [],
+    assignees: JSON.parse(row.assignees_json) as Person[],
+    commentCount: Number(row.comment_count),
     revision: Number(row.revision),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -120,6 +128,11 @@ const ENTRY_SELECT = `SELECT
   e.*,
   EXISTS (SELECT 1 FROM favorite_entries f WHERE f.user_id = ? AND f.entry_id = e.id) AS is_favorite,
   (SELECT group_concat(el.label_id) FROM entry_labels el WHERE el.entry_id = e.id) AS label_ids,
+  (SELECT json_group_array(
+     json_object('id', u.id, 'username', u.username, 'displayName', u.display_name)
+     ORDER BY u.username_key)
+   FROM entry_assignees a JOIN users u ON u.id = a.user_id WHERE a.entry_id = e.id) AS assignees_json,
+  (SELECT COUNT(*) FROM comments co WHERE co.entry_id = e.id) AS comment_count,
   (SELECT COUNT(*) FROM entries child JOIN columns cc ON cc.id = child.column_id
    WHERE cc.board_id = e.id AND child.archived_at IS NULL
      AND child.type IN ('card', 'link')) AS card_count,
@@ -394,6 +407,7 @@ export function getBoardDetail(
     access,
     canManage: canManage(db, actor, boardId),
     owner: ownerId === null ? null : getPerson(db, ownerId),
+    isShared: audienceOf(db, boardId).length > 1,
     labels: ownerId === null ? null : listSharedLabels(db, actor, ownerId),
   };
 }
@@ -551,6 +565,8 @@ export function createColumn(
       title.trim(),
       pos,
     );
+    logActivity(db, actor, boardId, 'created', { id, type: 'column', title: title.trim() });
+    notifyEntry(db, boardId);
 
     return readColumn(db, actor, id);
   });
@@ -566,6 +582,10 @@ export function updateColumn(
     // Favorites are personal, so everyone who sees the column can set them.
     const changesColumn = input.title !== undefined || input.position !== undefined;
     const boardId = requireColumn(db, actor, columnId, changesColumn ? 'editor' : 'viewer');
+
+    const { title: oldTitle } = db
+      .prepare('SELECT title FROM columns WHERE id = ?')
+      .get(columnId) as { title: string };
 
     if (input.title !== undefined) {
       db.prepare(`UPDATE columns SET title = ?, updated_at = datetime('now') WHERE id = ?`).run(
@@ -596,7 +616,14 @@ export function updateColumn(
       filtered.forEach((s, idx) => updatePos.run(idx, s.id, idx));
     }
 
-    return readColumn(db, actor, columnId);
+    if (changesColumn) notifyEntry(db, boardId);
+    else notifyUser(actor.id, [boardId]);
+    const column = readColumn(db, actor, columnId);
+    if (column.title !== oldTitle) {
+      const subject = { id: columnId, type: 'column', title: column.title } as const;
+      logActivity(db, actor, boardId, 'renamed', subject, { from: oldTitle });
+    }
+    return column;
   });
 }
 
@@ -658,6 +685,9 @@ export function deleteColumn(db: DatabaseSync, actor: Actor, columnId: string): 
       columnId: null,
       position: col.position,
     });
+    const subject = { id: columnId, type: 'column', title: col.title } as const;
+    logActivity(db, actor, col.board_id, 'deleted', subject);
+    notifyEntry(db, col.board_id, { inside: true });
     db.prepare('DELETE FROM columns WHERE id = ?').run(columnId);
     reindexColumns(db, col.board_id);
     return trashId;
@@ -680,7 +710,7 @@ export function createEntry(
   },
 ): EntrySummary {
   return withTransaction(db, () => {
-    requireColumn(db, actor, columnId, 'editor');
+    const boardId = requireColumn(db, actor, columnId, 'editor');
 
     if (input.type === 'link' && !input.url) {
       throw new DomainError(400, 'URL is required for link entries');
@@ -733,8 +763,36 @@ export function createEntry(
     }
 
     syncEntryUploads(db, actor, id);
-    return readEntry(db, actor, id);
+    const entry = readEntry(db, actor, id);
+    logActivity(db, actor, boardId, 'created', entry, columnDetail(db, columnId));
+    notifyEntry(db, id);
+    return entry;
   });
+}
+
+/** How the activity log calls the columns that hold the content of an entry. */
+const FIELD_NAMES: Partial<Record<keyof RawEntryRow, string>> = {
+  title: 'title',
+  description: 'description',
+  due_date: 'due date',
+};
+
+/** Returns the database ID of the board an entry is on, or null for Home. */
+function boardAround(db: DatabaseSync, entryId: string): string | null {
+  const row = db
+    .prepare('SELECT c.board_id FROM entries e JOIN columns c ON c.id = e.column_id WHERE e.id = ?')
+    .get(entryId) as { board_id: string } | undefined;
+  return row?.board_id ?? null;
+}
+
+/** Names a column in the activity log. Collections hide theirs. */
+function columnDetail(db: DatabaseSync, columnId: string): { column?: string } {
+  const row = db
+    .prepare(
+      `SELECT c.title, b.type FROM columns c JOIN entries b ON b.id = c.board_id WHERE c.id = ?`,
+    )
+    .get(columnId) as { title: string; type: EntryType };
+  return row.type === 'collection' ? {} : { column: row.title };
 }
 
 export function updateEntry(
@@ -754,6 +812,7 @@ export function updateEntry(
     embedUrl?: string | null;
     dueDate?: string | null;
     labelIds?: string[];
+    assigneeIds?: number[];
     archived?: boolean;
     expectedRevision?: number;
     transferOwnership?: boolean;
@@ -800,12 +859,31 @@ export function updateEntry(
     const labelsChanged =
       input.labelIds !== undefined &&
       setEntryLabels(db, ownerIdOf(db, entryId), entryId, input.labelIds);
-    if (changes.length > 0 || labelsChanged) {
+    if (input.assigneeIds?.length && !entry.column_id) {
+      throw new DomainError(400, 'Nobody can be assigned to Home');
+    }
+    const assigned =
+      input.assigneeIds === undefined ? null : setEntryAssignees(db, entryId, input.assigneeIds);
+    if (changes.length > 0 || labelsChanged || assigned) {
       const assignments = changes.map(([column]) => `${column} = ?, `).join('');
       db.prepare(
         `UPDATE entries SET ${assignments}revision = revision + 1, updated_at = datetime('now')
          WHERE id = ?`,
       ).run(...changes.map(([, value]) => value), entryId);
+
+      const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
+      // Boards have a log of their own, which people can see who do not see the board around it.
+      const logBoardId = isContainerType(entry.type) ? entryId : boardAround(db, entryId)!;
+      const fields = new Set(changes.map(([column]) => FIELD_NAMES[column] ?? 'link'));
+      if (labelsChanged) fields.add('labels');
+      if (assigned?.length === 0) fields.add('people');
+      if (fields.size > 0) {
+        logActivity(db, actor, logBoardId, 'edited', subject, { fields: [...fields] });
+      }
+      if (assigned?.length) {
+        logActivity(db, actor, logBoardId, 'assigned', subject, { people: assigned });
+      }
+      notifyEntry(db, entryId);
     }
     if (changes.some(([column]) => column === 'description' || column === 'preview_image')) {
       syncEntryUploads(db, actor, entryId);
@@ -818,6 +896,7 @@ export function updateEntry(
           ? 'INSERT OR IGNORE INTO favorite_entries (user_id, entry_id) VALUES (?, ?)'
           : 'DELETE FROM favorite_entries WHERE user_id = ? AND entry_id = ?',
       ).run(actor.id, entryId);
+      notifyUser(actor.id, [boardAround(db, entryId) ?? entryId, entryId]);
     }
 
     if (input.archived !== undefined && input.archived !== Boolean(entry.archived_at)) {
@@ -840,6 +919,13 @@ export function updateEntry(
         );
       }
       reindexEntries(db, entry.column_id!);
+      const boardId = boardAround(db, entryId)!;
+      logActivity(db, actor, boardId, input.archived ? 'archived' : 'unarchived', {
+        id: entryId,
+        type: entry.type,
+        title: input.title?.trim() ?? entry.title,
+      });
+      notifyEntry(db, entryId, { inside: true });
     }
 
     const isMoving =
@@ -912,10 +998,26 @@ export function updateEntry(
           throw new DomainError(428, describeTransfer(db, entryId, newOwnerId));
         }
       }
+      const oldBoardId = boardAround(db, entryId)!;
+      const oldAudience = new Set(audienceOf(db, entryId));
+      const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
+      const changesBoard = oldBoardId !== destBoardId;
+      notifyEntry(db, entryId, { inside: changesBoard });
       if (oldColumnId !== destColumnId) {
         db.prepare(`UPDATE entries SET column_id = ? WHERE id = ?`).run(destColumnId, entryId);
       }
       if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
+      if (changesBoard) {
+        removeStaleAssignees(db, entryId);
+        // Its log was written for the people who could see it until now.
+        if (audienceOf(db, entryId).some((id) => !oldAudience.has(id))) clearActivity(db, entryId);
+        // Neither side learns the name of the other board.
+        logActivity(db, actor, oldBoardId, 'moved_out', subject);
+        logActivity(db, actor, destBoardId, 'moved_in', subject, columnDetail(db, destColumnId));
+        notifyEntry(db, entryId, { inside: true });
+      } else if (oldColumnId !== destColumnId) {
+        logActivity(db, actor, destBoardId, 'moved', subject, columnDetail(db, destColumnId));
+      }
 
       const siblings = db
         .prepare(
@@ -1081,7 +1183,10 @@ export function convertContainer(
       ).run(entryId);
     }
 
-    return getBoardDetail(db, actor, entryId);
+    const detail = getBoardDetail(db, actor, entryId);
+    logActivity(db, actor, entryId, 'converted', { ...detail.board, id: entryId });
+    notifyEntry(db, entryId, { inside: true });
+    return detail;
   });
 }
 
@@ -1382,6 +1487,9 @@ export function deleteEntry(db: DatabaseSync, actor: Actor, apiEntryId: string):
       columnId: entry.column_id,
       position: entry.position,
     });
+    logActivity(db, actor, entry.board_id, 'deleted', { id: entryId, ...entry });
+    // Also for cards, since the sidebar counts the items in the trash.
+    notifyEntry(db, entryId, { inside: true, sidebar: true });
     db.prepare('DELETE FROM entries WHERE id = ?').run(entryId);
     reindexEntries(db, entry.column_id);
     return trashId;

@@ -3,8 +3,11 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { EntryType, TrashItem } from '#lib/types.js';
 import { personName } from '#lib/people.js';
 import { canAccess, toApiId, type Actor } from './access.js';
+import { logActivity } from './activity.js';
+import { restoreAssignee } from './assignees.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
+import { notifyEntry } from './events.js';
 import { syncEntryUploads } from './upload-access.js';
 import { uploadNamesIn } from './upload-refs.js';
 
@@ -24,6 +27,9 @@ interface TrashPayload {
   favoriteColumns?: Array<{ user_id: number; column_id: string }>;
   /** Absent in items from before boards could be shared. */
   boardMembers?: Array<{ board_id: string; user_id: number; role: string; created_at: string }>;
+  /** Absent in items from before schema v6, like the comments. */
+  assignees?: Array<{ entry_id: string; user_id: number }>;
+  comments?: Row[];
 }
 
 interface RawTrashRow {
@@ -87,6 +93,16 @@ function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string):
        FROM board_members m JOIN subtree s ON s.id = m.board_id`,
     )
     .all(id) as unknown as TrashPayload['boardMembers'];
+  const assignees = db
+    .prepare(
+      `${subtree} SELECT a.entry_id, a.user_id FROM entry_assignees a JOIN subtree s ON s.id = a.entry_id`,
+    )
+    .all(id) as unknown as TrashPayload['assignees'];
+  const comments = db
+    .prepare(
+      `${subtree} SELECT c.* FROM comments c JOIN subtree s ON s.id = c.entry_id ORDER BY c.rowid`,
+    )
+    .all(id) as Row[];
   return {
     rootId: id,
     entries,
@@ -96,6 +112,8 @@ function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string):
     favoriteEntries,
     favoriteColumns,
     boardMembers,
+    assignees,
+    comments,
   };
 }
 
@@ -307,6 +325,23 @@ export function restoreFromTrash(
       insertMember.run(m.board_id, m.role, m.created_at, m.user_id, owner.id);
     }
 
+    for (const a of payload.assignees ?? []) restoreAssignee(db, a.entry_id, a.user_id);
+    const insertComment = db.prepare(
+      `INSERT INTO comments (id, entry_id, user_id, author_name, body, created_at, updated_at)
+       VALUES (?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?)`,
+    );
+    for (const c of payload.comments ?? []) {
+      insertComment.run(
+        c.id,
+        c.entry_id,
+        c.user_id,
+        c.author_name,
+        c.body,
+        c.created_at,
+        c.updated_at,
+      );
+    }
+
     const uploads = Map.groupBy(payload.entryUploads ?? [], (u) => u.entry_id);
     for (const row of payload.entries) {
       if (uploadNamesIn(row.description as string, row.preview_image as string | null).size === 0) {
@@ -318,6 +353,16 @@ export function restoreFromTrash(
     }
 
     db.prepare('DELETE FROM trash WHERE id = ?').run(trashId);
+    logActivity(db, actor, boardId, 'restored', {
+      id: payload.rootId,
+      type: item.type,
+      title: item.title,
+    });
+    // Also for cards, since the sidebar counts the items in the trash.
+    notifyEntry(db, item.kind === 'entry' ? payload.rootId : boardId, {
+      inside: true,
+      sidebar: true,
+    });
     return {
       kind: item.kind,
       id: payload.rootId,

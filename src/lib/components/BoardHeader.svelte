@@ -3,6 +3,7 @@
     Archive,
     BookmarkPlus,
     Columns3,
+    History,
     LayoutGrid,
     ListFilter,
     Pencil,
@@ -19,6 +20,7 @@
     owner,
     labels,
     archivedCount,
+    isShared,
     filterOpen,
     filterActive,
     onToggleFilter,
@@ -26,6 +28,7 @@
     onEdit,
     onShowArchive,
     onShare,
+    onShowActivity,
     onConvert,
     onSaveTemplate,
   }: {
@@ -35,6 +38,7 @@
     owner: Person | null;
     labels: Label[];
     archivedCount: number;
+    isShared: boolean;
     filterOpen: boolean;
     filterActive: boolean;
     onToggleFilter: () => void;
@@ -42,6 +46,7 @@
     onEdit: () => void;
     onShowArchive: () => void;
     onShare: () => void;
+    onShowActivity: () => void;
     onConvert: () => void;
     onSaveTemplate: () => void;
   } = $props();
@@ -142,10 +147,13 @@
     {#if board.id !== 'root'}
       {@render action(
         Users,
-        board.isShared || owner ? 'Shared' : 'Share',
+        isShared ? 'Shared' : 'Share',
         owner ? 'Show who has access' : 'Share with other people',
         onShare,
       )}
+    {/if}
+    {#if isShared}
+      {@render action(History, 'Activity', 'Show what happened on this board', onShowActivity)}
     {/if}
     {#if board.id !== 'root' && access !== 'viewer'}
       {@render action(

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { purgeOldActivity } from './activity.js';
 import { purgeExpiredTrash } from './trash.js';
 import { UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
 
@@ -205,6 +206,7 @@ export function scheduleUploadCleanup(db: DatabaseSync): void {
 
   const run = () => {
     purgeExpiredTrash(db);
+    purgeOldActivity(db);
     void cleanupOrphanedUploads(db).catch((err) => {
       console.error('[matryo] Orphaned upload cleanup failed:', err);
     });

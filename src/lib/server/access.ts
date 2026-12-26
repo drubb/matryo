@@ -35,6 +35,15 @@ export const ANCESTORS = `WITH RECURSIVE ancestors(id, column_id) AS (
   JOIN entries e ON e.id = c.board_id
 )`;
 
+/** An entry and everything inside it. */
+export const SUBTREE = `WITH RECURSIVE subtree(id) AS (
+  SELECT ?
+  UNION
+  SELECT e.id FROM subtree s
+  JOIN columns c ON c.board_id = s.id
+  JOIN entries e ON e.column_id = c.id
+)`;
+
 /**
  * Everything below a user's Home belongs to them. A board membership applies to the board and
  * everything inside it, and the highest role on the way up counts.
@@ -116,6 +125,19 @@ export function requireManage(db: DatabaseSync, actor: Actor, entryId: string): 
   if (!canManage(db, actor, entryId)) {
     throw new DomainError(403, 'Only its owner can move, archive, or delete this board');
   }
+}
+
+/** Lists the IDs of everyone who can see an entry, which always includes its owner. */
+export function audienceOf(db: DatabaseSync, entryId: string): number[] {
+  const rows = db
+    .prepare(
+      `${ANCESTORS}
+       SELECT user_id AS id FROM board_members WHERE board_id IN (SELECT id FROM ancestors)
+       UNION
+       SELECT id FROM users WHERE root_board_id IN (SELECT id FROM ancestors)`,
+    )
+    .all(entryId) as Array<{ id: number }>;
+  return rows.map((r) => r.id);
 }
 
 /** Returns the user whose Home contains the entry. */

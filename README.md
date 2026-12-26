@@ -16,12 +16,13 @@ A self-hosted **nested Kanban** workspace for one person or several, each with t
 ## Features
 
 - **Mouse & keyboard drag-and-drop** — Reorder cards, columns, boards, and collections, and move items directly between the board canvas and the sidebar tree. Permanently visible drag handles support keyboard dragging (`Enter`/`Space` to pick up, arrow keys to move, `Enter`/`Space` to drop, `Escape` to cancel, `Tab` cancels cleanly), with live screen-reader announcements. Entry location (board, column, position) can also be edited in the entry modal.
-- **Labels, due dates & checklists** — Tag entries with colored labels, set a due date, and tick Markdown tasks directly in the preview. Cards show labels, overdue dates, and task progress, and every board can be filtered by text, label, and due date.
+- **Labels, due dates & checklists** — Tag entries with colored labels, set a due date, and tick Markdown tasks directly in the preview. Cards show labels, overdue dates, and task progress, and every board can be filtered by text, label, due date, and assigned person.
 - **Archive, trash & undo** — Archive finished entries to clear a board without losing them. Deleted entries, columns, and boards go to a trash that keeps them for 30 days, and each deletion can be undone from the notification.
 - **Safe editing** — If an entry was changed elsewhere while you were editing it, Matryo asks before anything is overwritten.
 - **Sidebar tree & filter** — Browse the full hierarchy with instant filtering across boards, columns, and favorites.
 - **Customizable appearance** — Switch between **System / Light / Dark** themes, **Small (100%) / Medium (110%) / Large (125%)** root font sizes, and **Minimal / Standard / Detailed** card layout densities, persisted server-side and in `localStorage` for flash-free loading.
 - **Several accounts** — Admins invite people with one-time links. Everyone gets their own Home, labels, templates, trash, and settings. Any board or collection can be shared with other users, who can either view or edit it.
+- **Working together** — On shared boards, changes by other people show up without a reload. Assign cards to people, discuss them in comments, and look up in the activity log who did what.
 - **Auth & API tokens** — Passwords hashed with Node's built-in **Argon2id** (`m=65536, t=3, p=1`), account management in Settings, and one revocable SHA-256-hashed **Auth Bearer Token** (`mtr_…`) per user for the companion browser extension. Tokens can only read boards, look up saved links, and create or update entries.
 - **Chrome Companion Extension** — Save the active tab straight from your browser DOM or batch-refresh missing link previews using your browser session. See [extension/README.md](extension/README.md).
 
@@ -133,11 +134,28 @@ Open a board and click **Share** to give other users access to it and everything
 - Labels belong to the owner. Editors can assign the ones that are already used on the boards they can see.
 - Moving something to a board of another user makes that user the owner. Matryo asks before it does that.
 
+### Working together
+
+Shared boards offer a few things that private boards leave out:
+
+- Changes by others appear on their own. While you drag something or have a dialog open, they wait until you are done.
+- Everyone with access to a board can be assigned to the cards, links, and boards in it. An assignment ends when the person loses access.
+- Editors and the owner can comment on cards and links, and viewers can read along. Authors can change and delete their comments, and the owner of the board can delete all of them.
+- **Activity** lists who added, changed, moved, archived, deleted, or commented on something, for 90 days. It starts when a board is shared, and new members only see what happened since they joined.
+
+Matryo sends no notifications.
+
+Live updates use a connection that stays open (server-sent events at `/api/events`). Reverse proxies usually pass it on without changes. If updates arrive late or only after a reload, turn off response buffering for that path. nginx follows the `X-Accel-Buffering: no` header that Matryo sends. Behind a proxy without HTTP/2, browsers only allow six connections per site, which limits how many Matryo windows can be visible at the same time.
+
 ### Privacy and backups
 
 **Limits of privacy:** the app shows boards only to their owner and the people they are shared with, and admins are no exception. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
 
-An export or import covers only your own boards. An import replaces them, so other people lose access to boards you shared. `pnpm backup` and the automatic copies contain the data of all accounts.
+An export or import covers only your own boards, including comments with the names of their authors. Imported comments of other people keep the name but are not linked to an account. An import replaces them, so other people lose access to boards you shared. `pnpm backup` and the automatic copies contain the data of all accounts.
+
+### Upgrading to schema version 6
+
+- Adds assignees, comments, and the activity log. As with every schema change, a backup copy is saved first, and older versions cannot open the database afterwards.
 
 ### Upgrading to schema version 5
 

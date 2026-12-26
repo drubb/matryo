@@ -3,6 +3,7 @@ import type { UserAccount, UserRole } from '#lib/types.js';
 import { createSession } from './auth.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
+import { closeStreams, notifyOwnBoards } from './events.js';
 import { consumeLink, findLink } from './links.js';
 import { countSharedBoards } from './members.js';
 import { hashPassword } from './password.js';
@@ -68,7 +69,10 @@ export function updateUser(
         `UPDATE users SET disabled_at = CASE WHEN ? THEN COALESCE(disabled_at, datetime('now')) END
          WHERE id = ?`,
       ).run(input.disabled ? 1 : 0, id);
-      if (input.disabled) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      if (input.disabled) {
+        db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+        closeStreams(id);
+      }
     }
     return mapUser(db, getUserRow(db, id));
   });
@@ -79,7 +83,9 @@ export function deleteUser(db: DatabaseSync, id: number): void {
   withTransaction(db, () => {
     const user = getUserRow(db, id);
     assertOtherAdmin(db, user);
+    notifyOwnBoards(db, { id, rootBoardId: user.root_board_id });
     db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    closeStreams(id);
     db.prepare('DELETE FROM entries WHERE id = ?').run(user.root_board_id);
   });
 }

@@ -20,8 +20,10 @@
     EntrySummary,
     EntryType,
     Label,
+    Person,
     UpdateEntryPayload,
   } from '#lib/types.js';
+  import ActivityModal from './ActivityModal.svelte';
   import AddColumn from './AddColumn.svelte';
   import ArchiveModal from './ArchiveModal.svelte';
   import BoardFilterBar from './BoardFilterBar.svelte';
@@ -60,6 +62,11 @@
   let columns = $derived(boardState.columns);
   let collectionColumn = $derived(boardState.isCollection ? (columns[0] ?? null) : null);
   let allEntries = $derived(columns.flatMap((c) => c.entries));
+  let assignedPeople = $derived([
+    ...new Map<number, Person>(
+      allEntries.flatMap((e) => e.assignees.map((p) => [p.id, p] as const)),
+    ).values(),
+  ]);
   let owner = $derived(initialDetail.owner);
   let readOnly = $derived(initialDetail.access === 'viewer');
   /** Entries carry labels of the board's owner. */
@@ -69,6 +76,7 @@
   let saveTemplateOpen = $state(false);
   let archiveOpen = $state(false);
   let shareOpen = $state(false);
+  let activityOpen = $state(false);
   let convertTarget = $state.raw<{
     id: string;
     type: 'board' | 'collection';
@@ -167,6 +175,13 @@
       });
     }
     await boardState.refresh(boardState.scopeFor(target));
+  }
+
+  /** Changes by this tab are not announced to it, so the card gets the new number here. */
+  function setCommentCount(entryId: string, commentCount: number) {
+    if (boardState.findEntry(entryId)?.entry.commentCount !== commentCount) {
+      boardState.replaceEntry(entryId, { commentCount });
+    }
   }
 
   async function restoreFromTrash(trashId: string, title: string) {
@@ -310,6 +325,7 @@
     {owner}
     {labels}
     archivedCount={initialDetail.archivedCount}
+    isShared={initialDetail.isShared}
     filterOpen={filter.open}
     filterActive={filter.active}
     onToggleFilter={() => {
@@ -320,6 +336,7 @@
     onEdit={() => openEntry(board)}
     onShowArchive={() => (archiveOpen = true)}
     onShare={() => (shareOpen = true)}
+    onShowActivity={() => (activityOpen = true)}
     onConvert={() =>
       (convertTarget = {
         id: board.id,
@@ -335,6 +352,7 @@
     <BoardFilterBar
       {filter}
       {labels}
+      people={assignedPeople}
       visibleCount={allEntries.filter(filter.matches).length}
       totalCount={allEntries.length}
     />
@@ -461,6 +479,8 @@
   {boardTree}
   {owner}
   {labels}
+  isShared={initialDetail.isShared}
+  onCommentCountChanged={setCommentCount}
   onSave={saveEntry}
   onArchive={canManageEditing ? setArchived : undefined}
   onDelete={canManageEditing ? deleteEntry : undefined}
@@ -470,6 +490,7 @@
 <EntryDetailsModal
   entry={readOnly ? editingEntry : null}
   {labels}
+  onCommentCountChanged={setCommentCount}
   onClose={() => (editingEntry = null)}
 />
 
@@ -481,6 +502,8 @@
   currentUsername={username}
   onClose={() => (shareOpen = false)}
 />
+
+<ActivityModal open={activityOpen} boardId={board.id} onClose={() => (activityOpen = false)} />
 
 <ArchiveModal
   open={archiveOpen}

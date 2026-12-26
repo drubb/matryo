@@ -1,0 +1,20 @@
+/** Formats a UTC time from the database (YYYY-MM-DD HH:MM:SS) in the time zone of the reader. */
+export function formatTime(value: string, now = new Date()): string {
+  const date = parseTime(value);
+  return date.toLocaleString('en', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/** Turns a UTC time from the database into the value of a `datetime` attribute. */
+export function isoTime(value: string): string {
+  return parseTime(value).toISOString();
+}
+
+function parseTime(value: string): Date {
+  return new Date(`${value.replace(' ', 'T')}Z`);
+}

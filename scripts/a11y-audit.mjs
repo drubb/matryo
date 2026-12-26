@@ -197,11 +197,13 @@ async function seedSampleData() {
     { type: 'board', title: 'Shared Board' },
   );
   const { data: shared } = await send(`/api/boards/${sharedBoard.id}`, 'GET', guestCookie);
-  await send(`/api/columns/${shared.columns[0].id}/entries`, 'POST', guestCookie, {
-    type: 'card',
-    title: 'Shared Card',
-    description: '- [x] done\n- [ ] open',
-  });
+  const { data: sharedCard } = await send(
+    `/api/columns/${shared.columns[0].id}/entries`,
+    'POST',
+    guestCookie,
+    { type: 'card', title: 'Shared Card', description: '- [x] done\n- [ ] open' },
+  );
+  await send(`/api/entries/${sharedCard.id}/comments`, 'POST', guestCookie, { body: 'A comment' });
   const { data: guestPeople } = await send('/api/users', 'GET', guestCookie);
   await send(
     `/api/boards/${sharedBoard.id}/members/${guestPeople.people[0].id}`,
@@ -213,6 +215,19 @@ async function seedSampleData() {
   await send(`/api/boards/${subBoard.id}/members/${ownPeople.people[0].id}`, 'PUT', cookie, {
     role: 'editor',
   });
+  const { data: team } = await send(`/api/boards/${subBoard.id}`, 'GET', cookie);
+  const { data: teamCard } = await send(
+    `/api/columns/${team.columns[0].id}/entries`,
+    'POST',
+    cookie,
+    { type: 'card', title: 'Team Card' },
+  );
+  await send(`/api/entries/${teamCard.id}`, 'PATCH', cookie, {
+    assigneeIds: [ownPeople.people[0].id],
+  });
+  for (const author of [cookie, guestCookie]) {
+    await send(`/api/entries/${teamCard.id}/comments`, 'POST', author, { body: 'A comment' });
+  }
 
   return {
     sharedBoardId: sharedBoard.id,
@@ -309,7 +324,7 @@ async function main() {
 
       // 1. Login page (unauthenticated)
       await page.deleteCookie({ name: 'matryo_session', url: ORIGIN });
-      await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle0' });
+      await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle2' });
       await page.evaluate((t) => {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
@@ -321,20 +336,20 @@ async function main() {
         ['invite', seed.invitePath],
         ['expired reset link', '/reset/expired'],
       ]) {
-        await page.goto(`${ORIGIN}${path}`, { waitUntil: 'networkidle0' });
+        await page.goto(`${ORIGIN}${path}`, { waitUntil: 'networkidle2' });
         await page.evaluate((t) => {
           document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
         }, theme);
         await new Promise((r) => setTimeout(r, 250));
         totalViolations += await runAuditOnPage(page, pourBundle, `/${name} (${theme})`);
       }
-      await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle0' });
+      await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle2' });
 
       // Sign in via real form submit to match browser cookie flow
       await page.type('#username', USER);
       await page.type('#password', PASS);
       await Promise.all([
-        page.waitForNavigation({ waitUntil: 'networkidle0' }),
+        page.waitForNavigation({ waitUntil: 'networkidle2' }),
         page.click('button[type="submit"]'),
       ]);
 
@@ -395,7 +410,7 @@ async function main() {
       totalViolations += await runAuditOnPage(page, pourBundle, `/ filter bar (${theme})`);
 
       // 4. Nested sub-board
-      await page.goto(`${ORIGIN}/boards/${seed.subBoardId}`, { waitUntil: 'networkidle0' });
+      await page.goto(`${ORIGIN}/boards/${seed.subBoardId}`, { waitUntil: 'networkidle2' });
       await page.evaluate((t) => {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
@@ -407,8 +422,31 @@ async function main() {
       await page.click('button[aria-label="Share with other people"]');
       await page.waitForSelector('dialog[open] select[aria-label="Access of Guest Person"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `share modal (${theme})`);
+      const closeDialog = async () => {
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      };
+      await closeDialog();
 
-      await page.goto(`${ORIGIN}/boards/${seed.sharedBoardId}`, { waitUntil: 'networkidle0' });
+      await page.click('button[aria-label="Show what happened on this board"]');
+      await page.waitForSelector('dialog[open] ol');
+      totalViolations += await runAuditOnPage(page, pourBundle, `activity modal (${theme})`);
+      await closeDialog();
+      await page.click('button[aria-label="Edit card Team Card"]');
+      await page.waitForSelector('dialog[open] button[aria-label="Edit comment"]');
+      await page.click('dialog[open] button[aria-label="Edit comment"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `comments (${theme})`);
+      // The first Escape only ends editing the comment
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() =>
+        document.activeElement?.matches('button[aria-label="Edit comment"]'),
+      );
+      await closeDialog();
+      await page.click('button[title="Filter entries"]');
+      await page.waitForSelector('select[aria-label="Filter by person"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `person filter (${theme})`);
+
+      await page.goto(`${ORIGIN}/boards/${seed.sharedBoardId}`, { waitUntil: 'networkidle2' });
       await page.evaluate((t) => {
         document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
       }, theme);
@@ -426,7 +464,7 @@ async function main() {
       totalViolations += await runAuditOnPage(page, pourBundle, `shared with modal (${theme})`);
 
       // 5. Collection grid
-      await page.goto(`${ORIGIN}/boards/${seed.collectionId}`, { waitUntil: 'networkidle0' });
+      await page.goto(`${ORIGIN}/boards/${seed.collectionId}`, { waitUntil: 'networkidle2' });
       await page.evaluate((t) => {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);
@@ -436,7 +474,7 @@ async function main() {
 
       // 6. Mobile viewport + drawer
       await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-      await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
       await page.evaluate((t) => {
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', t);

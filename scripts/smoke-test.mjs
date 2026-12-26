@@ -625,12 +625,12 @@ async function runUploadAndBrowserTests() {
       for (const v of list) cspViolations.push(v);
     };
 
-    await page.goto(`${srv.origin}/login`, { waitUntil: 'networkidle0' });
+    await page.goto(`${srv.origin}/login`, { waitUntil: 'networkidle2' });
     await collectCsp();
     await page.type('#username', USER);
     await page.type('#password', PASS);
     await Promise.all([
-      page.waitForNavigation({ waitUntil: 'networkidle0' }),
+      page.waitForNavigation({ waitUntil: 'networkidle2' }),
       page.click('button[type="submit"]'),
     ]);
     await collectCsp();
@@ -699,7 +699,7 @@ async function runUploadAndBrowserTests() {
     });
 
     await test('F11: unrelated change does not re-scroll back to #entry-<id> hash', async () => {
-      await page.goto(`${srv.origin}/#entry-${lastCardId}`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/#entry-${lastCardId}`, { waitUntil: 'networkidle2' });
       await new Promise((r) => setTimeout(r, 350));
 
       const scrollBeforeReset = await page.evaluate(() => {
@@ -769,7 +769,7 @@ async function runUploadAndBrowserTests() {
         type: 'card',
         title: 'Keyboard Card',
       });
-      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.focus('button[aria-label="Drag card Keyboard Card"]');
       await page.keyboard.press('Enter');
       await page.keyboard.press('ArrowRight');
@@ -795,7 +795,7 @@ async function runUploadAndBrowserTests() {
         type: 'card',
         title: 'Undo Card',
       });
-      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.evaluate(() =>
         document.querySelector('button[aria-label="Delete card Undo Card"]').click(),
       );
@@ -814,7 +814,7 @@ async function runUploadAndBrowserTests() {
         url: 'https://example.com/broken-image',
         previewImage,
       });
-      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.click(`#entry-${link.id} button[aria-label="Edit link Broken Image"]`);
       await page.waitForSelector('dialog[open] #entry-title');
       await page.type('#entry-title', ' (edited)');
@@ -837,7 +837,7 @@ async function runUploadAndBrowserTests() {
       };
       const visible = await add('http://127.0.0.1:12', '<path d="M0 0h32v32H0z"/>');
       const invisible = await add('http://127.0.0.1:13', '');
-      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       for (const id of [visible, invisible]) {
         await page.$eval(`#entry-${id}`, (el) => el.scrollIntoView());
       }
@@ -909,7 +909,7 @@ async function runUploadAndBrowserTests() {
         title: 'Task Card',
         description: '- [ ] one\n- [ ] two',
       });
-      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.click(`#entry-${card.id} button[aria-label="Edit card Task Card"]`);
       await page.waitForSelector('dialog[open] input[data-task="1"]');
       await page.click('dialog[open] input[data-task="1"]');
@@ -940,7 +940,7 @@ async function runUploadAndBrowserTests() {
       ]) {
         await api('/api/labels', 'POST', { name, color });
       }
-      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.click(`#entry-${card.id} button[aria-label="Edit card Label Card"]`);
       const field = 'dialog[open] input[role="combobox"]';
       await page.waitForSelector(field);
@@ -1002,7 +1002,7 @@ async function runUploadAndBrowserTests() {
         description: '- [ ] open task',
       });
 
-      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
       await page.click('button[aria-label="Share with other people"]');
       await page.waitForSelector('select[aria-label="Access for new people"]');
       await page.select('select[aria-label="Access for new people"]', 'viewer');
@@ -1025,7 +1025,7 @@ async function runUploadAndBrowserTests() {
       const isClosed = () => guest.waitForFunction(() => !document.querySelector('dialog[open]'));
 
       // Viewers can open everything, but find nothing to change it with
-      await guest.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await guest.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await Promise.all([
         guest.waitForFunction((id) => location.pathname === `/boards/${id}`, {}, board.id),
         guest.click(`[aria-label="Shared with me"] a[href="/boards/${board.id}"]`),
@@ -1044,11 +1044,7 @@ async function runUploadAndBrowserTests() {
 
       // Editors can delete and undo, although the card goes to the trash of the owner
       await page.select(accessSelect, 'editor');
-      await waitFor('the guest can edit', async () => {
-        const { data } = await guestApi(`/api/boards/${board.id}`);
-        return data.access === 'editor';
-      });
-      await guest.reload({ waitUntil: 'networkidle0' });
+      await guest.waitForSelector('button[aria-label="Delete card Team Card"]');
       await guest.evaluate(() =>
         document.querySelector('button[aria-label="Delete card Team Card"]').click(),
       );
@@ -1067,7 +1063,7 @@ async function runUploadAndBrowserTests() {
         type: 'card',
         title: 'Guest Card',
       });
-      await guest.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await guest.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await guest.click('button[aria-label="Edit card Guest Card"]');
       await guest.waitForSelector('#entry-location');
       await guest.select('#entry-location', board.id);
@@ -1085,7 +1081,7 @@ async function runUploadAndBrowserTests() {
       await isClosed();
       assert.ok((await cardsOf(teamColumn, await api(`/api/boards/${board.id}`))).includes(own.id));
 
-      await guest.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle0' });
+      await guest.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
       await guest.click('button[aria-label="Show who has access"]');
       await guest.waitForFunction(() =>
         document.querySelector('dialog[open]')?.textContent?.includes('Leave board'),
@@ -1100,8 +1096,111 @@ async function runUploadAndBrowserTests() {
       await context.close();
     });
 
+    await test('people on a shared board see changes, comments, and assignments live', async () => {
+      const login = await fetch(`${srv.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({ username: 'guest', password: PASS }),
+      });
+      const [name, value] = login.headers.getSetCookie()[0].split(';')[0].split('=');
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Live Board',
+      });
+      const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      const addCard = (title) =>
+        api(`/api/columns/${columnId}/entries`, 'POST', { type: 'card', title });
+      const card = await addCard('Live Card');
+      const { people } = await api('/api/users');
+      const member = `/api/boards/${board.id}/members/${people.find((p) => p.username === 'guest').id}`;
+      await api(member, 'PUT', { role: 'editor' });
+
+      const context = await browser.createBrowserContext();
+      const guest = await context.newPage();
+      guest.setDefaultTimeout(10_000);
+      guest.on('pageerror', (err) => pageErrors.push(err.message));
+      await guest.setViewport({ width: 1280, height: 800 });
+      await guest.setCookie({ name, value, url: srv.origin });
+      const url = `${srv.origin}/boards/${board.id}`;
+      await Promise.all([page.goto(url), guest.goto(url)]);
+      const openCard = async (p) => {
+        await p.waitForSelector(`button[aria-label="Edit card Live Card"]`);
+        await waitFor('the card opens', async () => {
+          await p.click('button[aria-label="Edit card Live Card"]').catch(() => {});
+          return p.$('dialog[open] textarea[aria-label="New comment"]');
+        });
+      };
+      const press = (p, text) =>
+        p.evaluate((text) => {
+          const buttons = [...document.querySelectorAll('dialog[open] button')];
+          buttons.find((b) => b.textContent?.trim() === text).click();
+        }, text);
+      const shows = (p, selector, text) =>
+        p.waitForFunction(
+          (selector, text) => document.querySelector(selector)?.textContent?.includes(text),
+          {},
+          selector,
+          text,
+        );
+      const isClosed = (p) => p.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      // Comments appear in the open card of the other person
+      await openCard(page);
+      await openCard(guest);
+      await guest.type('textarea[aria-label="New comment"]', 'Hello from the guest');
+      await press(guest, 'Add comment');
+      await shows(page, 'dialog[open]', 'Hello from the guest');
+
+      // Assigning somebody shows up on the board once no dialog is in the way
+      await guest.waitForSelector('dialog[open] fieldset label[title="guest"]');
+      await guest.click('dialog[open] fieldset label[title="guest"]');
+      await press(guest, 'Save');
+      await isClosed(guest);
+      await shows(guest, `#entry-${card.id}`, 'Guest Person');
+      await addCard('While editing');
+      await shows(guest, 'main', 'While editing');
+      assert.ok(!(await page.$eval('main', (el) => el.textContent.includes('While editing'))));
+      await page.type('textarea[aria-label="New comment"]', 'x');
+      await page.keyboard.press('Escape');
+      await shows(page, 'dialog[open]', 'Discard unsaved changes?');
+      await press(page, 'Discard');
+      await isClosed(page);
+      await shows(page, 'main', 'While editing');
+      await shows(page, `#entry-${card.id}`, 'Guest Person');
+
+      // Text that was typed as a comment is sent along when the card is saved
+      await openCard(page);
+      await page.type('textarea[aria-label="New comment"]', 'Sent with Save');
+      await press(page, 'Save');
+      await isClosed(page);
+      const { comments } = await api(`/api/entries/${card.id}/comments`);
+      assert.deepEqual(
+        comments.map((c) => c.body),
+        ['Hello from the guest', 'Sent with Save'],
+      );
+      await shows(guest, `#entry-${card.id}`, '2 comments');
+
+      await page.click('button[aria-label="Show what happened on this board"]');
+      await shows(page, 'dialog[open]', 'commented on');
+      await shows(page, 'dialog[open]', 'assigned');
+      await page.keyboard.press('Escape');
+      await isClosed(page);
+
+      await page.click('button[title="Filter entries"]');
+      await page.waitForSelector('select[aria-label="Filter by person"]');
+      await page.select('select[aria-label="Filter by person"]', 'none');
+      await page.waitForFunction((id) => !document.getElementById(`entry-${id}`), {}, card.id);
+
+      // Without access, the board closes right away
+      await api(member, 'DELETE');
+      await guest.waitForFunction(() => location.pathname === '/');
+      await shows(guest, 'body', 'This board is no longer available');
+      assert.equal(await guest.$(`a[href="/boards/${board.id}"]`), null);
+      await context.close();
+    });
+
     await test('F8: deleting the currently viewed board navigates to parent instead of 404', async () => {
-      await page.goto(`${srv.origin}/boards/${subBoard.id}`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/boards/${subBoard.id}`, { waitUntil: 'networkidle2' });
       await collectCsp();
 
       await page.click('button[aria-label="Edit title and description"]');
@@ -1116,7 +1215,7 @@ async function runUploadAndBrowserTests() {
 
     await test('F16: mobile drawer opens as modal <dialog>, traps focus, and closes on Escape', async () => {
       await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.click('button[aria-label="Open boards sidebar"]');
       await new Promise((r) => setTimeout(r, 100));
 

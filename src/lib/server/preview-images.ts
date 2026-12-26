@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { ownerIdOf } from './access.js';
+import { notifyEntry } from './events.js';
 import { fetchRemoteImage } from './link-preview.js';
 import { linkUpload, registerUpload } from './upload-access.js';
 import { getUploadsDir, saveUpload, sniffImageExtension } from './uploads.js';
@@ -41,6 +42,7 @@ export async function cachePreviewImage(
   }
   registerUpload(db, filename, ownerIdOf(db, entryId));
   linkUpload(db, entryId, filename);
+  notifyEntry(db, entryId, { sidebar: false });
   return true;
 }
 

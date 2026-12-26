@@ -14,6 +14,7 @@ import {
 import { DomainError } from './errors.js';
 import { ownBoardsParams, ROOT_BOARD_ID, toApiId, VISIBLE_BOARDS, type Actor } from './access.js';
 import { withTransaction } from './db.js';
+import { notifyOwnBoards } from './events.js';
 import { getPublicSettings, updateSettings } from './settings.js';
 import { canReadUpload, registerUpload, syncEntryUploads } from './upload-access.js';
 import { renameUploadRefs, UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
@@ -44,8 +45,19 @@ const exportEntrySchema = z.object({
   archived_at: z.string().nullable().optional(),
   revision: z.number().int().min(1).optional(),
   is_favorite: z.number().int().min(0).max(1).default(0),
+  is_assigned: z.number().int().min(0).max(1).default(0),
   created_at: z.string(),
   updated_at: z.string(),
+});
+
+const exportCommentSchema = z.object({
+  entry_id: z.string().min(1),
+  /** Whether the person who exported it wrote the comment. */
+  is_own: z.number().int().min(0).max(1),
+  author: z.string().max(80),
+  body: z.string().min(1).max(5000),
+  created_at: z.string(),
+  updated_at: z.string().nullable(),
 });
 
 const exportLabelSchema = z.object({
@@ -80,6 +92,8 @@ export const workspaceExportSchema = z.object({
   entry_labels: z
     .array(z.object({ entry_id: z.string().min(1), label_id: z.string().min(1) }))
     .default([]),
+  /** Absent in older exports. */
+  comments: z.array(exportCommentSchema).default([]),
   /** Image files as base64. Absent in older exports. */
   uploads: z
     .array(z.object({ name: z.string().regex(UPLOAD_FILENAME_RE), data: z.string() }))
@@ -98,11 +112,13 @@ export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport
     .prepare(
       `${VISIBLE_BOARDS}
        SELECT e.*, EXISTS (
-         SELECT 1 FROM favorite_entries f WHERE f.user_id = ? AND f.entry_id = e.id) AS is_favorite
+         SELECT 1 FROM favorite_entries f WHERE f.user_id = ? AND f.entry_id = e.id) AS is_favorite,
+       EXISTS (
+         SELECT 1 FROM entry_assignees a WHERE a.user_id = ? AND a.entry_id = e.id) AS is_assigned
        FROM entries e WHERE e.id IN (${OWN_ENTRIES})
        ORDER BY e.created_at ASC, e.id ASC`,
     )
-    .all(...own, actor.id) as unknown as WorkspaceExport['entries'];
+    .all(...own, actor.id, actor.id) as unknown as WorkspaceExport['entries'];
   const columns = db
     .prepare(
       `${VISIBLE_BOARDS}
@@ -128,6 +144,21 @@ export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport
     )
     .all(actor.id) as unknown as WorkspaceExport['entry_labels'];
 
+  const comments = db
+    .prepare(
+      `${VISIBLE_BOARDS}
+       SELECT co.entry_id, co.user_id IS ? AS is_own,
+         COALESCE(NULLIF(u.display_name, ''), u.username, co.author_name) AS author,
+         co.body, co.created_at, co.updated_at
+       FROM comments co
+       JOIN entries e ON e.id = co.entry_id
+       JOIN columns c ON c.id = e.column_id
+       LEFT JOIN users u ON u.id = co.user_id
+       WHERE c.board_id IN (SELECT id FROM visible_boards)
+       ORDER BY co.created_at ASC, co.rowid ASC`,
+    )
+    .all(...own, actor.id) as unknown as WorkspaceExport['comments'];
+
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -137,6 +168,7 @@ export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport
     templates,
     labels,
     entry_labels: entryLabels,
+    comments,
   };
 }
 
@@ -326,6 +358,12 @@ export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
       throw new DomainError(400, 'Invalid export file: label assigned to a missing entry');
     }
   }
+  for (const comment of data.comments) {
+    const type = entryById.get(comment.entry_id)?.type;
+    if (type !== 'card' && type !== 'link') {
+      throw new DomainError(400, 'Invalid export file: comment on a missing card or link');
+    }
+  }
 
   return data;
 }
@@ -362,6 +400,7 @@ export function applyWorkspaceImport(
   return withTransaction(db, () => {
     // Entries and columns reference each other, so check foreign keys at commit instead.
     db.exec('PRAGMA defer_foreign_keys = ON;');
+    notifyOwnBoards(db, actor);
     db.prepare('DELETE FROM labels WHERE user_id = ?').run(actor.id);
     db.prepare('DELETE FROM templates WHERE user_id = ?').run(actor.id);
     db.prepare('DELETE FROM favorite_entries WHERE entry_id = ?').run(actor.rootBoardId);
@@ -451,6 +490,24 @@ export function applyWorkspaceImport(
       'INSERT INTO favorite_entries (user_id, entry_id) VALUES (?, ?)',
     );
     for (const e of data.entries) if (e.is_favorite) favoriteEntry.run(actor.id, entryId(e.id));
+    const assignEntry = db.prepare('INSERT INTO entry_assignees (user_id, entry_id) VALUES (?, ?)');
+    for (const e of nested) if (e.is_assigned) assignEntry.run(actor.id, entryId(e.id));
+    // Names from a file prove nothing, so comments of others are not linked to an account.
+    const insertComment = db.prepare(
+      `INSERT INTO comments (id, entry_id, user_id, author_name, body, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const c of data.comments) {
+      insertComment.run(
+        crypto.randomUUID(),
+        entryId(c.entry_id),
+        c.is_own ? actor.id : null,
+        c.is_own ? '' : c.author,
+        c.body,
+        c.created_at,
+        c.updated_at,
+      );
+    }
     const favoriteColumn = db.prepare(
       'INSERT INTO favorite_columns (user_id, column_id) VALUES (?, ?)',
     );

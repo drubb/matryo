@@ -59,6 +59,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'DELETE /api/auth/token': { scope: 'own' },
   'GET /api/settings': { scope: 'own' },
   'PATCH /api/settings': { scope: 'own' },
+  'GET /api/events': { scope: 'own' },
   'GET /api/export': { scope: 'own' },
   'POST /api/import': { scope: 'own' },
   'GET /api/search': { scope: 'own' },
@@ -75,6 +76,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/site-icon': { scope: 'own' },
   'GET /api/boards/[id]': { scope: 'item', token: true, shared: READ },
   'GET /api/boards/[id]/archive': { scope: 'item', shared: READ },
+  'GET /api/boards/[id]/activity': { scope: 'item', shared: READ },
   'GET /api/boards/[id]/members': { scope: 'item', shared: READ },
   'PUT /api/boards/[id]/members/[userId]': {
     scope: 'item',
@@ -96,6 +98,15 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'PATCH /api/entries/[id]': { scope: 'item', body: { title: 'x' }, token: true, shared: WRITE },
   'DELETE /api/entries/[id]': { scope: 'item', shared: WRITE },
   'GET /api/entries/[id]/stats': { scope: 'item', shared: READ },
+  'GET /api/entries/[id]/comments': { scope: 'item', shared: READ },
+  'POST /api/entries/[id]/comments': { scope: 'item', body: { body: 'x' }, shared: CREATE },
+  // The comment is by Alice, and only authors and owners can do this
+  'PATCH /api/entries/[id]/comments/[commentId]': {
+    scope: 'item',
+    body: { body: 'x' },
+    shared: [403, 403],
+  },
+  'DELETE /api/entries/[id]/comments/[commentId]': { scope: 'item', shared: [403, 403] },
   'POST /api/entries/[id]/convert': {
     scope: 'item',
     body: { targetType: 'collection' },
@@ -162,6 +173,13 @@ async function request(
     getClientAddress: () => '127.0.0.1',
   };
   const res = await handle({ event, resolve: (e) => match.handlers[method](e) });
+  if (res.headers.get('content-type') === 'text/event-stream') {
+    // Never ends on its own, so only read what comes first
+    const reader = res.body!.getReader();
+    const { value } = await reader.read();
+    await reader.cancel();
+    return { status: res.status, text: new TextDecoder().decode(value) };
+  }
   return { status: res.status, text: await res.text() };
 }
 
@@ -176,6 +194,7 @@ interface Fixture {
   board: string;
   column: string;
   entry: string;
+  comment: string;
   label: string;
   template: string;
   trash: string;
@@ -205,6 +224,9 @@ async function createFixture(): Promise<Fixture> {
     description: `secret text ![](${upload.url})`,
   });
   await json('alice', 'PATCH', `/api/entries/${entry.id}`, { isFavorite: true });
+  const comment = await json<{ id: string }>('alice', 'POST', `/api/entries/${entry.id}/comments`, {
+    body: 'secret comment',
+  });
   const label = await json<{ id: string }>('alice', 'POST', '/api/labels', {
     name: `secret ${crypto.randomUUID().slice(0, 8)}`,
     color: 'red',
@@ -226,6 +248,7 @@ async function createFixture(): Promise<Fixture> {
     board: board.id,
     column,
     entry: entry.id,
+    comment: comment.id,
     label: label.id,
     template: template.id,
     trash: trashId,
@@ -250,7 +273,10 @@ function itemUrl(route: string, f: Fixture): string {
     [/^\/api\/admin\/invites\//, 'none'],
   ];
   const id = kinds.find(([regex]) => regex.test(route))?.[1] ?? '';
-  return route.replace(/\[\w+\]/, id).replace('[userId]', String(users.admin.id));
+  return route
+    .replace(/\[\w+\]/, id)
+    .replace('[userId]', String(users.admin.id))
+    .replace('[commentId]', f.comment);
 }
 
 const bodyFor = (endpoint: Endpoint, f: Fixture) =>
@@ -276,6 +302,9 @@ const aliceData = () =>
       'favorite_entries',
       'uploads',
       'board_members',
+      'entry_assignees',
+      'comments',
+      'activity',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 
