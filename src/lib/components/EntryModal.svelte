@@ -101,11 +101,11 @@
   let isRoot = $derived(entry?.id === 'root');
   let isArchived = $derived(Boolean(entry?.archivedAt));
   let isContainer = $derived(entry?.type === 'board' || entry?.type === 'collection');
-  // Nobody else is there on private boards, so they stay as simple as before.
+  // On private boards, there is nobody else to assign.
   let showAssignees = $derived(
     !isRoot && (isShared || entry?.isShared || (base?.assignees.length ?? 0) > 0),
   );
-  let showComments = $derived(!isContainer && (isShared || (base?.commentCount ?? 0) > 0));
+  let showComments = $derived(!isContainer);
 
   const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 

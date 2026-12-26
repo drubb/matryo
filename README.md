@@ -32,7 +32,8 @@ docker run -d \
 - Archive, a trash that keeps deleted items for 30 days, and undo
 - Board templates and favorites
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing
-- Live updates, assigned people, comments, and an activity log on shared boards
+- Comments on cards and links
+- Live updates, assigned people, and an activity log on shared boards
 - Light and dark theme, three font sizes, and three card layouts
 - JSON export and import, including images
 - A [Chrome extension](extension/README.md) that saves the current tab as a link

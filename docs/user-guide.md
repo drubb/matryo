@@ -21,6 +21,8 @@ Matryo tells you when you save a link that already exists, and can remove tracki
 - Archive finished entries to clear a board without losing them.
 - Deleted entries, columns, and boards stay in the trash for 30 days. You can undo a deletion right away from the notification.
 
+You can write comments on cards and links, on private boards as well, for example to keep dated notes. If you share the board later, everyone with access can read them.
+
 If an entry was changed elsewhere while you were editing it, Matryo asks before anything is overwritten.
 
 ## Moving things
@@ -65,7 +67,7 @@ Open a board and click **Share** to give other users access to it and everything
 
 ## Working together
 
-Shared boards offer a few things that private boards leave out:
+This is how people work together on a shared board:
 
 - Changes by others appear on their own. While you drag something or have a dialog open, they wait until you are done.
 - Everyone with access to a board can be assigned to the cards, links, and boards in it. An assignment ends when the person loses access.

@@ -869,6 +869,32 @@ async function runUploadAndBrowserTests() {
       assert.equal((await api('/api/trash')).items.length, 0);
     });
 
+    await test('cards on private boards can have comments', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Private Notes',
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('button[aria-label="Edit card Private Notes"]');
+      await page.waitForSelector('dialog[open] textarea[aria-label="New comment"]');
+      assert.equal(await page.$('dialog[open] fieldset label[title="guest"]'), null);
+      await page.type('textarea[aria-label="New comment"]', 'Note to self');
+      await clickText('Add comment');
+      await page.waitForSelector('dialog[open] button[aria-label="Edit comment"]');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await page.waitForFunction(
+        (id) => document.getElementById(`entry-${id}`)?.textContent?.includes('1 comment'),
+        {},
+        card.id,
+      );
+      const { comments } = await api(`/api/entries/${card.id}/comments`);
+      assert.deepEqual(
+        comments.map((c) => c.body),
+        ['Note to self'],
+      );
+    });
+
     await test('a preview image that fails to load survives opening and saving the link', async () => {
       const previewImage = `${srv.origin}/api/uploads/missing.png`;
       const link = await api(`/api/columns/${col2Id}/entries`, 'POST', {
