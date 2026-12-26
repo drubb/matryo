@@ -9,6 +9,7 @@ Each release is published as `ghcr.io/drubb/matryo` for `amd64` and `arm64`, wit
 | Tag      | Content                                     |
 | -------- | ------------------------------------------- |
 | `latest` | The newest release, without prereleases     |
+| `2`      | The newest release of a major version       |
 | `2.1`    | The newest patch release of a minor version |
 | `2.1.1`  | Exactly this release                        |
 
