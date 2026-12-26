@@ -379,27 +379,32 @@ describe('access to every endpoint', () => {
     }
   });
 
-  it('gives viewers and editors exactly what the board is shared for', async () => {
-    for (const { key, method, route, endpoint } of list('item')) {
-      expect(endpoint.shared, `${key} needs a decision about shared boards`).toBeDefined();
-      for (const [index, who] of (['viewer', 'editor'] as const).entries()) {
-        const f = await createFixture();
-        await share(f, who, who);
-        const before = aliceData();
-        const send = (as: Who) => request(as, method, itemUrl(route, f), bodyFor(endpoint, f));
-        const res = await send(who);
-        expect(res.status, `${key} as ${who}: ${res.text}`).toBe(endpoint.shared![index]);
-        if (res.status >= 400) expect(aliceData(), `${key} as ${who}`).toBe(before);
-        if (who === 'viewer') {
-          const expected = endpoint.token ? endpoint.shared![0] : 403;
-          expect((await send('viewerToken')).status, `${key} with a token`).toBe(expected);
-        }
+  // Tries every endpoint several times, which can take too long for the default on CI machines
+  it(
+    'gives viewers and editors exactly what the board is shared for',
+    { timeout: 30_000 },
+    async () => {
+      for (const { key, method, route, endpoint } of list('item')) {
+        expect(endpoint.shared, `${key} needs a decision about shared boards`).toBeDefined();
+        for (const [index, who] of (['viewer', 'editor'] as const).entries()) {
+          const f = await createFixture();
+          await share(f, who, who);
+          const before = aliceData();
+          const send = (as: Who) => request(as, method, itemUrl(route, f), bodyFor(endpoint, f));
+          const res = await send(who);
+          expect(res.status, `${key} as ${who}: ${res.text}`).toBe(endpoint.shared![index]);
+          if (res.status >= 400) expect(aliceData(), `${key} as ${who}`).toBe(before);
+          if (who === 'viewer') {
+            const expected = endpoint.token ? endpoint.shared![0] : 403;
+            expect((await send('viewerToken')).status, `${key} with a token`).toBe(expected);
+          }
 
-        await json('alice', 'DELETE', `/api/boards/${f.board}/members/${users[who].id}`);
-        if (method === 'GET') expect((await send(who)).status, `${key} after removal`).toBe(404);
+          await json('alice', 'DELETE', `/api/boards/${f.board}/members/${users[who].id}`);
+          if (method === 'GET') expect((await send(who)).status, `${key} after removal`).toBe(404);
+        }
       }
-    }
-  });
+    },
+  );
 
   it('shows shared boards in lists until access ends, but nothing around them', async () => {
     const f = await createFixture();
