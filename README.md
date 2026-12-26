@@ -2,7 +2,7 @@
 
 A self-hosted **nested Kanban** workspace for one person or several, each with their own private boards. Like Matryoshka dolls, any board can contain cards, links, collections, and more boards — nested as deeply as you need.
 
-![Matryo workspace in dark mode showing nested boards, collections, cards, link previews, favorites, and the sidebar tree](docs/screenshot.png)
+![A shared Matryo board in dark mode with nested boards, link previews, labels, due dates, assigned people, and comments, next to the sidebar with own and shared boards](docs/screenshot.png)
 
 ## Core Concepts
 
