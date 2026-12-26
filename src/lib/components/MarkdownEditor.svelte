@@ -12,6 +12,8 @@
     Link2,
     List,
     LoaderCircle,
+    Maximize2,
+    Minimize2,
     PenLine,
     Quote,
     Workflow,
@@ -31,7 +33,13 @@
     placeholder?: string;
   } = $props();
 
+  const PREVIEW_DEBOUNCE_MS = 200;
+
   let mode = $state<'write' | 'split' | 'preview'>('split');
+  let fullscreen = $state(false);
+  let fullscreenBtnEl = $state<HTMLButtonElement | null>(null);
+  let previewSource = $state('');
+  let prevMode: 'write' | 'split' | 'preview' | null = null;
   let selectedLang = $state<string>('php');
   let textareaEl = $state<HTMLTextAreaElement | null>(null);
   let fileInputEl = $state<HTMLInputElement | null>(null);
@@ -40,6 +48,42 @@
 
   $effect(() => {
     uploading = activeUploads > 0;
+  });
+
+  $effect(() => {
+    const next = value;
+    const currentMode = mode;
+    const modeChanged = prevMode !== currentMode;
+    prevMode = currentMode;
+
+    if (modeChanged || currentMode === 'preview' || !next.trim()) {
+      previewSource = next;
+      return;
+    }
+
+    if (currentMode === 'write') {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      previewSource = next;
+    }, PREVIEW_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  });
+
+  $effect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        fullscreen = false;
+        requestAnimationFrame(() => fullscreenBtnEl?.focus());
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   });
 
   onMount(() => {
@@ -244,10 +288,14 @@
   }
 </script>
 
-<div class="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-app)]">
+<div
+  class={fullscreen
+    ? 'fixed inset-0 z-50 flex flex-col bg-[var(--bg-app)]'
+    : 'overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-app)]'}
+>
   <!-- Toolbar + view mode switcher -->
   <div
-    class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-muted)]/60 px-2.5 py-1.5"
+    class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-muted)]/60 px-2.5 py-1.5"
   >
     <div class="flex flex-wrap items-center gap-0.5">
       <button
@@ -379,49 +427,69 @@
       />
     </div>
 
-    <div
-      class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5"
-      role="group"
-      aria-label="Editor view mode"
-    >
-      <button
-        type="button"
-        onclick={() => (mode = 'write')}
-        aria-pressed={mode === 'write'}
-        title="Write mode"
-        class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
-        'write'
-          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+    <div class="flex items-center gap-1.5">
+      <div
+        class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5"
+        role="group"
+        aria-label="Editor view mode"
       >
-        <PenLine class="h-3 w-3" />
-        Write
-      </button>
+        <button
+          type="button"
+          onclick={() => (mode = 'write')}
+          aria-pressed={mode === 'write'}
+          title="Write mode"
+          class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
+          'write'
+            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+        >
+          <PenLine class="h-3 w-3" />
+          Write
+        </button>
+        <button
+          type="button"
+          onclick={() => (mode = 'split')}
+          aria-pressed={mode === 'split'}
+          title="Split write and preview mode"
+          class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
+          'split'
+            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+        >
+          <Columns2 class="h-3 w-3" />
+          Split
+        </button>
+        <button
+          type="button"
+          onclick={() => (mode = 'preview')}
+          aria-pressed={mode === 'preview'}
+          title="Preview mode"
+          class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
+          'preview'
+            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+        >
+          <Eye class="h-3 w-3" />
+          Preview
+        </button>
+      </div>
+
       <button
+        bind:this={fullscreenBtnEl}
         type="button"
-        onclick={() => (mode = 'split')}
-        aria-pressed={mode === 'split'}
-        title="Split write and preview mode"
-        class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
-        'split'
-          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+        onclick={() => (fullscreen = !fullscreen)}
+        aria-pressed={fullscreen}
+        aria-label={fullscreen ? 'Exit fullscreen editor' : 'Fullscreen editor'}
+        title={fullscreen ? 'Exit fullscreen (Esc)' : 'Expand to fullscreen'}
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border transition-colors {fullscreen
+          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+          : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'}"
       >
-        <Columns2 class="h-3 w-3" />
-        Split
-      </button>
-      <button
-        type="button"
-        onclick={() => (mode = 'preview')}
-        aria-pressed={mode === 'preview'}
-        title="Preview mode"
-        class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
-        'preview'
-          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-      >
-        <Eye class="h-3 w-3" />
-        Preview
+        {#if fullscreen}
+          <Minimize2 class="h-3.5 w-3.5" />
+        {:else}
+          <Maximize2 class="h-3.5 w-3.5" />
+        {/if}
       </button>
     </div>
   </div>
@@ -429,7 +497,7 @@
   {#if uploadError}
     <p
       role="alert"
-      class="border-b border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-1.5 text-xs text-[var(--danger)]"
+      class="shrink-0 border-b border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-1.5 text-xs text-[var(--danger)]"
     >
       {uploadError}
     </p>
@@ -437,8 +505,8 @@
 
   <!-- Editor & Live Preview Panes -->
   <div
-    class="grid min-h-[22rem] {mode === 'split'
-      ? 'grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[var(--border)]'
+    class="grid {fullscreen ? 'min-h-0 flex-1' : 'min-h-[22rem]'} {mode === 'split'
+      ? `grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[var(--border)]${fullscreen ? ' grid-rows-2 md:grid-rows-1' : ''}`
       : 'grid-cols-1'}"
   >
     {#if mode !== 'preview'}
@@ -454,16 +522,21 @@
           if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
         }}
         ondrop={handleDrop}
-        class="kanban-scroll min-h-[22rem] max-h-[55vh] w-full resize-y bg-transparent p-3.5 font-mono text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none {mode ===
-        'split'
+        class="kanban-scroll w-full min-w-0 bg-[var(--bg-app)] font-mono text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none {fullscreen
+          ? 'h-full min-h-0 resize-none p-5'
+          : 'min-h-[22rem] max-h-[55vh] resize-y p-3.5'} {mode === 'split'
           ? 'border-b border-[var(--border)] md:border-b-0'
           : ''}"
       ></textarea>
     {/if}
 
     {#if mode !== 'write'}
-      <div class="kanban-scroll min-h-[22rem] max-h-[55vh] overflow-y-auto bg-[var(--bg-surface)] p-4">
-        <MarkdownPreview source={value} />
+      <div
+        class="kanban-scroll isolate min-w-0 overflow-y-auto bg-[var(--bg-surface)] {fullscreen
+          ? 'h-full min-h-0 p-6'
+          : 'min-h-[22rem] max-h-[55vh] p-4'}"
+      >
+        <MarkdownPreview source={previewSource} />
       </div>
     {/if}
   </div>

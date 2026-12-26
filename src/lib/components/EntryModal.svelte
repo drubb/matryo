@@ -143,6 +143,9 @@
     const el = dialogEl;
     if (!el) return;
     const isOutside = (e: PointerEvent): boolean => {
+      if (e.target !== el && e.target instanceof Node && el.contains(e.target)) {
+        return false;
+      }
       const r = el.getBoundingClientRect();
       return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };

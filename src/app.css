@@ -247,8 +247,6 @@ dialog::backdrop {
 }
 .md-prose h2 {
   @apply text-lg;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0.2em;
 }
 .md-prose h3 {
   @apply text-base;
@@ -416,6 +414,13 @@ dialog::backdrop {
   margin: 0;
   text-align: left;
   color: var(--text-secondary);
+}
+.mermaid-loading {
+  @apply text-xs;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  color: var(--text-muted);
+  font-style: italic;
 }
 .mermaid-error {
   @apply text-xs;
