@@ -117,6 +117,14 @@ export function notifyUser(userId: number, boardIds: string[]): void {
   enqueue(new Map([[userId, new Set(boardIds)]]), true);
 }
 
+/** Announces a change that is not about boards to all users, such as a template for everyone. */
+export function notifyEveryone(db: DatabaseSync): void {
+  const users = db.prepare('SELECT id FROM users WHERE disabled_at IS NULL').all() as Array<{
+    id: number;
+  }>;
+  enqueue(new Map(users.map(({ id }) => [id, new Set<string>()])), true);
+}
+
 /**
  * Announces a change of an entry to everyone who can see it. Call it before and after changes that
  * affect who that is.

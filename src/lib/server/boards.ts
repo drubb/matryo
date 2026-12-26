@@ -196,7 +196,7 @@ function compactEntry(entry: EntrySummary): EntrySummary {
 
 function getTemplateColumns(db: DatabaseSync, actor: Actor, templateId: string): string[] {
   const row = db
-    .prepare('SELECT columns_json FROM templates WHERE id = ? AND user_id = ?')
+    .prepare('SELECT columns_json FROM templates WHERE id = ? AND (user_id = ? OR is_shared = 1)')
     .get(templateId, actor.id) as { columns_json: string } | undefined;
   if (!row) {
     throw new DomainError(404, 'Template not found');

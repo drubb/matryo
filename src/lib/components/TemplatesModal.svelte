@@ -1,16 +1,25 @@
 <script lang="ts">
-  import { Layers, LayoutTemplate, Trash2, X } from '@lucide/svelte';
+  import { Layers, LayoutTemplate, Trash2, Users, X } from '@lucide/svelte';
   import type { BoardTemplate } from '#lib/types.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
+  import { personName } from '#lib/people.js';
 
   let {
     open = false,
     templates = [],
+    canShare,
+    isAdmin,
+    onShare,
     onDelete,
     onClose,
   }: {
     open: boolean;
     templates: BoardTemplate[];
+    /** Whether there is anyone to offer templates to. */
+    canShare: boolean;
+    /** Admins can delete templates that others offer to everyone. */
+    isAdmin: boolean;
+    onShare: (template: BoardTemplate, isShared: boolean) => Promise<void>;
     onDelete: (template: BoardTemplate) => Promise<void>;
     onClose: () => void;
   } = $props();
@@ -50,6 +59,15 @@
     if (dialogEl) dialogEl.returnValue = '';
     confirmingDeleteId = null;
     onClose();
+  }
+
+  async function handleShare(tpl: BoardTemplate, input: HTMLInputElement) {
+    try {
+      await onShare(tpl, input.checked);
+    } finally {
+      // Shows what is saved, also if the change failed
+      input.checked = templates.find((t) => t.id === tpl.id)?.isShared ?? false;
+    }
   }
 
   async function handleDelete(tpl: BoardTemplate) {
@@ -123,8 +141,26 @@
                     <span class="text-xs text-[var(--text-muted)] italic">Empty (0 columns)</span>
                   {/if}
                 </div>
+                {#if tpl.owner}
+                  <p class="mt-2 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                    <Users class="h-3.5 w-3.5 shrink-0" />
+                    Made available by {personName(tpl.owner)}
+                  </p>
+                {:else if canShare || tpl.isShared}
+                  <label
+                    class="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={tpl.isShared}
+                      onchange={(e) => handleShare(tpl, e.currentTarget)}
+                      class="h-3.5 w-3.5 rounded border-[var(--border)]"
+                    />
+                    Available to everyone<span class="sr-only">: {tpl.name}</span>
+                  </label>
+                {/if}
               </div>
-              {#if confirmingDeleteId !== tpl.id}
+              {#if confirmingDeleteId !== tpl.id && (!tpl.owner || isAdmin)}
                 <button
                   type="button"
                   disabled={deletingId === tpl.id}
@@ -142,7 +178,9 @@
                 class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5"
               >
                 <p class="text-xs font-medium text-[var(--text-primary)]">
-                  Delete template “{tpl.name}”? Existing boards are not affected.
+                  Delete template “{tpl.name}”{tpl.owner
+                    ? ` by ${personName(tpl.owner)}`
+                    : ''}{tpl.isShared ? ' for everyone' : ''}? Existing boards are not affected.
                 </p>
                 <div class="flex items-center gap-1.5">
                   <button

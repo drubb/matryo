@@ -1199,6 +1199,63 @@ async function runUploadAndBrowserTests() {
       await context.close();
     });
 
+    await test('templates can be made available to everyone and taken back', async () => {
+      const login = await fetch(`${srv.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({ username: 'guest', password: PASS }),
+      });
+      const [name, value] = login.headers.getSetCookie()[0].split(';')[0].split('=');
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Workflow',
+      });
+      const context = await browser.createBrowserContext();
+      const guest = await context.newPage();
+      guest.setDefaultTimeout(10_000);
+      guest.on('pageerror', (err) => pageErrors.push(err.message));
+      await guest.setViewport({ width: 1280, height: 800 });
+      await guest.setCookie({ name, value, url: srv.origin });
+      await guest.goto(srv.origin, { waitUntil: 'networkidle2' });
+      const offered = (p, isOffered) =>
+        p.waitForFunction(
+          (isOffered) =>
+            [...document.querySelectorAll('select[aria-label="Board template"] optgroup option')]
+              .map((o) => o.textContent)
+              .some((t) => t.startsWith('Workflow by ')) === isOffered,
+          {},
+          isOffered,
+        );
+      await guest.click('button[title="Add entry"]');
+      await guest.click('button[aria-pressed][title="Board"]');
+      await guest.waitForSelector('select[aria-label="Board template"]');
+
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      await page.click('button[title="Save board as template"]');
+      await page.waitForSelector('dialog[open] input[aria-describedby="template-shared-hint"]');
+      await page.click('dialog[open] input[aria-describedby="template-shared-hint"]');
+      await page.click('dialog[open] button[type="submit"]');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await offered(guest, true);
+
+      // Others can see it in the list, but neither change nor delete it
+      await guest.click('button[title="Manage board templates"]');
+      await guest.waitForFunction(() =>
+        document.querySelector('dialog[open]')?.textContent?.includes('Made available by'),
+      );
+      assert.equal(await guest.$('button[aria-label="Delete template Workflow"]'), null);
+      await guest.keyboard.press('Escape');
+      await guest.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      await page.click('button[title="Manage board templates"]');
+      await page.waitForSelector('dialog[open] input[type="checkbox"]:checked');
+      await page.click('dialog[open] input[type="checkbox"]:checked');
+      await offered(guest, false);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await context.close();
+    });
+
     await test('F8: deleting the currently viewed board navigates to parent instead of 404', async () => {
       await page.goto(`${srv.origin}/boards/${subBoard.id}`, { waitUntil: 'networkidle2' });
       await collectCsp();

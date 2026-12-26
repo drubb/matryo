@@ -2,6 +2,7 @@
   import { Columns3, Layers, LayoutGrid, X } from '@lucide/svelte';
   import type { BoardTemplate } from '#lib/types.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
+  import TemplateOptions from './TemplateOptions.svelte';
 
   let {
     open = false,
@@ -170,12 +171,7 @@
             {#if !needsNonEmptyTemplate}
               <option value="">Empty board (no columns)</option>
             {/if}
-            {#each templates as tpl (tpl.id)}
-              <option value={tpl.id} disabled={needsNonEmptyTemplate && tpl.columns.length === 0}>
-                {tpl.name} ({tpl.columns.length}
-                {tpl.columns.length === 1 ? 'column' : 'columns'})
-              </option>
-            {/each}
+            <TemplateOptions {templates} needsColumns={needsNonEmptyTemplate} />
           </select>
 
           {#if selectedTemplate && selectedTemplate.columns.length > 0}

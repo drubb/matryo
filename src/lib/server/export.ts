@@ -14,8 +14,9 @@ import {
 import { DomainError } from './errors.js';
 import { ownBoardsParams, ROOT_BOARD_ID, toApiId, VISIBLE_BOARDS, type Actor } from './access.js';
 import { withTransaction } from './db.js';
-import { notifyOwnBoards } from './events.js';
+import { notifyEveryone, notifyOwnBoards } from './events.js';
 import { getPublicSettings, updateSettings } from './settings.js';
+import { countSharedTemplates } from './templates.js';
 import { canReadUpload, registerUpload, syncEntryUploads } from './upload-access.js';
 import { renameUploadRefs, UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
 import { getUploadsDir } from './uploads.js';
@@ -401,6 +402,7 @@ export function applyWorkspaceImport(
     // Entries and columns reference each other, so check foreign keys at commit instead.
     db.exec('PRAGMA defer_foreign_keys = ON;');
     notifyOwnBoards(db, actor);
+    if (countSharedTemplates(db, actor.id) > 0) notifyEveryone(db);
     db.prepare('DELETE FROM labels WHERE user_id = ?').run(actor.id);
     db.prepare('DELETE FROM templates WHERE user_id = ?').run(actor.id);
     db.prepare('DELETE FROM favorite_entries WHERE entry_id = ?').run(actor.rootBoardId);

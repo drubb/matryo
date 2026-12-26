@@ -20,6 +20,7 @@
   import { boardHref } from '#lib/board-state.svelte.js';
   import { onImageError } from '#lib/image-error.js';
   import { deriveEmbedUrl, stripQueryParams } from '#lib/url.js';
+  import TemplateOptions from './TemplateOptions.svelte';
 
   let {
     templates = [],
@@ -313,12 +314,7 @@
           class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)]"
         >
           <option value="">Empty board (no columns)</option>
-          {#each templates as tpl (tpl.id)}
-            <option value={tpl.id}>
-              {tpl.name} ({tpl.columns.length}
-              {tpl.columns.length === 1 ? 'column' : 'columns'})
-            </option>
-          {/each}
+          <TemplateOptions {templates} />
         </select>
         {#if selectedTemplate && selectedTemplate.columns.length > 0}
           <p class="mt-1 truncate px-0.5 text-xs text-[var(--text-muted)]">

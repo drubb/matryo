@@ -229,6 +229,12 @@ async function seedSampleData() {
     await send(`/api/entries/${teamCard.id}/comments`, 'POST', author, { body: 'A comment' });
   }
 
+  await send('/api/templates', 'POST', guestCookie, {
+    boardId: 'root',
+    name: 'For everyone',
+    isShared: true,
+  });
+
   return {
     sharedBoardId: sharedBoard.id,
     invitePath: invite.path,
@@ -391,6 +397,7 @@ async function main() {
         ['settings modal', 'Open settings'],
         ['labels modal', 'Manage labels'],
         ['templates modal', 'Manage board templates'],
+        ['save template modal', 'Save board as template'],
         ['trash modal', 'Restore deleted items'],
         ['users modal', 'Manage users'],
         ['archive modal', 'Show 1 archived entry'],

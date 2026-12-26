@@ -36,7 +36,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 ## Key Paths
 
 - `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints in its allowlist), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, and `/api/auth/{status,setup,login,invite,reset}` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 6), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 7), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
 - `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/events.ts` — Live updates (`/api/events`). `notifyEntry` announces a change to everyone who can see it, and `live.ts` in the browser reloads what is affected.
@@ -56,7 +56,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `links`, `markdown`, `organize`, `preview`, `sharing`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `links`, `markdown`, `organize`, `preview`, `sharing`, `templates`).
 
 ## Conventions & Gotchas
 

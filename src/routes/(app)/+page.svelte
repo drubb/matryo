@@ -10,4 +10,5 @@
   templates={data.templates}
   labels={data.labels}
   username={data.user.username}
+  hasOtherUsers={data.hasOtherUsers}
 />

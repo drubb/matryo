@@ -3,10 +3,11 @@ import type { UserAccount, UserRole } from '#lib/types.js';
 import { createSession } from './auth.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
-import { closeStreams, notifyOwnBoards } from './events.js';
+import { closeStreams, notifyEveryone, notifyOwnBoards } from './events.js';
 import { consumeLink, findLink } from './links.js';
 import { countSharedBoards } from './members.js';
 import { hashPassword } from './password.js';
+import { countSharedTemplates } from './templates.js';
 import { insertUser } from './workspace.js';
 
 interface UserRow {
@@ -27,6 +28,7 @@ function mapUser(db: DatabaseSync, row: UserRow): UserAccount {
     role: row.role,
     disabled: row.disabled_at !== null,
     sharedBoards: countSharedBoards(db, { id: row.id, rootBoardId: row.root_board_id }),
+    sharedTemplates: countSharedTemplates(db, row.id),
     createdAt: row.created_at,
   };
 }
@@ -84,6 +86,7 @@ export function deleteUser(db: DatabaseSync, id: number): void {
     const user = getUserRow(db, id);
     assertOtherAdmin(db, user);
     notifyOwnBoards(db, { id, rootBoardId: user.root_board_id });
+    if (countSharedTemplates(db, id) > 0) notifyEveryone(db);
     db.prepare('DELETE FROM users WHERE id = ?').run(id);
     closeStreams(id);
     db.prepare('DELETE FROM entries WHERE id = ?').run(user.root_board_id);

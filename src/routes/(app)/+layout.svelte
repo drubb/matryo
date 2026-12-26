@@ -46,6 +46,7 @@
     trashCount: number;
     settings: AppSettings;
     sharedBoardCount: number;
+    hasOtherUsers: boolean;
     apiTokenStatus: { hasToken: boolean; createdAt: string | null };
   };
 
@@ -160,6 +161,24 @@
       await invalidateAll();
     } catch (err) {
       toasts.showError(err, 'Failed to delete template');
+    }
+  }
+
+  async function shareTemplate(template: BoardTemplate, isShared: boolean) {
+    try {
+      await apiRequest(`/api/templates/${template.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isShared }),
+      });
+      toasts.show(
+        isShared
+          ? `Everyone can use “${template.name}” now`
+          : `Only you can use “${template.name}” now`,
+        'success',
+      );
+      await invalidateAll();
+    } catch (err) {
+      toasts.showError(err, 'Failed to update template');
     }
   }
 
@@ -362,6 +381,9 @@
 <TemplatesModal
   open={openPanel === 'templates'}
   templates={data.templates}
+  canShare={data.hasOtherUsers}
+  isAdmin={data.user.role === 'admin'}
+  onShare={shareTemplate}
   onDelete={deleteTemplate}
   onClose={() => (openPanel = null)}
 />
@@ -380,6 +402,7 @@
   username={data.user.username}
   displayName={data.user.displayName}
   sharedBoardCount={data.sharedBoardCount}
+  sharedTemplateCount={data.templates.filter((t) => t.isShared && !t.owner).length}
   apiTokenStatus={data.apiTokenStatus}
   onSave={saveSettings}
   onAccountUpdated={async () => {

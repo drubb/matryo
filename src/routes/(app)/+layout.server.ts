@@ -4,7 +4,7 @@ import { getDb } from '#lib/server/db.js';
 import { getBoardTree, listFavorites } from '#lib/server/boards.js';
 import { listLabels } from '#lib/server/labels.js';
 import { liveVersion } from '#lib/server/events.js';
-import { countSharedBoards } from '#lib/server/members.js';
+import { countSharedBoards, listPeople } from '#lib/server/members.js';
 import { countTrash } from '#lib/server/trash.js';
 import { listTemplates } from '#lib/server/templates.js';
 import { getPublicSettings } from '#lib/server/settings.js';
@@ -26,6 +26,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
     labels: listLabels(db, user),
     trashCount: countTrash(db, user),
     sharedBoardCount: countSharedBoards(db, user),
+    hasOtherUsers: listPeople(db, user).length > 0,
     settings: getPublicSettings(db, user),
     apiTokenStatus: getApiTokenStatus(db, user.id),
   };

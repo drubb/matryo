@@ -24,6 +24,7 @@
     username: currentUsername,
     displayName: currentDisplayName,
     sharedBoardCount,
+    sharedTemplateCount,
     apiTokenStatus = { hasToken: false, createdAt: null },
     onSave,
     onAccountUpdated,
@@ -35,6 +36,7 @@
     username: string;
     displayName: string;
     sharedBoardCount: number;
+    sharedTemplateCount: number;
     apiTokenStatus?: { hasToken: boolean; createdAt: string | null };
     onSave: (payload: {
       fontSize?: FontSizePreference;
@@ -817,6 +819,13 @@
               <strong>{pendingImport.filename}</strong> ({pendingImport.counts})? Your account
               credentials and API token will not be changed.
             </p>
+            {#if sharedTemplateCount > 0}
+              <p class="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">
+                You offer {sharedTemplateCount}
+                {sharedTemplateCount === 1 ? 'template' : 'templates'} to everyone. Imported templates
+                are private until you make them available again.
+              </p>
+            {/if}
             {#if sharedBoardCount > 0}
               <p class="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">
                 You share {sharedBoardCount}

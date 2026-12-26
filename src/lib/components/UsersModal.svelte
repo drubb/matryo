@@ -234,6 +234,10 @@
                     ? 'One of these boards is shared and disappears'
                     : `${user.sharedBoards} of these boards are shared and disappear`} for everyone.
                 {/if}
+                {#if user.sharedTemplates > 0}
+                  Nobody can use the {user.sharedTemplates === 1 ? 'template' : 'templates'} they offer
+                  to everyone anymore.
+                {/if}
                 This cannot be undone. Disabling the account keeps everything.
               </p>
               <div class="flex justify-end gap-2">

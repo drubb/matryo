@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 6;
+export const LATEST_SCHEMA_VERSION = 7;
 
 let singleton: DatabaseSync | null = null;
 
@@ -436,6 +436,16 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         CREATE INDEX idx_activity_subject ON activity(subject_id);
         CREATE INDEX idx_activity_user ON activity(user_id);
         PRAGMA user_version = 6;
+      `);
+    });
+  }
+
+  // Migration v7: templates for everyone
+  if (getSchemaVersion(db) < 7) {
+    withTransaction(db, () => {
+      db.exec(`
+        ALTER TABLE templates ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 7;
       `);
     });
   }

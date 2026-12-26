@@ -10,7 +10,7 @@ A self-hosted **nested Kanban** workspace for one person or several, each with t
 - **Collection** — A columnless grid view for organizing items, links, or nested boards without workflow stages. You can convert between a board and a collection at any time.
 - **Card** — A rich note with a title and Markdown body supporting syntax-highlighted code blocks (`highlight.js`), Mermaid diagrams, tables, checklists, and pasted/uploaded images.
 - **Link** — A bookmark card with automatic metadata fetching (built-in YouTube/Vimeo oEmbed and Open Graph tags), inline YouTube/Vimeo video playback, duplicate-link detection, optional query-parameter stripping, and the site's icon when no preview image is available. Preview images and icons are stored locally.
-- **Template** — Save any board's column structure (names and order) as a reusable template for new boards or collection-to-board conversions.
+- **Template** — Save any board's column structure (names and order) as a reusable template for new boards or collection-to-board conversions. Templates are private unless you make them available to everyone.
 - **Favorites** — Pin boards, collections, columns, cards, or links for quick access in the sidebar.
 
 ## Features
@@ -134,6 +134,12 @@ Open a board and click **Share** to give other users access to it and everything
 - Labels belong to the owner. Editors can assign the ones that are already used on the boards they can see.
 - Moving something to a board of another user makes that user the owner. Matryo asks before it does that.
 
+### Templates for everyone
+
+Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can take it back, and only you or an admin can delete it. Boards that were made from it stay as they are.
+
+The option appears as soon as there is a second account. Imported templates are private, so an import of your own export takes back what you offered before.
+
 ### Working together
 
 Shared boards offer a few things that private boards leave out:
@@ -152,6 +158,10 @@ Live updates use a connection that stays open (server-sent events at `/api/event
 **Limits of privacy:** the app shows boards only to their owner and the people they are shared with, and admins are no exception. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
 
 An export or import covers only your own boards, including comments with the names of their authors. Imported comments of other people keep the name but are not linked to an account. An import replaces them, so other people lose access to boards you shared. `pnpm backup` and the automatic copies contain the data of all accounts.
+
+### Upgrading to schema version 7
+
+- Adds templates for everyone. Existing templates stay private. As with every schema change, a backup copy is saved first, and older versions cannot open the database afterwards.
 
 ### Upgrading to schema version 6
 

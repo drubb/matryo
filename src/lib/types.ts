@@ -52,6 +52,7 @@ export interface UserAccount extends CurrentUser {
   disabled: boolean;
   /** Number of this user's boards that other people can open. */
   sharedBoards: number;
+  sharedTemplates: number;
   createdAt: string;
 }
 
@@ -293,6 +294,10 @@ export interface BoardTemplate {
   name: string;
   description: string;
   columns: string[];
+  /** Whether all users can use the template. */
+  isShared: boolean;
+  /** Null on the user's own templates. */
+  owner: Person | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -406,7 +411,10 @@ export const createTemplateSchema = z.object({
   boardId: z.string().min(1, 'Board ID is required'),
   name: z.string().trim().min(1, 'Template name is required').max(120),
   description: z.string().max(1000).default(''),
+  isShared: z.boolean().default(false),
 });
+
+export const updateTemplateSchema = z.object({ isShared: z.boolean() });
 
 export const httpUrlSchema = z
   .string()

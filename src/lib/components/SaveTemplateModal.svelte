@@ -6,19 +6,23 @@
     open = false,
     boardTitle = '',
     columnTitles = [],
+    canShare,
     onSave,
     onClose,
   }: {
     open: boolean;
     boardTitle: string;
     columnTitles: string[];
-    onSave: (payload: { name: string; description: string }) => Promise<void>;
+    /** Whether there is anyone to offer the template to. */
+    canShare: boolean;
+    onSave: (payload: { name: string; description: string; isShared: boolean }) => Promise<void>;
     onClose: () => void;
   } = $props();
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let name = $state('');
   let description = $state('');
+  let isShared = $state(false);
   let saving = $state(false);
   let error = $state('');
   const headingId = `save-template-title-${Math.random().toString(36).slice(2, 9)}`;
@@ -41,6 +45,7 @@
         wasOpen = true;
         name = boardTitle;
         description = '';
+        isShared = false;
         error = '';
         saving = false;
       }
@@ -66,7 +71,7 @@
     saving = true;
     error = '';
     try {
-      await onSave({ name: cleanName, description });
+      await onSave({ name: cleanName, description, isShared });
       dialogEl?.close();
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to save template';
@@ -169,6 +174,26 @@
           Only column names and order are saved — cards and nested boards are not copied.
         </p>
       </div>
+
+      {#if canShare}
+        <div>
+          <label
+            class="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]"
+          >
+            <input
+              type="checkbox"
+              bind:checked={isShared}
+              aria-describedby="template-shared-hint"
+              class="h-3.5 w-3.5 rounded border-[var(--border)]"
+            />
+            Make available to everyone
+          </label>
+          <p id="template-shared-hint" class="mt-1 text-xs text-[var(--text-muted)]">
+            All users can see it and use it for their boards. The board itself stays as private as
+            it is.
+          </p>
+        </div>
+      {/if}
 
       {#if error}
         <p

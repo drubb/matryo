@@ -120,6 +120,8 @@ const ENDPOINTS: Record<string, Endpoint> = {
     body: { name: 'x', boardId: 'ALICE_BOARD' },
     shared: [201, 201],
   },
+  // Taken back here, since a template for everyone is no secret. The test for those is further down.
+  'PATCH /api/templates/[id]': { scope: 'item', body: { isShared: false }, shared: PRIVATE },
   'DELETE /api/templates/[id]': { scope: 'item', shared: PRIVATE },
   'DELETE /api/trash/[id]': { scope: 'item', shared: PRIVATE },
   'POST /api/trash/[id]/restore': { scope: 'item', shared: PRIVATE },
@@ -446,6 +448,49 @@ describe('access to every endpoint', () => {
     }
     await json('bob', 'DELETE', '/api/trash');
     expect(aliceData()).toBe(before);
+  });
+
+  it('offers templates to everyone until their owner or an admin takes them back', async () => {
+    const f = await createFixture();
+    const url = `/api/templates/${f.template}`;
+    const lists = async (who: Who) =>
+      (await request(who, 'GET', '/api/templates')).text.includes(f.template);
+    const home = await json<{ columns: Array<{ id: string }> }>('bob', 'GET', '/api/boards/root');
+    const use = () =>
+      request('bob', 'POST', `/api/columns/${home.columns[0].id}/entries`, {
+        type: 'board',
+        title: 'x',
+        templateId: f.template,
+      });
+    expect([await lists('bob'), await lists('admin'), (await use()).status]).toEqual([
+      false,
+      false,
+      404,
+    ]);
+
+    await json('alice', 'PATCH', url, { isShared: true });
+    expect([await lists('bob'), await lists('admin'), (await use()).status]).toEqual([
+      true,
+      true,
+      201,
+    ]);
+    const before = aliceData();
+    for (const who of ['bob', 'admin'] as const) {
+      expect((await request(who, 'PATCH', url, { isShared: false })).status, who).toBe(403);
+    }
+    expect((await request('bob', 'DELETE', url)).status).toBe(403);
+    expect((await request('bobToken', 'GET', '/api/templates')).status).toBe(403);
+    // Neither the board it came from nor an export of somebody else is part of the offer
+    expect((await request('bob', 'GET', `/api/boards/${f.board}`)).status).toBe(404);
+    expect((await request('bob', 'GET', '/api/export')).text).not.toContain('secret');
+    expect(aliceData()).toBe(before);
+
+    await json('alice', 'PATCH', url, { isShared: false });
+    expect([await lists('bob'), (await use()).status]).toEqual([false, 404]);
+    expect((await request('admin', 'DELETE', url)).status).toBe(404);
+    await json('alice', 'PATCH', url, { isShared: true });
+    await json('admin', 'DELETE', url);
+    expect([await lists('alice'), await lists('bob')]).toEqual([false, false]);
   });
 
   it('limits API tokens to the extension endpoints and to their user', async () => {

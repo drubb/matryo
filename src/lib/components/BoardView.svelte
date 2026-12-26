@@ -45,12 +45,14 @@
     templates = [],
     labels: ownLabels,
     username,
+    hasOtherUsers,
   }: {
     initialDetail: BoardDetail;
     boardTree: BoardTreeNode[];
     templates?: BoardTemplate[];
     labels: Label[];
     username: string;
+    hasOtherUsers: boolean;
   } = $props();
 
   const boardState = new BoardState(() => initialDetail);
@@ -279,7 +281,7 @@
     });
   }
 
-  async function saveTemplate(payload: { name: string; description: string }) {
+  async function saveTemplate(payload: { name: string; description: string; isShared: boolean }) {
     const saved = await apiRequest<BoardTemplate>('/api/templates', {
       method: 'POST',
       body: JSON.stringify({ boardId: board.id, ...payload }),
@@ -525,6 +527,7 @@
   open={saveTemplateOpen}
   boardTitle={board.title}
   columnTitles={columns.map((c) => c.title)}
+  canShare={hasOtherUsers}
   onSave={saveTemplate}
   onClose={() => (saveTemplateOpen = false)}
 />
