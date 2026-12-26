@@ -1,0 +1,58 @@
+name: Bug report
+description: Something does not work as it should
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please [report security problems privately](https://github.com/drubb/matryo/security/advisories/new), not here.
+
+        Issues are public. Remove private data such as passwords, tokens, and the content of your boards from texts and screenshots.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: Also say what you expected instead. You can add screenshots.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a board
+        2. Click ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Matryo version
+      description: 'With Docker, run `docker exec matryo node -p "require(''./package.json'').version"`. Otherwise, see `version` in `package.json`. If you cannot look it up, write "unknown".'
+      placeholder: 2.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation
+      options:
+        - Docker
+        - Coolify
+        - Node.js without Docker
+        - Other
+        - I use an instance that someone else runs
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 150 on Android
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages
+      description: From the server log (`docker logs matryo`) or the browser console. The server log can contain a setup code, which you should remove.
+      render: text

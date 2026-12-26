@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://github.com/drubb/matryo/discussions/new?category=q-a
+    about: Ask how something works or get help with your installation
+  - name: Security problem
+    url: https://github.com/drubb/matryo/security/advisories/new
+    about: Report it privately, so that only the maintainers can see it

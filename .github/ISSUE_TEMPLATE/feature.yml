@@ -1,0 +1,27 @@
+name: Feature request
+description: An idea for something new or better
+type: Feature
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a look at the [roadmap](https://github.com/drubb/matryo/blob/main/docs/roadmap.md) first. If your idea is on it and has an issue, add a comment or a thumbs-up there.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem?
+      description: What do you want to do, and what makes it hard or impossible?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Describe how it could work. A rough idea is enough.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you do it so far?
+      description: Workarounds, or other apps that solve this well
