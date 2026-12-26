@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { EntryType, TrashItem } from '#lib/types.js';
+import { personName } from '#lib/people.js';
 import { canAccess, toApiId, type Actor } from './access.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
@@ -21,6 +22,8 @@ interface TrashPayload {
   entryUploads?: Array<{ entry_id: string; filename: string }>;
   favoriteEntries?: Array<{ user_id: number; entry_id: string }>;
   favoriteColumns?: Array<{ user_id: number; column_id: string }>;
+  /** Absent in items from before boards could be shared. */
+  boardMembers?: Array<{ board_id: string; user_id: number; role: string; created_at: string }>;
 }
 
 interface RawTrashRow {
@@ -35,6 +38,7 @@ interface RawTrashRow {
   item_count: number;
   payload_json: string;
   deleted_at: string;
+  user_id: number;
 }
 
 function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string): TrashPayload {
@@ -77,6 +81,12 @@ function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string):
     user_id: number;
     column_id: string;
   }>;
+  const boardMembers = db
+    .prepare(
+      `${subtree} SELECT m.board_id, m.user_id, m.role, m.created_at
+       FROM board_members m JOIN subtree s ON s.id = m.board_id`,
+    )
+    .all(id) as unknown as TrashPayload['boardMembers'];
   return {
     rootId: id,
     entries,
@@ -85,16 +95,18 @@ function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string):
     entryUploads,
     favoriteEntries,
     favoriteColumns,
+    boardMembers,
   };
 }
 
 /**
- * Stores a restorable copy of an entry or column subtree in the owner's trash. Call inside the
- * deleting transaction. IDs are database IDs.
+ * Stores a restorable copy of an entry or column subtree in the owner's trash, whoever deletes it.
+ * Call inside the deleting transaction. IDs are database IDs.
  */
 export function moveToTrash(
   db: DatabaseSync,
   ownerId: number | null,
+  deletedBy: number,
   item: {
     kind: 'entry' | 'column';
     id: string;
@@ -109,12 +121,13 @@ export function moveToTrash(
   const payload = collectSubtree(db, item.kind, item.id);
   const trashId = crypto.randomUUID();
   db.prepare(
-    `INSERT INTO trash (id, user_id, kind, type, title, location, origin_board_id, origin_column_id,
+    `INSERT INTO trash (id, user_id, deleted_by, kind, type, title, location, origin_board_id, origin_column_id,
        origin_position, item_count, payload_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     trashId,
     ownerId,
+    deletedBy,
     item.kind,
     item.type,
     item.title,
@@ -131,10 +144,13 @@ export function moveToTrash(
 export function listTrash(db: DatabaseSync, actor: Actor): TrashItem[] {
   const rows = db
     .prepare(
-      `SELECT id, kind, type, title, location, item_count, deleted_at
-       FROM trash WHERE user_id = ? ORDER BY deleted_at DESC, rowid DESC`,
+      `SELECT t.id, t.type, t.title, t.location, t.item_count, t.deleted_at, u.username, u.display_name
+       FROM trash t LEFT JOIN users u ON u.id = t.deleted_by AND u.id != t.user_id
+       WHERE t.user_id = ? ORDER BY t.deleted_at DESC, t.rowid DESC`,
     )
-    .all(actor.id) as unknown as RawTrashRow[];
+    .all(actor.id) as unknown as Array<
+    RawTrashRow & { username: string | null; display_name: string }
+  >;
   return rows.map((r) => ({
     id: r.id,
     type: r.type,
@@ -142,6 +158,7 @@ export function listTrash(db: DatabaseSync, actor: Actor): TrashItem[] {
     location: r.location,
     itemCount: Number(r.item_count),
     deletedAt: r.deleted_at,
+    deletedBy: r.username && personName({ username: r.username, displayName: r.display_name }),
   }));
 }
 
@@ -170,15 +187,15 @@ function firstColumnOf(db: DatabaseSync, boardId: string): string | null {
   return row?.id ?? null;
 }
 
-function restoreFavorites(db: DatabaseSync, actor: Actor, payload: TrashPayload): void {
+function restoreFavorites(db: DatabaseSync, owner: Actor, payload: TrashPayload): void {
   // Older items store favorites on the rows themselves. They all belong to the first account.
   const marked = (rows: Row[]) => rows.filter((r) => r.is_favorite).map((r) => r.id as string);
   const entries =
     payload.favoriteEntries ??
-    marked(payload.entries).map((id) => ({ user_id: actor.id, entry_id: id }));
+    marked(payload.entries).map((id) => ({ user_id: owner.id, entry_id: id }));
   const columns =
     payload.favoriteColumns ??
-    marked(payload.columns).map((id) => ({ user_id: actor.id, column_id: id }));
+    marked(payload.columns).map((id) => ({ user_id: owner.id, column_id: id }));
   // Accounts may have been deleted since.
   const addEntry = db.prepare(
     `INSERT OR IGNORE INTO favorite_entries (user_id, entry_id)
@@ -194,7 +211,8 @@ function restoreFavorites(db: DatabaseSync, actor: Actor, payload: TrashPayload)
 
 /**
  * Restores a trashed item to its original place, falling back to the original board's
- * first column and then to Home when the original location no longer exists.
+ * first column and then to Home when the original location no longer exists. People who deleted
+ * something from a shared board can undo that, but only into the board it came from.
  */
 export function restoreFromTrash(
   db: DatabaseSync,
@@ -203,9 +221,13 @@ export function restoreFromTrash(
 ): { kind: 'entry' | 'column'; id: string; boardId: string; title: string } {
   return withTransaction(db, () => {
     const item = db
-      .prepare('SELECT * FROM trash WHERE id = ? AND user_id = ?')
-      .get(trashId, actor.id) as RawTrashRow | undefined;
+      .prepare('SELECT * FROM trash WHERE id = ? AND (user_id = ? OR deleted_by = ?)')
+      .get(trashId, actor.id, actor.id) as RawTrashRow | undefined;
     if (!item) throw new DomainError(404, 'This item is no longer in the trash');
+    const ownerRow = db
+      .prepare('SELECT root_board_id FROM users WHERE id = ?')
+      .get(item.user_id) as { root_board_id: string };
+    const owner: Actor = { id: item.user_id, rootBoardId: ownerRow.root_board_id };
     const payload = JSON.parse(item.payload_json) as TrashPayload;
 
     const entryExists = db.prepare('SELECT 1 AS hit FROM entries WHERE id = ?');
@@ -220,16 +242,18 @@ export function restoreFromTrash(
     // Entries and columns reference each other, so check foreign keys at commit instead.
     db.exec('PRAGMA defer_foreign_keys = ON;');
 
-    // The original board may be gone. An imported copy of it can also belong to someone else.
-    const originBoardId = canAccess(db, actor, item.origin_board_id, 'editor')
-      ? item.origin_board_id
-      : actor.rootBoardId;
+    // The original board may be gone, or belong to someone else by now.
+    const originBoardId =
+      canAccess(db, owner, item.origin_board_id, 'owner') &&
+      canAccess(db, actor, item.origin_board_id, 'editor')
+        ? item.origin_board_id
+        : owner.rootBoardId;
     let boardId: string;
     if (item.kind === 'column') {
       const originIsBoard = db
         .prepare(`SELECT 1 AS hit FROM entries WHERE id = ? AND type = 'board'`)
         .get(originBoardId);
-      boardId = originIsBoard ? originBoardId : actor.rootBoardId;
+      boardId = originIsBoard ? originBoardId : owner.rootBoardId;
       const column = payload.columns.find((c) => c.id === payload.rootId)!;
       column.board_id = boardId;
       db.prepare(
@@ -243,7 +267,7 @@ export function restoreFromTrash(
       const columnId =
         originColumn?.id ??
         firstColumnOf(db, originBoardId) ??
-        firstColumnOf(db, actor.rootBoardId);
+        firstColumnOf(db, owner.rootBoardId);
       if (!columnId) {
         throw new DomainError(400, 'Add a column to Home before restoring this item');
       }
@@ -262,14 +286,26 @@ export function restoreFromTrash(
         ).run(columnId, item.origin_position);
     }
 
+    if (!canAccess(db, actor, boardId, 'editor')) {
+      throw new DomainError(403, 'Only the owner of the board can restore this item now');
+    }
+
     for (const row of payload.columns) insertRow(db, 'columns', row);
     for (const row of payload.entries) insertRow(db, 'entries', row);
     const insertLabel = db.prepare(
       `INSERT OR IGNORE INTO entry_labels (entry_id, label_id)
        SELECT ?, id FROM labels WHERE id = ? AND user_id = ?`,
     );
-    for (const l of payload.entryLabels) insertLabel.run(l.entry_id, l.label_id, actor.id);
-    restoreFavorites(db, actor, payload);
+    for (const l of payload.entryLabels) insertLabel.run(l.entry_id, l.label_id, owner.id);
+    restoreFavorites(db, owner, payload);
+    // Accounts may have been deleted since.
+    const insertMember = db.prepare(
+      `INSERT INTO board_members (board_id, user_id, role, created_at)
+       SELECT ?, id, ?, ? FROM users WHERE id = ? AND id != ?`,
+    );
+    for (const m of payload.boardMembers ?? []) {
+      insertMember.run(m.board_id, m.role, m.created_at, m.user_id, owner.id);
+    }
 
     const uploads = Map.groupBy(payload.entryUploads ?? [], (u) => u.entry_id);
     for (const row of payload.entries) {
@@ -278,7 +314,7 @@ export function restoreFromTrash(
       }
       const id = row.id as string;
       const trusted = new Set((uploads.get(id) ?? []).map((u) => u.filename));
-      syncEntryUploads(db, actor, id, trusted);
+      syncEntryUploads(db, owner, id, trusted);
     }
 
     db.prepare('DELETE FROM trash WHERE id = ?').run(trashId);

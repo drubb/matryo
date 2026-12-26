@@ -17,11 +17,13 @@
     EntrySummary,
     Label,
     LinkPreview,
+    Person,
     UpdateEntryPayload,
   } from '#lib/types.js';
   import { ApiError, apiRequest } from '#lib/api.js';
   import { collectMoveBoardOptions } from '#lib/dnd.js';
   import { onImageError } from '#lib/image-error.js';
+  import { personName } from '#lib/people.js';
   import { deriveEmbedUrl } from '#lib/url.js';
   import LabelPicker from './LabelPicker.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
@@ -35,6 +37,7 @@
     currentIndex = 0,
     localColumns = [],
     boardTree = [],
+    owner = null,
     labels,
     onSave,
     onArchive,
@@ -48,6 +51,8 @@
     currentIndex?: number;
     localColumns?: Array<{ id: string; title: string; itemCount: number }>;
     boardTree: BoardTreeNode[];
+    /** Owner of the board, if it belongs to somebody else. */
+    owner?: Person | null;
     labels: Label[];
     onSave: (patch: UpdateEntryPayload) => Promise<void>;
     onArchive?: (entry: EntrySummary, archived: boolean) => Promise<void>;
@@ -229,6 +234,7 @@
     collectMoveBoardOptions(
       boardTree,
       entry?.type === 'board' || entry?.type === 'collection' ? entry.id : null,
+      owner?.id,
     ),
   );
 
@@ -638,7 +644,12 @@
               class="rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
             />
           </div>
-          <LabelPicker {labels} bind:selected={labelIds} onLabelsChanged={() => invalidateAll()} />
+          <LabelPicker
+            {labels}
+            bind:selected={labelIds}
+            ownerName={owner && personName(owner)}
+            onLabelsChanged={() => invalidateAll()}
+          />
         </div>
 
         {#if !isRoot && !entry.archivedAt && entry.id !== currentBoardId && moveTargets.length > 0 && (moveTargets.length > 1 || localColumns.length > 1 || (currentColumnId && (localColumns.find((c) => c.id === currentColumnId)?.itemCount ?? 0) > 1))}

@@ -21,7 +21,7 @@ A self-hosted **nested Kanban** workspace for one person or several, each with t
 - **Safe editing** — If an entry was changed elsewhere while you were editing it, Matryo asks before anything is overwritten.
 - **Sidebar tree & filter** — Browse the full hierarchy with instant filtering across boards, columns, and favorites.
 - **Customizable appearance** — Switch between **System / Light / Dark** themes, **Small (100%) / Medium (110%) / Large (125%)** root font sizes, and **Minimal / Standard / Detailed** card layout densities, persisted server-side and in `localStorage` for flash-free loading.
-- **Several accounts** — Admins invite people with one-time links. Everyone gets their own Home, labels, templates, trash, and settings. Boards cannot be shared between accounts yet.
+- **Several accounts** — Admins invite people with one-time links. Everyone gets their own Home, labels, templates, trash, and settings. Any board or collection can be shared with other users, who can either view or edit it.
 - **Auth & API tokens** — Passwords hashed with Node's built-in **Argon2id** (`m=65536, t=3, p=1`), account management in Settings, and one revocable SHA-256-hashed **Auth Bearer Token** (`mtr_…`) per user for the companion browser extension. Tokens can only read boards, look up saved links, and create or update entries.
 - **Chrome Companion Extension** — Save the active tab straight from your browser DOM or batch-refresh missing link previews using your browser session. See [extension/README.md](extension/README.md).
 
@@ -116,9 +116,32 @@ node scripts/reset-password.mjs <username>                      # or: pnpm reset
 docker exec matryo node scripts/reset-password.mjs <username>   # in Docker
 ```
 
-**Limits of privacy:** the app shows nobody the boards of other accounts, not even admins. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
+### Sharing boards
 
-An export or import covers only your own boards. `pnpm backup` and the automatic copies contain the data of all accounts.
+Open a board and click **Share** to give other users access to it and everything inside it. Home itself cannot be shared.
+
+| Access   | Allows                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Can view | Open boards, cards, links, and the archive, and mark favorites                                                                      |
+| Can edit | Also create, change, move, and delete everything inside the board, but not move, archive, or delete the shared board itself         |
+| Owner    | Also share the board, take away access, and move items out of it. Boards belong to the user whose Home they are in, never to admins |
+
+- Shared boards appear under **Shared with me** in the sidebar and in the browser extension. You can leave them at any time.
+- Access given on a nested board adds to the access from the boards around it. It can be raised there, but not reduced.
+- Everyone with access can see who else has it. To share boards, all signed-in users can see the names of the active accounts.
+- Deleted items go to the trash of the owner. Whoever deleted them can undo that right away, and restored boards are shared again as before.
+- Labels belong to the owner. Editors can assign the ones that are already used on the boards they can see.
+- Moving something to a board of another user makes that user the owner. Matryo asks before it does that.
+
+### Privacy and backups
+
+**Limits of privacy:** the app shows boards only to their owner and the people they are shared with, and admins are no exception. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
+
+An export or import covers only your own boards. An import replaces them, so other people lose access to boards you shared. `pnpm backup` and the automatic copies contain the data of all accounts.
+
+### Upgrading to schema version 5
+
+- Adds what shared boards need to the trash. As with every schema change, a backup copy is saved first, and older versions cannot open the database afterwards.
 
 ### Upgrading to schema version 4
 

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
+  BoardAccess,
   BoardDetail,
   BoardTreeColumn,
   BoardTreeNode,
@@ -12,14 +13,19 @@ import type {
   EntrySummary,
   EntryType,
   FavoriteItem,
+  MemberRole,
+  Person,
   SearchResult,
 } from '#lib/types.js';
 import {
+  accessTo,
+  canManage,
   entryPointIds,
-  ownBoardsParams,
   ownerIdOf,
+  ownerOf,
   requireColumn,
   requireEntry,
+  requireManage,
   ROOT_BOARD_ID,
   toApiId,
   VISIBLE_BOARDS,
@@ -31,7 +37,8 @@ import { isAllowedEmbedUrl } from '#lib/types.js';
 import { summarizeMarkdown } from '#lib/markdown-summary.js';
 import { stripQueryParams } from '#lib/url.js';
 import { DomainError } from './errors.js';
-import { setEntryLabels } from './labels.js';
+import { listSharedLabels, setEntryLabels } from './labels.js';
+import { describeTransfer, getPerson, transferToOwner } from './members.js';
 import { moveToTrash } from './trash.js';
 import { syncEntryUploads } from './upload-access.js';
 import { DEFAULT_COLUMNS } from './workspace.js';
@@ -58,6 +65,7 @@ interface RawEntryRow {
   updated_at: string;
   card_count?: number;
   board_count?: number;
+  is_shared?: number;
 }
 
 interface RawColumnRow {
@@ -99,6 +107,7 @@ function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
   if (isContainerType(row.type)) {
     base.cardCount = Number(row.card_count ?? 0);
     base.boardCount = Number(row.board_count ?? 0);
+    base.isShared = Boolean(row.is_shared);
   }
   return base;
 }
@@ -116,7 +125,8 @@ const ENTRY_SELECT = `SELECT
      AND child.type IN ('card', 'link')) AS card_count,
   (SELECT COUNT(*) FROM entries child JOIN columns cc ON cc.id = child.column_id
    WHERE cc.board_id = e.id AND child.archived_at IS NULL
-     AND child.type IN ('board', 'collection')) AS board_count
+     AND child.type IN ('board', 'collection')) AS board_count,
+  EXISTS (SELECT 1 FROM board_members m WHERE m.board_id = e.id) AS is_shared
 FROM entries e`;
 
 const COLUMN_SELECT = `SELECT
@@ -370,6 +380,8 @@ export function getBoardDetail(
   }
 
   const columns = colRows.map((c) => mapColumn(actor, c, byColumn.get(c.id)));
+  const access = accessTo(db, actor, boardId)!;
+  const ownerId = access === 'owner' ? null : ownerIdOf(db, boardId);
 
   return {
     board: {
@@ -379,10 +391,17 @@ export function getBoardDetail(
     breadcrumbs: getBreadcrumbs(db, actor, boardId),
     columns,
     archivedCount: Number(archived.n),
+    access,
+    canManage: canManage(db, actor, boardId),
+    owner: ownerId === null ? null : getPerson(db, ownerId),
+    labels: ownerId === null ? null : listSharedLabels(db, actor, ownerId),
   };
 }
 
-/** Returns the user's own boards, starting at Home. */
+/**
+ * Returns the user's Home, followed by the boards other people share with them. A shared board
+ * inside another one the user can see is part of that tree instead of a root of its own.
+ */
 export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
   const boardRows = db
     .prepare(
@@ -394,14 +413,18 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
          c.board_id AS parent_board_id,
          e.title,
          COALESCE(c.position, 0) AS col_pos,
-         e.position
+         e.position,
+         m.role AS member_role,
+         c.board_id IN (SELECT id FROM visible_boards) AS parent_visible,
+         EXISTS (SELECT 1 FROM board_members s WHERE s.board_id = e.id) AS is_shared
        FROM entries e
        LEFT JOIN columns c ON c.id = e.column_id
+       LEFT JOIN board_members m ON m.board_id = e.id AND m.user_id = ?
        WHERE e.id IN (SELECT id FROM visible_boards)
          AND e.type IN ('board', 'collection') AND e.archived_at IS NULL
        ORDER BY col_pos ASC, e.position ASC, e.created_at ASC`,
     )
-    .all(...ownBoardsParams(actor)) as Array<{
+    .all(...visibleBoardsParams(actor), actor.id) as Array<{
     id: string;
     type: 'board' | 'collection';
     parent_column_id: string | null;
@@ -409,6 +432,9 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
     title: string;
     col_pos: number;
     position: number;
+    member_role: MemberRole | null;
+    parent_visible: number | null;
+    is_shared: number;
   }>;
 
   const colRows = db
@@ -420,7 +446,7 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
        WHERE b.id IN (SELECT id FROM visible_boards) AND b.type = 'board'
        ORDER BY c.position ASC, c.created_at ASC`,
     )
-    .all(...ownBoardsParams(actor)) as Array<{
+    .all(...visibleBoardsParams(actor)) as Array<{
     id: string;
     board_id: string;
     title: string;
@@ -428,14 +454,22 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
   }>;
 
   const boardNodes = new Map<string, BoardTreeNode>();
+  const memberRoles = new Map<string, MemberRole | null>();
   for (const r of boardRows) {
-    boardNodes.set(toApiId(actor, r.id), {
-      id: toApiId(actor, r.id),
+    const apiId = toApiId(actor, r.id);
+    memberRoles.set(apiId, r.member_role);
+    boardNodes.set(apiId, {
+      id: apiId,
       type: r.type,
-      parentBoardId: r.parent_board_id && toApiId(actor, r.parent_board_id),
-      parentColumnId: r.parent_column_id,
+      parentBoardId:
+        r.parent_visible && r.parent_board_id ? toApiId(actor, r.parent_board_id) : null,
+      parentColumnId: r.parent_visible ? r.parent_column_id : null,
       title: r.title,
-      position: r.position,
+      position: r.parent_visible ? r.position : 0,
+      access: 'viewer',
+      canManage: false,
+      owner: null,
+      isShared: Boolean(r.is_shared),
       columns: [],
       children: [],
     });
@@ -457,19 +491,34 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
     }
   }
 
-  const roots: BoardTreeNode[] = [];
+  const shared: BoardTreeNode[] = [];
   for (const node of boardNodes.values()) {
     const parentBoard = node.parentBoardId ? boardNodes.get(node.parentBoardId) : undefined;
     if (parentBoard?.type === 'collection') {
       parentBoard.children.push(node);
     } else if (node.parentColumnId && colNodes.has(node.parentColumnId)) {
       colNodes.get(node.parentColumnId)!.boards.push(node);
-    } else if (node.id === ROOT_BOARD_ID) {
-      roots.push(node);
+    } else if (!node.parentBoardId && node.id !== ROOT_BOARD_ID && !isArchived(db, node.id)) {
+      shared.push(node);
     }
     // Anything else sits inside an archived board and stays hidden with it.
   }
-  return roots;
+
+  /** Access can be raised further down, but never reduced. */
+  const setAccess = (node: BoardTreeNode, inherited: BoardAccess | null, owner: Person | null) => {
+    const role = memberRoles.get(node.id) ?? 'viewer';
+    node.access = inherited === 'owner' || inherited === 'editor' ? inherited : role;
+    node.canManage = inherited === 'owner' || inherited === 'editor';
+    node.owner = owner;
+    const children = [...node.children, ...node.columns.flatMap((c) => c.boards)];
+    for (const child of children) setAccess(child, node.access, owner);
+  };
+  const home = boardNodes.get(ROOT_BOARD_ID)!;
+  setAccess(home, 'owner', null);
+  home.canManage = false;
+  for (const node of shared) setAccess(node, null, getPerson(db, ownerIdOf(db, node.id)!));
+  shared.sort((a, b) => a.title.localeCompare(b.title));
+  return [home, ...shared];
 }
 
 export function createColumn(
@@ -514,7 +563,9 @@ export function updateColumn(
   input: { title?: string; position?: number; isFavorite?: boolean },
 ): ColumnWithEntries {
   return withTransaction(db, () => {
-    const boardId = requireColumn(db, actor, columnId, 'editor');
+    // Favorites are personal, so everyone who sees the column can set them.
+    const changesColumn = input.title !== undefined || input.position !== undefined;
+    const boardId = requireColumn(db, actor, columnId, changesColumn ? 'editor' : 'viewer');
 
     if (input.title !== undefined) {
       db.prepare(`UPDATE columns SET title = ?, updated_at = datetime('now') WHERE id = ?`).run(
@@ -596,12 +647,13 @@ export function deleteColumn(db: DatabaseSync, actor: Actor, columnId: string): 
     if (col.board_type === 'collection') {
       throw new DomainError(400, 'Cannot delete a collection column');
     }
-    const trashId = moveToTrash(db, ownerIdOf(db, col.board_id), {
+    const owner = ownerOf(db, col.board_id)!;
+    const trashId = moveToTrash(db, owner.id, actor.id, {
       kind: 'column',
       id: columnId,
       type: 'column',
       title: col.title,
-      location: locationOf(db, actor, col.board_id, null),
+      location: locationOf(db, owner, col.board_id, null),
       boardId: col.board_id,
       columnId: null,
       position: col.position,
@@ -704,15 +756,19 @@ export function updateEntry(
     labelIds?: string[];
     archived?: boolean;
     expectedRevision?: number;
+    transferOwnership?: boolean;
   },
 ): EntrySummary {
   return withTransaction(db, () => {
-    const entryId = requireEntry(db, actor, apiEntryId, 'editor');
+    // Favorites are personal, so everyone who sees the entry can set them.
+    const { isFavorite, expectedRevision, ...shared } = input;
+    const changesEntry = Object.values(shared).some((value) => value !== undefined);
+    const entryId = requireEntry(db, actor, apiEntryId, changesEntry ? 'editor' : 'viewer');
     const entry = db
       .prepare('SELECT * FROM entries WHERE id = ?')
       .get(entryId) as unknown as RawEntryRow;
 
-    if (input.expectedRevision !== undefined && input.expectedRevision !== entry.revision) {
+    if (expectedRevision !== undefined && expectedRevision !== entry.revision) {
       throw new DomainError(
         409,
         'This entry was changed somewhere else in the meantime. Reload it before saving again.',
@@ -756,9 +812,9 @@ export function updateEntry(
     }
 
     // Favorites and the archive are organization, not content, so they leave the revision alone.
-    if (input.isFavorite !== undefined) {
+    if (isFavorite !== undefined) {
       db.prepare(
-        input.isFavorite
+        isFavorite
           ? 'INSERT OR IGNORE INTO favorite_entries (user_id, entry_id) VALUES (?, ?)'
           : 'DELETE FROM favorite_entries WHERE user_id = ? AND entry_id = ?',
       ).run(actor.id, entryId);
@@ -768,6 +824,7 @@ export function updateEntry(
       if (!entry.column_id) {
         throw new DomainError(400, 'The root board cannot be archived');
       }
+      requireManage(db, actor, entryId);
       if (input.archived) {
         db.prepare(`UPDATE entries SET archived_at = datetime('now') WHERE id = ?`).run(entryId);
       } else {
@@ -794,6 +851,7 @@ export function updateEntry(
       if (!entry.column_id) {
         throw new DomainError(400, 'The root board cannot be moved');
       }
+      requireManage(db, actor, entryId);
       if (input.archived ?? Boolean(entry.archived_at)) {
         throw new DomainError(400, 'Restore this entry from the archive before moving it');
       }
@@ -844,13 +902,20 @@ export function updateEntry(
       }
 
       const oldColumnId = entry.column_id;
-      // Labels, trash and access all depend on the owner, so a change needs more than a new column.
-      if (ownerIdOf(db, destBoardId) !== ownerIdOf(db, entryId)) {
-        throw new DomainError(403, 'Items cannot be moved to boards of another user');
+      const newOwnerId = ownerIdOf(db, destBoardId)!;
+      const ownerId = ownerIdOf(db, entryId);
+      if (newOwnerId !== ownerId) {
+        if (ownerId !== actor.id) {
+          throw new DomainError(403, 'Only the owner can move items out of a shared board');
+        }
+        if (!input.transferOwnership) {
+          throw new DomainError(428, describeTransfer(db, entryId, newOwnerId));
+        }
       }
       if (oldColumnId !== destColumnId) {
         db.prepare(`UPDATE entries SET column_id = ? WHERE id = ?`).run(destColumnId, entryId);
       }
+      if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
 
       const siblings = db
         .prepare(
@@ -1286,6 +1351,7 @@ export function deleteEntry(db: DatabaseSync, actor: Actor, apiEntryId: string):
     if (entryId === actor.rootBoardId) {
       throw new DomainError(400, 'The root board cannot be deleted');
     }
+    requireManage(db, actor, entryId);
     const entry = db
       .prepare(
         `SELECT e.type, e.title, e.position, e.column_id, c.board_id, c.title AS column_title
@@ -1305,12 +1371,13 @@ export function deleteEntry(db: DatabaseSync, actor: Actor, apiEntryId: string):
     if (!entry) {
       throw new DomainError(404, 'Entry not found');
     }
-    const trashId = moveToTrash(db, ownerIdOf(db, entryId), {
+    const owner = ownerOf(db, entryId)!;
+    const trashId = moveToTrash(db, owner.id, actor.id, {
       kind: 'entry',
       id: entryId,
       type: entry.type,
       title: entry.title,
-      location: locationOf(db, actor, entry.board_id, entry.column_title),
+      location: locationOf(db, owner, entry.board_id, entry.column_title),
       boardId: entry.board_id,
       columnId: entry.column_id,
       position: entry.position,

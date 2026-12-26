@@ -59,6 +59,11 @@
 
   let panels = $derived(ALL_PANELS.filter((panel) => panel.id !== 'users' || showUsers));
 
+  let trees = $derived([
+    { title: 'Boards', nodes: filteredTree.filter((n) => !n.owner) },
+    { title: 'Shared with me', nodes: filteredTree.filter((n) => n.owner) },
+  ]);
+
   function searchResultHref(item: SearchResult): string {
     return isContainerType(item.type)
       ? boardHref(item.id)
@@ -191,32 +196,40 @@
     </div>
   {/if}
 
-  <p class="mb-2 px-2 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-    Boards
-  </p>
-  {#if filteredTree.length > 0}
-    <SidebarTree
-      nodes={filteredTree}
-      rootTree={boardTree}
-      {activeBoardId}
-      {ancestorIds}
-      forceExpand={isFiltering}
-      dropTarget={isFiltering ? null : drag.sidebarDropTarget}
-      keyboardDragId={drag.active?.id ?? null}
-      keyboardDragKind={drag.active?.kind ?? null}
-      onSetDropTarget={(target) => (drag.sidebarDropTarget = target)}
-      onDrop={drag.handleDrop}
-      onToggleKeyboardDragBoard={(node) => {
-        onNavigate();
-        drag.startBoard(node);
-      }}
-      onToggleKeyboardDragColumn={(column) => {
-        onNavigate();
-        drag.startColumn(column);
-      }}
-      {onNavigate}
-    />
-  {:else}
+  {#each trees as { title, nodes } (title)}
+    {#if nodes.length > 0}
+      <div class="mb-4">
+        <p
+          class="mb-2 px-2 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+        >
+          {title}
+        </p>
+        <SidebarTree
+          {nodes}
+          label={title}
+          rootTree={boardTree}
+          {activeBoardId}
+          {ancestorIds}
+          forceExpand={isFiltering}
+          dropTarget={isFiltering ? null : drag.sidebarDropTarget}
+          keyboardDragId={drag.active?.id ?? null}
+          keyboardDragKind={drag.active?.kind ?? null}
+          onSetDropTarget={(target) => (drag.sidebarDropTarget = target)}
+          onDrop={drag.handleDrop}
+          onToggleKeyboardDragBoard={(node) => {
+            onNavigate();
+            drag.startBoard(node);
+          }}
+          onToggleKeyboardDragColumn={(column) => {
+            onNavigate();
+            drag.startColumn(column);
+          }}
+          {onNavigate}
+        />
+      </div>
+    {/if}
+  {/each}
+  {#if filteredTree.length === 0}
     <p class="px-2 py-4 text-center text-sm text-[var(--text-muted)]">
       No matching boards or columns
     </p>

@@ -14,7 +14,8 @@
   }: {
     open: boolean;
     boardId: string;
-    onRestore: (entry: ArchivedEntry) => Promise<void>;
+    /** Left out for people who can only view the board. */
+    onRestore?: (entry: ArchivedEntry) => Promise<void>;
     onEdit: (entry: ArchivedEntry) => void;
     onClose: () => void;
   } = $props();
@@ -37,7 +38,7 @@
   async function restore(entry: ArchivedEntry) {
     error = '';
     try {
-      await onRestore(entry);
+      await onRestore?.(entry);
       entries = entries?.filter((e) => e.id !== entry.id) ?? null;
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to restore';
@@ -70,15 +71,15 @@
             >
               {entry.title}
             </button>
-            <button
-              type="button"
-              onclick={() => restore(entry)}
-              aria-label={`Restore ${entry.title}`}
-              class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-            >
-              <ArchiveRestore class="h-3 w-3" aria-hidden="true" />
-              Restore
-            </button>
+            {#if onRestore}<button
+                type="button"
+                onclick={() => restore(entry)}
+                aria-label={`Restore ${entry.title}`}
+                class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                <ArchiveRestore class="h-3 w-3" aria-hidden="true" />
+                Restore
+              </button>{/if}
           </li>
         {/each}
       </ul>

@@ -9,6 +9,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The user answered a question with "Cancel", so nothing went wrong. */
+export class CancelledError extends Error {}
+
 export async function apiRequest<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has('Content-Type')) {

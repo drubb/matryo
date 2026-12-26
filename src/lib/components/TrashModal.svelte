@@ -70,7 +70,7 @@
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium text-[var(--text-primary)]">{item.title}</p>
               <p class="truncate text-xs text-[var(--text-muted)]" title={item.location}>
-                {formatDeleted(item.deletedAt)} · {item.location}
+                {formatDeleted(item.deletedAt)}{item.deletedBy ? ` by ${item.deletedBy}` : ''} · {item.location}
                 {#if item.itemCount > 0}
                   · {item.itemCount} {item.itemCount === 1 ? 'item' : 'items'} inside
                 {/if}

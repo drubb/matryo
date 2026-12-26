@@ -171,7 +171,51 @@ async function seedSampleData() {
     }),
   });
 
+  // A board shared by somebody else, which the audited user can only view
+  const send = async (url, method, cookieValue, body) => {
+    const res = await fetch(`${ORIGIN}${url}`, {
+      method,
+      headers: { ...headers, Cookie: cookieValue },
+      body: body && JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`${method} ${url} failed: ${await res.text()}`);
+    return { res, data: await res.json() };
+  };
+  const { data: guestInvite } = await send('/api/admin/invites', 'POST', cookie, {});
+  const { res: joined } = await send('/api/auth/invite', 'POST', '', {
+    token: guestInvite.path.split('/').at(-1),
+    username: 'guest',
+    displayName: 'Guest Person',
+    password: PASS,
+  });
+  const guestCookie = joined.headers.getSetCookie()[0].split(';')[0];
+  const { data: guestHome } = await send('/api/boards/root', 'GET', guestCookie);
+  const { data: sharedBoard } = await send(
+    `/api/columns/${guestHome.columns[0].id}/entries`,
+    'POST',
+    guestCookie,
+    { type: 'board', title: 'Shared Board' },
+  );
+  const { data: shared } = await send(`/api/boards/${sharedBoard.id}`, 'GET', guestCookie);
+  await send(`/api/columns/${shared.columns[0].id}/entries`, 'POST', guestCookie, {
+    type: 'card',
+    title: 'Shared Card',
+    description: '- [x] done\n- [ ] open',
+  });
+  const { data: guestPeople } = await send('/api/users', 'GET', guestCookie);
+  await send(
+    `/api/boards/${sharedBoard.id}/members/${guestPeople.people[0].id}`,
+    'PUT',
+    guestCookie,
+    { role: 'viewer' },
+  );
+  const { data: ownPeople } = await send('/api/users', 'GET', cookie);
+  await send(`/api/boards/${subBoard.id}/members/${ownPeople.people[0].id}`, 'PUT', cookie, {
+    role: 'editor',
+  });
+
   return {
+    sharedBoardId: sharedBoard.id,
     invitePath: invite.path,
     cookie,
     cardTitle: card.title,
@@ -358,6 +402,28 @@ async function main() {
       }, theme);
       await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/boards/:id (${theme})`);
+
+      // 4b. Sharing: the dialog for owners, and a board of somebody else
+      await page.click('button[aria-label="Share with other people"]');
+      await page.waitForSelector('dialog[open] select[aria-label="Access of Guest Person"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `share modal (${theme})`);
+
+      await page.goto(`${ORIGIN}/boards/${seed.sharedBoardId}`, { waitUntil: 'networkidle0' });
+      await page.evaluate((t) => {
+        document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+      }, theme);
+      await new Promise((r) => setTimeout(r, 250));
+      totalViolations += await runAuditOnPage(page, pourBundle, `shared board (${theme})`);
+      await page.click('[id^="entry-"] button');
+      await page.waitForSelector('dialog[open] input[type="checkbox"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `card details (${theme})`);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await page.click('button[aria-label="Show who has access"]');
+      await page.waitForFunction(() =>
+        document.querySelector('dialog[open]')?.textContent?.includes('Leave board'),
+      );
+      totalViolations += await runAuditOnPage(page, pourBundle, `shared with modal (${theme})`);
 
       // 5. Collection grid
       await page.goto(`${ORIGIN}/boards/${seed.collectionId}`, { waitUntil: 'networkidle0' });

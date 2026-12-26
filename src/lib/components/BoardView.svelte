@@ -10,6 +10,7 @@
   import { boardHref, BoardState, isContainerType } from '#lib/board-state.svelte.js';
   import { KEYBOARD_DND_CONTEXT, type KeyboardDragController } from '#lib/dnd.js';
   import { toasts } from '#lib/toast.svelte.js';
+  import { personName } from '#lib/people.js';
   import type {
     BoardDetail,
     BoardTemplate,
@@ -30,19 +31,23 @@
   import ConvertModal from './ConvertModal.svelte';
   import CreateEntryForm from './CreateEntryForm.svelte';
   import EntryCard from './EntryCard.svelte';
+  import EntryDetailsModal from './EntryDetailsModal.svelte';
   import EntryModal from './EntryModal.svelte';
   import SaveTemplateModal from './SaveTemplateModal.svelte';
+  import ShareModal from './ShareModal.svelte';
 
   let {
     initialDetail,
     boardTree,
     templates = [],
-    labels,
+    labels: ownLabels,
+    username,
   }: {
     initialDetail: BoardDetail;
     boardTree: BoardTreeNode[];
     templates?: BoardTemplate[];
     labels: Label[];
+    username: string;
   } = $props();
 
   const boardState = new BoardState(() => initialDetail);
@@ -55,10 +60,15 @@
   let columns = $derived(boardState.columns);
   let collectionColumn = $derived(boardState.isCollection ? (columns[0] ?? null) : null);
   let allEntries = $derived(columns.flatMap((c) => c.entries));
+  let owner = $derived(initialDetail.owner);
+  let readOnly = $derived(initialDetail.access === 'viewer');
+  /** Entries carry labels of the board's owner. */
+  let labels = $derived(initialDetail.labels ?? ownLabels);
 
   let editingEntry = $state.raw<EntrySummary | null>(null);
   let saveTemplateOpen = $state(false);
   let archiveOpen = $state(false);
+  let shareOpen = $state(false);
   let convertTarget = $state.raw<{
     id: string;
     type: 'board' | 'collection';
@@ -73,6 +83,8 @@
     action: () => Promise<void>;
   } | null>(null);
 
+  /** Moving, archiving, and deleting the board itself takes more than editing what is in it. */
+  let canManageEditing = $derived(editingEntry?.id !== board.id || initialDetail.canManage);
   let editingLocation = $derived(editingEntry ? boardState.findEntry(editingEntry.id) : null);
 
   $effect(() => kbDnd.registerBoardBridge(keyboardDrag));
@@ -195,14 +207,19 @@
     title: string,
     path: string,
     action: () => Promise<void>,
+    isShared = false,
   ) {
     const stats = await apiRequest<CascadeStats>(`${path}/stats`).catch(() => null);
     const isEmpty = stats !== null && stats.cards + stats.boards === 0;
+    const restoring = owner
+      ? `It goes to the trash of ${personName(owner)}, who can restore it for 30 days.`
+      : 'You can restore it for 30 days.';
+    const sharing = isShared ? ' Until then, nobody you shared it with can open it.' : '';
     pendingConfirm = {
       title: `Delete ${kind}?`,
       message: isEmpty
-        ? `Move the empty ${kind} “${title}” to the trash?`
-        : `Move “${title}” to the trash along with ${describeContents(stats)}? You can restore it for 30 days.`,
+        ? `Move the empty ${kind} “${title}” to the trash?${sharing && ` ${restoring}${sharing}`}`
+        : `Move “${title}” to the trash along with ${describeContents(stats)}? ${restoring}${sharing}`,
       confirmLabel: `Delete ${kind}`,
       action,
     };
@@ -218,13 +235,13 @@
   }
 
   /** Cards and links go straight to the trash, since the message offers to undo it. */
-  function deleteEntry(entry: { id: string; type: EntryType; title: string }) {
+  function deleteEntry(entry: { id: string; type: EntryType; title: string; isShared?: boolean }) {
     const path = `/api/entries/${entry.id}`;
     const isCurrentBoard = entry.id === board.id;
     const remove = () =>
       deleteToTrash(path, entry.title, () => boardState.removeEntry(entry.id), isCurrentBoard);
     return isContainerType(entry.type)
-      ? confirmDelete(entry.type, entry.title, path, remove)
+      ? confirmDelete(entry.type, entry.title, path, remove, entry.isShared)
       : remove();
   }
 
@@ -275,20 +292,22 @@
       class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-muted)] px-5 py-2 text-sm text-[var(--text-primary)]"
     >
       This {board.type} is archived and hidden from the sidebar.
-      <button
-        type="button"
-        onclick={() =>
-          setArchived(board, false).catch((err) => toasts.showError(err, 'Failed to restore'))}
-        class="inline-flex cursor-pointer items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
-      >
-        <ArchiveRestore class="h-3.5 w-3.5" aria-hidden="true" />
-        Restore
-      </button>
+      {#if initialDetail.canManage}<button
+          type="button"
+          onclick={() =>
+            setArchived(board, false).catch((err) => toasts.showError(err, 'Failed to restore'))}
+          class="inline-flex cursor-pointer items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+        >
+          <ArchiveRestore class="h-3.5 w-3.5" aria-hidden="true" />
+          Restore
+        </button>{/if}
     </div>
   {/if}
 
   <BoardHeader
     {board}
+    access={initialDetail.access}
+    {owner}
     {labels}
     archivedCount={initialDetail.archivedCount}
     filterOpen={filter.open}
@@ -300,6 +319,7 @@
     onToggleFavorite={() => boardState.toggleFavoriteEntry(board)}
     onEdit={() => openEntry(board)}
     onShowArchive={() => (archiveOpen = true)}
+    onShare={() => (shareOpen = true)}
     onConvert={() =>
       (convertTarget = {
         id: board.id,
@@ -327,14 +347,14 @@
       role="list"
       aria-label={`${board.title} entries`}
       ondragover={(e) => {
-        if (e.dataTransfer?.types.includes('application/x-matryo-entry')) {
+        if (!readOnly && e.dataTransfer?.types.includes('application/x-matryo-entry')) {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
           drag.onColumnAreaDragOver(collectionColumn.id);
         }
       }}
       ondrop={(e) => {
-        if (e.dataTransfer?.types.includes('application/x-matryo-entry')) {
+        if (!readOnly && e.dataTransfer?.types.includes('application/x-matryo-entry')) {
           e.preventDefault();
           void drag.onColumnAreaDrop(collectionColumn.id, e);
         }
@@ -345,6 +365,7 @@
           <EntryCard
             {entry}
             {labels}
+            {readOnly}
             isDragging={drag.draggedEntryId === entry.id}
             isKeyboardDragging={kbDnd.isActive('entry', entry.id)}
             highlighted={highlightedId === entry.id}
@@ -365,16 +386,16 @@
           />
         {/each}
 
-        <div class="py-1">
-          <div
-            class="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-column)]/40 p-1"
-          >
-            <CreateEntryForm
-              {templates}
-              onCreate={(payload) => boardState.createEntry(collectionColumn.id, payload)}
-            />
-          </div>
-        </div>
+        {#if !readOnly}<div class="py-1">
+            <div
+              class="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-column)]/40 p-1"
+            >
+              <CreateEntryForm
+                {templates}
+                onCreate={(payload) => boardState.createEntry(collectionColumn.id, payload)}
+              />
+            </div>
+          </div>{/if}
       </div>
     </div>
   {:else}
@@ -385,6 +406,7 @@
           {column}
           {templates}
           {labels}
+          {readOnly}
           isVisible={filter.active ? filter.matches : undefined}
           draggedEntryId={drag.draggedEntryId}
           keyboardDraggedEntryId={kbDnd.active?.kind === 'entry' ? kbDnd.active.id : null}
@@ -420,13 +442,15 @@
           onOpenBoard={(boardId) => goto(boardHref(boardId))}
         />
       {/each}
-      <AddColumn onAdd={(title) => boardState.addColumn(title)} />
+      {#if !readOnly}
+        <AddColumn onAdd={(title) => boardState.addColumn(title)} />
+      {/if}
     </div>
   {/if}
 </div>
 
 <EntryModal
-  open={editingEntry !== null}
+  open={editingEntry !== null && !readOnly}
   entry={editingEntry}
   currentBoardId={board.id}
   currentColumnId={editingLocation?.column.id ?? null}
@@ -435,17 +459,33 @@
     ? []
     : columns.map((c) => ({ id: c.id, title: c.title, itemCount: c.entries.length }))}
   {boardTree}
+  {owner}
   {labels}
   onSave={saveEntry}
-  onArchive={setArchived}
-  onDelete={deleteEntry}
+  onArchive={canManageEditing ? setArchived : undefined}
+  onDelete={canManageEditing ? deleteEntry : undefined}
   onClose={() => (editingEntry = null)}
+/>
+
+<EntryDetailsModal
+  entry={readOnly ? editingEntry : null}
+  {labels}
+  onClose={() => (editingEntry = null)}
+/>
+
+<ShareModal
+  open={shareOpen}
+  boardId={board.id}
+  boardTitle={board.title}
+  isOwner={initialDetail.access === 'owner'}
+  currentUsername={username}
+  onClose={() => (shareOpen = false)}
 />
 
 <ArchiveModal
   open={archiveOpen}
   boardId={board.id}
-  onRestore={(entry) => setArchived(entry, false)}
+  onRestore={readOnly ? undefined : (entry) => setArchived(entry, false)}
   onEdit={(entry) => {
     archiveOpen = false;
     if (isContainerType(entry.type)) void goto(boardHref(entry.id));

@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 4;
+export const LATEST_SCHEMA_VERSION = 5;
 
 let singleton: DatabaseSync | null = null;
 
@@ -383,6 +383,17 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
     } finally {
       db.exec('PRAGMA foreign_keys = ON;');
     }
+  }
+
+  // Migration v5: people who can edit a shared board may undo their own deletions
+  if (getSchemaVersion(db) < 5) {
+    withTransaction(db, () => {
+      db.exec(`
+        ALTER TABLE trash ADD COLUMN deleted_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+        CREATE INDEX idx_trash_deleted_by ON trash(deleted_by);
+        PRAGMA user_version = 5;
+      `);
+    });
   }
 
   withTransaction(db, () => {

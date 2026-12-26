@@ -15,6 +15,7 @@
     column,
     templates = [],
     labels,
+    readOnly = false,
     isVisible,
     draggedEntryId = null,
     keyboardDraggedEntryId = null,
@@ -48,6 +49,8 @@
     column: ColumnWithEntries;
     templates?: BoardTemplate[];
     labels: Label[];
+    /** For people who can only view the board. */
+    readOnly?: boolean;
     /** Set while the board is filtered. Hidden entries keep their place in the column. */
     isVisible?: (entry: EntrySummary) => boolean;
     draggedEntryId: string | null;
@@ -107,6 +110,7 @@
   }
 
   function handleHeaderDragOver(e: DragEvent) {
+    if (readOnly) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-column')) {
       e.preventDefault();
       e.stopPropagation();
@@ -119,6 +123,7 @@
   }
 
   function handleHeaderDrop(e: DragEvent) {
+    if (readOnly) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-column')) {
       e.preventDefault();
       e.stopPropagation();
@@ -130,6 +135,7 @@
   }
 
   function handleAreaDragOver(e: DragEvent) {
+    if (readOnly) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-entry')) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
@@ -140,6 +146,7 @@
   }
 
   function handleAreaDrop(e: DragEvent) {
+    if (readOnly) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-entry')) {
       e.preventDefault();
       onColumnAreaDrop(column.id, e);
@@ -181,7 +188,7 @@
     <div
       role="group"
       aria-label={`${column.title} header`}
-      draggable={!editingTitle}
+      draggable={!editingTitle && !readOnly}
       ondragstart={(e) => {
         if (editingTitle) {
           e.preventDefault();
@@ -192,28 +199,34 @@
       ondragend={onColumnDragEnd}
       class="group flex items-center gap-1 px-2.5 pt-2.5 pb-1.5"
     >
-      <button
-        type="button"
-        data-drag-handle={`column:${column.id}`}
-        onclick={(e) => e.stopPropagation()}
-        onkeydown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && !isKeyboardDragging) {
-            e.preventDefault();
-            e.stopPropagation();
-            onToggleColumnKeyboardDrag?.(column);
-          }
-        }}
-        aria-label={`Drag column ${column.title}`}
-        aria-pressed={isKeyboardDragging}
-        title="Drag to reorder column, or press Enter/Space and use arrow keys"
-        class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {isKeyboardDragging
-          ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
-          : 'text-[var(--text-muted)]/80 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
-      >
-        <GripVertical class="h-4 w-4" aria-hidden="true" />
-      </button>
+      {#if !readOnly}<button
+          type="button"
+          data-drag-handle={`column:${column.id}`}
+          onclick={(e) => e.stopPropagation()}
+          onkeydown={(e) => {
+            if ((e.key === 'Enter' || e.key === ' ') && !isKeyboardDragging) {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleColumnKeyboardDrag?.(column);
+            }
+          }}
+          aria-label={`Drag column ${column.title}`}
+          aria-pressed={isKeyboardDragging}
+          title="Drag to reorder column, or press Enter/Space and use arrow keys"
+          class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {isKeyboardDragging
+            ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+            : 'text-[var(--text-muted)]/80 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+        >
+          <GripVertical class="h-4 w-4" aria-hidden="true" />
+        </button>{/if}
 
-      {#if editingTitle}
+      {#if readOnly}
+        <h2
+          class="min-w-0 flex-1 truncate px-1 py-0.5 text-sm font-semibold text-[var(--text-primary)]"
+        >
+          {column.title}
+        </h2>
+      {:else if editingTitle}
         <input
           bind:this={titleInputEl}
           bind:value={draftTitle}
@@ -264,15 +277,15 @@
         </button>
       {/if}
 
-      <button
-        type="button"
-        onclick={() => onDeleteColumn(column)}
-        aria-label={`Delete column ${column.title}`}
-        title="Delete column"
-        class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] opacity-0 transition-all group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-      >
-        <Trash2 class="h-3.5 w-3.5" />
-      </button>
+      {#if !readOnly}<button
+          type="button"
+          onclick={() => onDeleteColumn(column)}
+          aria-label={`Delete column ${column.title}`}
+          title="Delete column"
+          class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] opacity-0 transition-all group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+        >
+          <Trash2 class="h-3.5 w-3.5" />
+        </button>{/if}
     </div>
 
     <!-- Entries list -->
@@ -281,6 +294,7 @@
         <EntryCard
           {entry}
           {labels}
+          {readOnly}
           isDragging={draggedEntryId === entry.id}
           isKeyboardDragging={keyboardDraggedEntryId === entry.id}
           highlighted={highlightedEntryId === entry.id}
@@ -310,9 +324,11 @@
     </div>
 
     <!-- Quick add footer -->
-    <div class="p-2 pt-1">
-      <CreateEntryForm {templates} onCreate={(payload) => onCreateEntry(column.id, payload)} />
-    </div>
+    {#if !readOnly}
+      <div class="p-2 pt-1">
+        <CreateEntryForm {templates} onCreate={(payload) => onCreateEntry(column.id, payload)} />
+      </div>
+    {/if}
   </section>
 
   {#if colSide === 'right'}

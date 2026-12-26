@@ -7,12 +7,16 @@
     ListFilter,
     Pencil,
     Star,
+    Users,
   } from '@lucide/svelte';
-  import type { BoardDetail, Label } from '#lib/types.js';
+  import { personName } from '#lib/people.js';
+  import type { BoardAccess, BoardDetail, Label, Person } from '#lib/types.js';
   import EntryMeta from './EntryMeta.svelte';
 
   let {
     board,
+    access,
+    owner,
     labels,
     archivedCount,
     filterOpen,
@@ -21,10 +25,14 @@
     onToggleFavorite,
     onEdit,
     onShowArchive,
+    onShare,
     onConvert,
     onSaveTemplate,
   }: {
     board: BoardDetail['board'];
+    access: BoardAccess;
+    /** Null on the user's own boards. */
+    owner: Person | null;
     labels: Label[];
     archivedCount: number;
     filterOpen: boolean;
@@ -33,6 +41,7 @@
     onToggleFavorite: () => void;
     onEdit: () => void;
     onShowArchive: () => void;
+    onShare: () => void;
     onConvert: () => void;
     onSaveTemplate: () => void;
   } = $props();
@@ -91,16 +100,21 @@
       >
         <Star class="h-4 w-4 {board.isFavorite ? 'fill-current' : ''}" />
       </button>
-      <button
-        type="button"
-        onclick={onEdit}
-        aria-label="Edit title and description"
-        title="Edit details"
-        class="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
-      >
-        <Pencil class="h-4 w-4" />
-      </button>
+      {#if access !== 'viewer'}<button
+          type="button"
+          onclick={onEdit}
+          aria-label="Edit title and description"
+          title="Edit details"
+          class="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+        >
+          <Pencil class="h-4 w-4" />
+        </button>{/if}
     </div>
+    {#if owner}
+      <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
+        Shared by {personName(owner)}{access === 'viewer' ? ' · You can view this board' : ''}
+      </p>
+    {/if}
     {#if board.description}
       <p class="mt-0.5 whitespace-pre-wrap text-sm text-[var(--text-secondary)]">
         {board.description}
@@ -126,6 +140,14 @@
       )}
     {/if}
     {#if board.id !== 'root'}
+      {@render action(
+        Users,
+        board.isShared || owner ? 'Shared' : 'Share',
+        owner ? 'Show who has access' : 'Share with other people',
+        onShare,
+      )}
+    {/if}
+    {#if board.id !== 'root' && access !== 'viewer'}
       {@render action(
         isCollection ? Columns3 : LayoutGrid,
         isCollection ? 'Convert to board' : 'Convert to collection',

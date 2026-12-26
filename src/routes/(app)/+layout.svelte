@@ -7,6 +7,7 @@
   import { applyCardLayout } from '#lib/card-layout.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
   import { KEYBOARD_DND_CONTEXT } from '#lib/dnd.js';
+  import { transferPrompt } from '#lib/entry-api.svelte.js';
   import { applyFontSize } from '#lib/font-size.js';
   import { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import { filterBoardTree } from '#lib/sidebar-filter.js';
@@ -24,6 +25,7 @@
     SearchResult,
   } from '#lib/types.js';
   import Breadcrumbs from '#lib/components/Breadcrumbs.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import LabelsModal from '#lib/components/LabelsModal.svelte';
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
   import SettingsModal from '#lib/components/SettingsModal.svelte';
@@ -42,6 +44,7 @@
     labels: Label[];
     trashCount: number;
     settings: AppSettings;
+    sharedBoardCount: number;
     apiTokenStatus: { hasToken: boolean; createdAt: string | null };
   };
 
@@ -376,6 +379,7 @@
   settings={data.settings}
   username={data.user.username}
   displayName={data.user.displayName}
+  sharedBoardCount={data.sharedBoardCount}
   apiTokenStatus={data.apiTokenStatus}
   onSave={saveSettings}
   onAccountUpdated={async () => {
@@ -384,6 +388,15 @@
   }}
   onApiTokenChanged={() => invalidateAll()}
   onClose={() => (openPanel = null)}
+/>
+
+<ConfirmDialog
+  open={transferPrompt.current !== null}
+  title="Move to another owner?"
+  message={transferPrompt.current?.message ?? ''}
+  confirmLabel="Move"
+  onConfirm={() => transferPrompt.current?.answer(true)}
+  onCancel={() => transferPrompt.current?.answer(false)}
 />
 
 <Toast />

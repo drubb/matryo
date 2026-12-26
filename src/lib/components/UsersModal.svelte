@@ -227,8 +227,14 @@
               class="mt-2 space-y-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3"
             >
               <p class="text-xs text-[var(--text-primary)]">
-                Delete <strong>{user.username}</strong> with all their boards, labels, templates, and
-                trash? This cannot be undone. Disabling the account keeps everything.
+                Delete <strong>{user.username}</strong> with all their boards, labels, templates,
+                and trash?
+                {#if user.sharedBoards > 0}
+                  {user.sharedBoards === 1
+                    ? 'One of these boards is shared and disappears'
+                    : `${user.sharedBoards} of these boards are shared and disappear`} for everyone.
+                {/if}
+                This cannot be undone. Disabling the account keeps everything.
               </p>
               <div class="flex justify-end gap-2">
                 <button type="button" onclick={() => (deleting = null)} class={buttonClass}>

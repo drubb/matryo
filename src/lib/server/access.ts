@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { BoardAccess } from '#lib/types.js';
 import { DomainError } from './errors.js';
 
 /** The signed-in user on whose behalf boards are read or changed. */
@@ -8,8 +9,9 @@ export interface Actor {
   rootBoardId: string;
 }
 
-export type AccessLevel = 'viewer' | 'editor' | 'owner';
+export type AccessLevel = BoardAccess;
 
+const LEVELS: AccessLevel[] = ['viewer', 'editor', 'owner'];
 const RANK: Record<AccessLevel, number> = { viewer: 1, editor: 2, owner: 3 };
 
 /** Clients address their own Home board as `root`, whatever its real ID is. */
@@ -24,7 +26,7 @@ export function toApiId(actor: Actor, id: string): string {
 }
 
 /** Walks from an entry up to the Home board that contains it. */
-const ANCESTORS = `WITH RECURSIVE ancestors(id, column_id) AS (
+export const ANCESTORS = `WITH RECURSIVE ancestors(id, column_id) AS (
   SELECT id, column_id FROM entries WHERE id = ?
   UNION
   SELECT e.id, e.column_id
@@ -51,6 +53,11 @@ function accessRank(db: DatabaseSync, actor: Actor, entryId: string): number {
     )
     .get(entryId, actor.rootBoardId, actor.id) as { rank: number | null };
   return Number(row.rank ?? 0);
+}
+
+/** Returns the user's highest access to an entry, or null if they cannot see it. */
+export function accessTo(db: DatabaseSync, actor: Actor, entryId: string): AccessLevel | null {
+  return LEVELS[accessRank(db, actor, entryId) - 1] ?? null;
 }
 
 export function canAccess(
@@ -94,12 +101,35 @@ export function requireColumn(
   return requireEntry(db, actor, row.board_id, level, notFound);
 }
 
+/**
+ * True if the user can move, archive, and delete an entry. That changes the board around it, so
+ * people who can only see a shared board from the inside cannot take it away from its owner.
+ */
+export function canManage(db: DatabaseSync, actor: Actor, entryId: string): boolean {
+  const parent = db
+    .prepare('SELECT c.board_id FROM entries e JOIN columns c ON c.id = e.column_id WHERE e.id = ?')
+    .get(entryId) as { board_id: string } | undefined;
+  return parent !== undefined && canAccess(db, actor, parent.board_id, 'editor');
+}
+
+export function requireManage(db: DatabaseSync, actor: Actor, entryId: string): void {
+  if (!canManage(db, actor, entryId)) {
+    throw new DomainError(403, 'Only its owner can move, archive, or delete this board');
+  }
+}
+
 /** Returns the user whose Home contains the entry. */
-export function ownerIdOf(db: DatabaseSync, entryId: string): number | null {
+export function ownerOf(db: DatabaseSync, entryId: string): Actor | null {
   const row = db
-    .prepare(`${ANCESTORS} SELECT u.id FROM ancestors a JOIN users u ON u.root_board_id = a.id`)
-    .get(entryId) as { id: number } | undefined;
-  return row?.id ?? null;
+    .prepare(
+      `${ANCESTORS} SELECT u.id, u.root_board_id FROM ancestors a JOIN users u ON u.root_board_id = a.id`,
+    )
+    .get(entryId) as { id: number; root_board_id: string } | undefined;
+  return row ? { id: row.id, rootBoardId: row.root_board_id } : null;
+}
+
+export function ownerIdOf(db: DatabaseSync, entryId: string): number | null {
+  return ownerOf(db, entryId)?.id ?? null;
 }
 
 /**

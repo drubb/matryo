@@ -1,5 +1,6 @@
 import { invalidate, invalidateAll } from '$app/navigation';
 import { apiRequest } from './api.js';
+import { patchEntry } from './entry-api.svelte.js';
 import { toasts } from './toast.svelte.js';
 import type {
   BoardDetail,
@@ -131,10 +132,7 @@ export class BoardState {
   }
 
   patchEntry(entryId: string, patch: UpdateEntryPayload): Promise<EntrySummary> {
-    return apiRequest<EntrySummary>(`/api/entries/${entryId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    });
+    return patchEntry(entryId, patch);
   }
 
   patchColumn(

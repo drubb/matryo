@@ -4,6 +4,7 @@ import { createSession } from './auth.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { consumeLink, findLink } from './links.js';
+import { countSharedBoards } from './members.js';
 import { hashPassword } from './password.js';
 import { insertUser } from './workspace.js';
 
@@ -17,13 +18,14 @@ interface UserRow {
   created_at: string;
 }
 
-function mapUser(row: UserRow): UserAccount {
+function mapUser(db: DatabaseSync, row: UserRow): UserAccount {
   return {
     id: row.id,
     username: row.username,
     displayName: row.display_name,
     role: row.role,
     disabled: row.disabled_at !== null,
+    sharedBoards: countSharedBoards(db, { id: row.id, rootBoardId: row.root_board_id }),
     createdAt: row.created_at,
   };
 }
@@ -38,7 +40,7 @@ export function listUsers(db: DatabaseSync): UserAccount[] {
   const rows = db
     .prepare('SELECT * FROM users ORDER BY username_key ASC')
     .all() as unknown as UserRow[];
-  return rows.map(mapUser);
+  return rows.map((row) => mapUser(db, row));
 }
 
 /** Without an active admin, nobody could invite people or create reset links. */
@@ -68,7 +70,7 @@ export function updateUser(
       ).run(input.disabled ? 1 : 0, id);
       if (input.disabled) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
     }
-    return mapUser(getUserRow(db, id));
+    return mapUser(db, getUserRow(db, id));
   });
 }
 

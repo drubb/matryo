@@ -21,10 +21,37 @@ export interface CurrentUser {
   role: UserRole;
 }
 
+/** What signed-in users can see of other accounts. */
+export interface Person {
+  id: number;
+  username: string;
+  displayName: string;
+}
+
+export const MEMBER_ROLES = ['viewer', 'editor'] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+export type BoardAccess = MemberRole | 'owner';
+
+export interface BoardMember {
+  person: Person;
+  role: MemberRole;
+  /** True if the access was given on a board around this one. */
+  inherited: boolean;
+  /** Title of that board, unless the reader has no access to it. */
+  via: string | null;
+}
+
+export interface BoardMembers {
+  owner: Person;
+  members: BoardMember[];
+}
+
 /** An account in the user management for admins. */
 export interface UserAccount extends CurrentUser {
   id: number;
   disabled: boolean;
+  /** Number of this user's boards that other people can open. */
+  sharedBoards: number;
   createdAt: string;
 }
 
@@ -58,6 +85,8 @@ export interface EntrySummary {
   updatedAt: string;
   cardCount?: number;
   boardCount?: number;
+  /** Set on boards and collections that are shared directly, not through a board around them. */
+  isShared?: boolean;
   /** Set on board pages, where `description` is shortened. Load the entry before editing it. */
   summary?: MarkdownSummary | null;
 }
@@ -87,6 +116,8 @@ export interface TrashItem {
   /** Number of nested entries that were deleted along with it. */
   itemCount: number;
   deletedAt: string;
+  /** Name of the person who deleted it, unless it was the owner. */
+  deletedBy: string | null;
 }
 
 export interface ArchivedEntry {
@@ -144,6 +175,13 @@ export interface BoardDetail {
   breadcrumbs: BreadcrumbItem[];
   columns: ColumnWithEntries[];
   archivedCount: number;
+  access: BoardAccess;
+  /** Whether the user can move, archive, and delete the board itself. */
+  canManage: boolean;
+  /** Null on the user's own boards. */
+  owner: Person | null;
+  /** Labels of the owner that are used on boards the user can see. Null on their own boards. */
+  labels: Label[] | null;
 }
 
 export interface FavoriteItem {
@@ -170,6 +208,12 @@ export interface BoardTreeNode {
   parentColumnId: string | null;
   title: string;
   position: number;
+  access: BoardAccess;
+  /** Whether the user can move, archive, and delete the board itself. */
+  canManage: boolean;
+  /** Null on the user's own boards. */
+  owner: Person | null;
+  isShared: boolean;
   columns: BoardTreeColumn[];
   children: BoardTreeNode[];
 }
@@ -241,6 +285,8 @@ export const updateUserSchema = z
   .refine((val) => val.role !== undefined || val.disabled !== undefined, {
     message: 'Nothing to update',
   });
+
+export const setMemberSchema = z.object({ role: z.enum(MEMBER_ROLES) });
 
 export const setupSchema = z.object({
   username: newUsernameSchema,
@@ -401,9 +447,14 @@ export const updateEntrySchema = z
     archived: z.boolean().optional(),
     /** Reject the update with 409 if the entry has changed since this revision was read. */
     expectedRevision: z.number().int().min(1).optional(),
+    /** Confirms a move to a board of another user, who then owns the entry. */
+    transferOwnership: z.boolean().optional(),
   })
   .refine(
-    (val) => Object.entries(val).some(([k, v]) => k !== 'expectedRevision' && v !== undefined),
+    (val) =>
+      Object.entries(val).some(
+        ([k, v]) => k !== 'expectedRevision' && k !== 'transferOwnership' && v !== undefined,
+      ),
     { message: 'Nothing to update' },
   );
 

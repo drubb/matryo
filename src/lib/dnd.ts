@@ -1,3 +1,4 @@
+import { personName } from './people.js';
 import type { BoardTreeColumn, BoardTreeNode, EntryType } from './types.js';
 
 export type EntryDropMode = 'before' | 'after' | 'nest';
@@ -171,18 +172,24 @@ export function locateColumnInTree(nodes: BoardTreeNode[], colId: string): Locat
   return null;
 }
 
-/** Collects valid destination boards/collections, optionally excluding a board and its descendants. */
+/**
+ * Collects boards and collections the user can move something to, optionally excluding a board and
+ * its descendants. Set `ownerId` for items on a shared board, which cannot leave their owner.
+ */
 export function collectMoveBoardOptions(
   tree: BoardTreeNode[],
   excludeId: string | null = null,
+  ownerId: number | null = null,
 ): MoveBoardOption[] {
   const out: MoveBoardOption[] = [];
 
   function walk(nodes: BoardTreeNode[], prefix: string, insideExcluded: boolean) {
     for (const n of nodes) {
       const nowExcluded = insideExcluded || (excludeId !== null && n.id === excludeId);
-      const nextPrefix = prefix ? `${prefix} / ${n.title}` : n.title;
-      if (!nowExcluded) {
+      const rootLabel = n.owner ? `${n.title} (shared by ${personName(n.owner)})` : n.title;
+      const nextPrefix = prefix ? `${prefix} / ${n.title}` : rootLabel;
+      const isAllowed = n.access !== 'viewer' && (ownerId === null || n.owner?.id === ownerId);
+      if (!nowExcluded && isAllowed) {
         out.push({
           id: n.id,
           type: n.type,
@@ -240,7 +247,7 @@ export function buildSidebarDropStops(
       if (item.kind === 'entry' && !selfOrDesc) {
         const isVisible = !visibleBoardIds || visibleBoardIds.has(node.id);
         if (isVisible) {
-          if (node.id !== 'root' && node.parentColumnId && node.id !== item.id) {
+          if (node.canManage && node.parentColumnId && node.id !== item.id) {
             stops.push({
               target: {
                 kind: 'board',
@@ -252,17 +259,19 @@ export function buildSidebarDropStops(
               label: `Before ${node.title}`,
             });
           }
-          stops.push({
-            target: {
-              kind: 'board',
-              id: node.id,
-              mode: 'nest',
-              columnId: node.parentColumnId,
-              position: node.position,
-            },
-            label: `Inside ${node.title}`,
-          });
-          if (node.id !== 'root' && node.parentColumnId && node.id !== item.id) {
+          if (node.access !== 'viewer') {
+            stops.push({
+              target: {
+                kind: 'board',
+                id: node.id,
+                mode: 'nest',
+                columnId: node.parentColumnId,
+                position: node.position,
+              },
+              label: `Inside ${node.title}`,
+            });
+          }
+          if (node.canManage && node.parentColumnId && node.id !== item.id) {
             stops.push({
               target: {
                 kind: 'board',
@@ -280,7 +289,7 @@ export function buildSidebarDropStops(
       if (!selfOrDesc) {
         for (const col of node.columns) {
           const isColVisible = !visibleColumnIds || visibleColumnIds.has(col.id);
-          if (isColVisible) {
+          if (isColVisible && node.access !== 'viewer') {
             if (item.kind === 'column') {
               if (col.boardId === item.originBoardId && col.id !== item.id) {
                 stops.push({

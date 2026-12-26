@@ -131,13 +131,15 @@ function renderTree(containerId, nodes, options) {
     return;
   }
 
-  const appendRow = ({ kind, id, title, depth, icon }) => {
+  const appendRow = ({ kind, id, title, depth, icon, disabled }) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.setAttribute('role', 'treeitem');
     const isSelected = selected && selected.kind === kind && selected.id === id;
     btn.className = `tree-row${kind === 'column' ? ' is-column' : ''}${isSelected ? ' selected' : ''}`;
     btn.style.paddingLeft = `${depth * 14 + 8}px`;
+    btn.disabled = disabled;
+    if (disabled) btn.title = 'You can only view this board';
 
     const badge = document.createElement('span');
     badge.className = 'tree-badge';
@@ -156,11 +158,22 @@ function renderTree(containerId, nodes, options) {
   const walk = (node, depth) => {
     const kind = node.type === 'collection' ? 'collection' : 'board';
     const icon = node.id === 'root' ? '🏠' : kind === 'collection' ? '▦' : '◫';
-    appendRow({ kind, id: node.id, title: node.title, depth, icon });
+    // Servers without shared boards do not send these fields.
+    const disabled = node.access === 'viewer';
+    const owner = depth === 0 && node.owner && (node.owner.displayName || node.owner.username);
+    const title = owner ? `${node.title} (${owner})` : node.title;
+    appendRow({ kind, id: node.id, title, depth, icon, disabled });
 
     for (const col of node.columns || []) {
       if (includeColumns) {
-        appendRow({ kind: 'column', id: col.id, title: col.title, depth: depth + 1, icon: '▤' });
+        appendRow({
+          kind: 'column',
+          id: col.id,
+          title: col.title,
+          depth: depth + 1,
+          icon: '▤',
+          disabled,
+        });
       }
       for (const child of col.boards || []) {
         walk(child, includeColumns ? depth + 2 : depth + 1);
@@ -172,7 +185,15 @@ function renderTree(containerId, nodes, options) {
     }
   };
 
+  const firstShared = filtered.find((root) => root.owner);
   for (const root of filtered) {
+    if (root === firstShared) {
+      const heading = document.createElement('div');
+      heading.className = 'tree-heading';
+      heading.setAttribute('role', 'presentation');
+      heading.textContent = 'Shared with me';
+      container.appendChild(heading);
+    }
     walk(root, 0);
   }
 }

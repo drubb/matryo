@@ -7,7 +7,9 @@
     Home,
     Layers,
     LayoutGrid,
+    Users,
   } from '@lucide/svelte';
+  import { personName } from '#lib/people.js';
   import type { BoardTreeColumn, BoardTreeNode } from '#lib/types.js';
   import {
     getActiveDrag,
@@ -19,6 +21,7 @@
 
   let {
     nodes,
+    label,
     rootTree = nodes,
     activeBoardId,
     ancestorIds,
@@ -34,6 +37,8 @@
     onNavigate,
   }: {
     nodes: BoardTreeNode[];
+    /** Name of the whole tree for screen readers. */
+    label?: string;
     rootTree?: BoardTreeNode[];
     activeBoardId: string;
     ancestorIds: Set<string>;
@@ -90,7 +95,7 @@
 
   // --- Drag & Drop ---
   function onBoardDragStart(node: BoardTreeNode, e: DragEvent) {
-    if (node.id === 'root') {
+    if (!node.canManage) {
       e.preventDefault();
       return;
     }
@@ -127,7 +132,8 @@
     const rect = el.getBoundingClientRect();
     const ratio = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
 
-    if (node.id === 'root' || !node.parentColumnId || (ratio >= 0.25 && ratio <= 0.75)) {
+    if (node.access === 'viewer') return null;
+    if (!node.canManage || !node.parentColumnId || (ratio >= 0.25 && ratio <= 0.75)) {
       return {
         kind: 'board',
         id: node.id,
@@ -147,7 +153,12 @@
     };
   }
 
-  function computeColumnTarget(col: BoardTreeColumn, e: DragEvent): SidebarDropTarget | null {
+  function computeColumnTarget(
+    node: BoardTreeNode,
+    col: BoardTreeColumn,
+    e: DragEvent,
+  ): SidebarDropTarget | null {
+    if (node.access === 'viewer') return null;
     const isColDrag = e.dataTransfer?.types.includes('application/x-matryo-column');
     const isEntryDrag = e.dataTransfer?.types.includes('application/x-matryo-entry');
     const active = getActiveDrag();
@@ -201,8 +212,8 @@
     onDrop?.(target, e);
   }
 
-  function handleColumnDragOver(col: BoardTreeColumn, e: DragEvent) {
-    const target = computeColumnTarget(col, e);
+  function handleColumnDragOver(node: BoardTreeNode, col: BoardTreeColumn, e: DragEvent) {
+    const target = computeColumnTarget(node, col, e);
     if (!target) return;
     e.preventDefault();
     e.stopPropagation();
@@ -210,8 +221,8 @@
     onSetDropTarget?.(target);
   }
 
-  function handleColumnDrop(col: BoardTreeColumn, e: DragEvent) {
-    const target = computeColumnTarget(col, e);
+  function handleColumnDrop(node: BoardTreeNode, col: BoardTreeColumn, e: DragEvent) {
+    const target = computeColumnTarget(node, col, e);
     if (!target) return;
     e.preventDefault();
     e.stopPropagation();
@@ -219,7 +230,7 @@
   }
 </script>
 
-<ul class="space-y-0.5" role={depth === 0 ? 'tree' : 'group'}>
+<ul class="space-y-0.5" role={depth === 0 ? 'tree' : 'group'} aria-label={label}>
   {#each nodes as node (node.id)}
     <li
       role="treeitem"
@@ -237,7 +248,7 @@
           role="group"
           aria-label={`Board ${node.title}`}
           data-sidebar-board-id={node.id}
-          draggable={!forceExpand && node.id !== 'root'}
+          draggable={!forceExpand && node.canManage}
           ondragstart={(e) => onBoardDragStart(node, e)}
           ondragend={onDragEnd}
           ondragover={(e) => handleBoardDragOver(node, e)}
@@ -294,9 +305,21 @@
               </span>
             {/if}
             <span class="truncate">{node.title}</span>
+            {#if depth === 0 && node.owner}
+              <span
+                class="ml-auto max-w-24 shrink-0 truncate text-xs font-normal text-[var(--text-muted)]"
+                title={`Shared by ${personName(node.owner)}`}
+              >
+                {personName(node.owner)}
+              </span>
+            {:else if node.isShared}
+              <span class="ml-auto inline-flex shrink-0" title="Shared">
+                <Users class="h-3 w-3 opacity-70" />
+              </span>
+            {/if}
           </a>
 
-          {#if !forceExpand && node.id !== 'root' && onToggleKeyboardDragBoard}
+          {#if !forceExpand && node.canManage && onToggleKeyboardDragBoard}
             <button
               type="button"
               data-drag-handle={`sidebar-board:${node.id}`}
@@ -367,11 +390,11 @@
                   role="group"
                   aria-label={`Column ${col.title}`}
                   data-sidebar-column-id={col.id}
-                  draggable={!forceExpand}
+                  draggable={!forceExpand && node.access !== 'viewer'}
                   ondragstart={(e) => onColumnDragStart(col, e)}
                   ondragend={onDragEnd}
-                  ondragover={(e) => handleColumnDragOver(col, e)}
-                  ondrop={(e) => handleColumnDrop(col, e)}
+                  ondragover={(e) => handleColumnDragOver(node, col, e)}
+                  ondrop={(e) => handleColumnDrop(node, col, e)}
                   class="group flex items-center gap-1 rounded-lg px-1.5 py-1 text-sm transition-colors {keyboardDragKind ===
                     'column' && keyboardDragId === col.id
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
@@ -416,7 +439,7 @@
                     <span class="truncate font-medium">{col.title}</span>
                   </a>
 
-                  {#if !forceExpand && onToggleKeyboardDragColumn}
+                  {#if !forceExpand && node.access !== 'viewer' && onToggleKeyboardDragColumn}
                     <button
                       type="button"
                       data-drag-handle={`sidebar-column:${col.id}`}

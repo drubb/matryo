@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Label, LabelColor } from '#lib/types.js';
-import type { Actor } from './access.js';
+import { VISIBLE_BOARDS, visibleBoardsParams, type Actor } from './access.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 
@@ -38,6 +38,28 @@ export function listLabels(db: DatabaseSync, actor: Actor): Label[] {
   const rows = db
     .prepare(`${LABEL_SELECT} WHERE l.user_id = ? ORDER BY l.name COLLATE NOCASE ASC`)
     .all(actor.id) as unknown as RawLabelRow[];
+  return rows.map(mapLabel);
+}
+
+/**
+ * Lists another user's labels as far as they are used on boards the reader can see. The names of
+ * all their other labels stay private.
+ */
+export function listSharedLabels(db: DatabaseSync, actor: Actor, ownerId: number): Label[] {
+  const rows = db
+    .prepare(
+      `${VISIBLE_BOARDS}
+       SELECT l.id, l.name, l.color, COUNT(*) AS usage_count
+       FROM labels l
+       JOIN entry_labels el ON el.label_id = l.id
+       JOIN entries e ON e.id = el.entry_id
+       LEFT JOIN columns c ON c.id = e.column_id
+       WHERE l.user_id = ? AND (e.id IN (SELECT id FROM visible_boards)
+         OR c.board_id IN (SELECT id FROM visible_boards))
+       GROUP BY l.id
+       ORDER BY l.name COLLATE NOCASE ASC`,
+    )
+    .all(...visibleBoardsParams(actor), ownerId) as unknown as RawLabelRow[];
   return rows.map(mapLabel);
 }
 

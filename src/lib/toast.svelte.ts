@@ -1,3 +1,5 @@
+import { CancelledError } from './api.js';
+
 export type ToastTone = 'error' | 'success' | 'info';
 
 export interface ToastAction {
@@ -25,7 +27,8 @@ class ToastStore {
 
   /** Reports a caught error, using the fallback text if it is not an Error. */
   showError(err: unknown, fallback: string): void {
-    this.show(err instanceof Error ? err.message : fallback);
+    const tone = err instanceof CancelledError ? 'info' : 'error';
+    this.show(err instanceof Error ? err.message : fallback, tone);
   }
 
   dismiss(): void {

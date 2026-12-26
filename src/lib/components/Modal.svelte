@@ -6,12 +6,14 @@
   let {
     open = false,
     title,
+    wide = false,
     icon,
     children,
     onClose,
   }: {
     open: boolean;
     title: string;
+    wide?: boolean;
     icon: Snippet;
     children: Snippet;
     onClose: () => void;
@@ -36,6 +38,7 @@
   bind:this={dialogEl}
   aria-labelledby={headingId}
   onclose={onClose}
+  class={wide ? 'dialog-wide' : ''}
   {...{ closedby: 'any' } as Record<string, string>}
 >
   <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">

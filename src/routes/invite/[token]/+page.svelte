@@ -25,7 +25,7 @@
 
 <AccountLinkPage
   title="Join Matryo"
-  text="Choose how you want to sign in. Your boards are private to your account."
+  text="Choose how you want to sign in. Your boards are private until you share them."
   valid={data.valid}
   submitLabel="Create account"
   onSubmit={submit}

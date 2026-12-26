@@ -12,6 +12,7 @@
     Play,
     Star,
     Trash2,
+    Users,
     Workflow,
     X,
   } from '@lucide/svelte';
@@ -25,6 +26,7 @@
   let {
     entry,
     labels,
+    readOnly = false,
     isDragging = false,
     isKeyboardDragging = false,
     highlighted = false,
@@ -42,6 +44,8 @@
   }: {
     entry: EntrySummary;
     labels: Label[];
+    /** For people who can only view the board. */
+    readOnly?: boolean;
     isDragging?: boolean;
     isKeyboardDragging?: boolean;
     highlighted?: boolean;
@@ -88,7 +92,7 @@
   }
 
   function handleDragOver(e: DragEvent) {
-    if (!e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
+    if (readOnly || !e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
     e.preventDefault();
     e.stopPropagation();
     const mode = computeMode(e);
@@ -97,7 +101,7 @@
   }
 
   function handleDrop(e: DragEvent) {
-    if (!e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
+    if (readOnly || !e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
     e.preventDefault();
     e.stopPropagation();
     const mode = computeMode(e);
@@ -149,7 +153,7 @@
   <div
     id={`entry-${entry.id}`}
     role="listitem"
-    draggable={!playing}
+    draggable={!playing && !readOnly}
     ondragstart={(e) => onDragStart(entry, e)}
     ondragend={onDragEnd}
     ondragover={handleDragOver}
@@ -195,8 +199,8 @@
                 e.stopPropagation();
                 onEdit(entry);
               }}
-              aria-label={`Edit link ${entry.title}`}
-              title="Edit link"
+              aria-label={`${readOnly ? 'Show details of' : 'Edit'} link ${entry.title}`}
+              title={readOnly ? 'Show details' : 'Edit link'}
               class="block h-full w-full cursor-pointer text-left focus-visible:outline-offset-[-2px]"
             >
               {#if entry.previewImage && !imageBroken}
@@ -236,26 +240,26 @@
 
       <div class="relative p-3">
         <div class="flex items-start gap-1">
-          <button
-            type="button"
-            data-drag-handle={`entry:${entry.id}`}
-            onclick={(e) => e.stopPropagation()}
-            onkeydown={(e) => {
-              if ((e.key === 'Enter' || e.key === ' ') && !isKeyboardDragging) {
-                e.preventDefault();
-                e.stopPropagation();
-                onToggleKeyboardDrag?.(entry);
-              }
-            }}
-            aria-label={`Drag ${entry.type} ${entry.title}`}
-            aria-pressed={isKeyboardDragging}
-            title="Drag to move, or press Enter/Space and use arrow keys"
-            class="-mt-0.5 -ml-1.5 inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {isKeyboardDragging
-              ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
-              : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
-          >
-            <GripVertical class="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          {#if !readOnly}<button
+              type="button"
+              data-drag-handle={`entry:${entry.id}`}
+              onclick={(e) => e.stopPropagation()}
+              onkeydown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isKeyboardDragging) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onToggleKeyboardDrag?.(entry);
+                }
+              }}
+              aria-label={`Drag ${entry.type} ${entry.title}`}
+              aria-pressed={isKeyboardDragging}
+              title="Drag to move, or press Enter/Space and use arrow keys"
+              class="-mt-0.5 -ml-1.5 inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {isKeyboardDragging
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
+                : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+            >
+              <GripVertical class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>{/if}
 
           {#if isLink && entry.url}
             <a
@@ -411,6 +415,12 @@
                     {/if}
                     {countsLabel}
                   </span>
+                  {#if entry.isShared}
+                    <span class="inline-flex shrink-0" title="Shared">
+                      <Users class="h-3.5 w-3.5" aria-hidden="true" />
+                      <span class="sr-only">Shared</span>
+                    </span>
+                  {/if}
                 </div>
               {/if}
             </button>
@@ -447,30 +457,30 @@
               <Star class="h-3.5 w-3.5 {entry.isFavorite ? 'fill-current' : ''}" />
             </button>
           {/if}
-          <button
-            type="button"
-            onclick={(e) => {
-              e.stopPropagation();
-              onEdit(entry);
-            }}
-            aria-label={`Edit ${entry.type} ${entry.title}`}
-            title={`Edit ${entry.type}`}
-            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
-          >
-            <Pencil class="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onclick={(e) => {
-              e.stopPropagation();
-              onDelete(entry);
-            }}
-            aria-label={`Delete ${entry.type} ${entry.title}`}
-            title={`Delete ${entry.type}`}
-            class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
-          >
-            <Trash2 class="h-3.5 w-3.5" />
-          </button>
+          {#if !readOnly}<button
+              type="button"
+              onclick={(e) => {
+                e.stopPropagation();
+                onEdit(entry);
+              }}
+              aria-label={`Edit ${entry.type} ${entry.title}`}
+              title={`Edit ${entry.type}`}
+              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
+            >
+              <Pencil class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onclick={(e) => {
+                e.stopPropagation();
+                onDelete(entry);
+              }}
+              aria-label={`Delete ${entry.type} ${entry.title}`}
+              title={`Delete ${entry.type}`}
+              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
+            >
+              <Trash2 class="h-3.5 w-3.5" />
+            </button>{/if}
         </div>
 
         {#if dropMode === 'nest'}

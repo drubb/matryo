@@ -8,10 +8,13 @@
   let {
     labels,
     selected = $bindable(),
+    ownerName = null,
     onLabelsChanged,
   }: {
     labels: Label[];
     selected: string[];
+    /** Set on shared boards, where only the owner can create labels. */
+    ownerName?: string | null;
     onLabelsChanged: () => Promise<void>;
   } = $props();
 
@@ -31,7 +34,7 @@
     ),
   );
   let sameName = $derived(labels.find((l) => l.name.toLowerCase() === name.toLowerCase()));
-  let canCreate = $derived(name !== '' && !sameName);
+  let canCreate = $derived(name !== '' && !sameName && !ownerName);
   let optionCount = $derived(matches.length + (canCreate ? 1 : 0));
   /** New labels get a color that is not taken yet. It can be changed under "Labels". */
   let nextColor = $derived(
@@ -185,6 +188,8 @@
         <p class="px-2 py-1.5 text-xs text-[var(--text-muted)]">
           {#if sameName}
             “{sameName.name}” is already assigned
+          {:else if ownerName}
+            You can use labels that are already on this board. {ownerName} can add new ones.
           {:else if labels.length > 0}
             All labels are assigned. Type a name to create another one.
           {:else}

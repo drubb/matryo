@@ -970,6 +970,136 @@ async function runUploadAndBrowserTests() {
       assert.equal((await api(`/api/entries/${card.id}`)).labelIds.length, 2);
     });
 
+    await test('a board can be shared, viewed, edited, and left, and moves to it are confirmed', async () => {
+      const { path: invitePath } = await api('/api/admin/invites', 'POST', { note: 'Guest' });
+      const joined = await fetch(`${srv.origin}/api/auth/invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({
+          token: invitePath.split('/').at(-1),
+          username: 'guest',
+          displayName: 'Guest Person',
+          password: PASS,
+        }),
+      });
+      const guestCookie = joined.headers.getSetCookie()[0].split(';')[0];
+      const guestApi = async (url, method = 'GET', body = undefined) => {
+        const res = await fetch(`${srv.origin}${url}`, {
+          method,
+          headers: { ...headers, Cookie: guestCookie },
+          body: body && JSON.stringify(body),
+        });
+        return { status: res.status, data: await res.json() };
+      };
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Team Board',
+      });
+      const teamColumn = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      const card = await api(`/api/columns/${teamColumn}/entries`, 'POST', {
+        type: 'card',
+        title: 'Team Card',
+        description: '- [ ] open task',
+      });
+
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle0' });
+      await page.click('button[aria-label="Share with other people"]');
+      await page.waitForSelector('select[aria-label="Access for new people"]');
+      await page.select('select[aria-label="Access for new people"]', 'viewer');
+      await page.click('button[aria-label="Add Guest Person"]');
+      const accessSelect = 'select[aria-label="Access of Guest Person"]';
+      await page.waitForSelector(accessSelect);
+
+      const context = await browser.createBrowserContext();
+      const guest = await context.newPage();
+      guest.setDefaultTimeout(10_000);
+      guest.on('pageerror', (err) => pageErrors.push(err.message));
+      await guest.setViewport({ width: 1280, height: 800 });
+      const [name, value] = guestCookie.split('=');
+      await guest.setCookie({ name, value, url: srv.origin });
+      const guestClick = (text) =>
+        guest.evaluate((text) => {
+          const buttons = [...document.querySelectorAll('dialog[open] button')];
+          buttons.find((b) => b.textContent?.trim() === text).click();
+        }, text);
+      const isClosed = () => guest.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      // Viewers can open everything, but find nothing to change it with
+      await guest.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await Promise.all([
+        guest.waitForFunction((id) => location.pathname === `/boards/${id}`, {}, board.id),
+        guest.click(`[aria-label="Shared with me"] a[href="/boards/${board.id}"]`),
+      ]);
+      await guest.waitForSelector(`#entry-${card.id}`);
+      assert.equal(await guest.$('[data-drag-handle$=":' + card.id + '"]'), null);
+      assert.equal(await guest.$(`[data-drag-handle="column:${teamColumn}"]`), null);
+      assert.equal(await guest.$('button[aria-label="Edit title and description"]'), null);
+      assert.equal(await guest.$('button[aria-label="Delete card Team Card"]'), null);
+      await guest.click(`#entry-${card.id} button`);
+      await guest.waitForSelector('dialog[open] input[type="checkbox"]');
+      assert.ok(await guest.$eval('dialog[open] input[type="checkbox"]', (el) => el.disabled));
+      assert.equal(await guest.$('dialog[open] #entry-title'), null);
+      await guest.keyboard.press('Escape');
+      await isClosed();
+
+      // Editors can delete and undo, although the card goes to the trash of the owner
+      await page.select(accessSelect, 'editor');
+      await waitFor('the guest can edit', async () => {
+        const { data } = await guestApi(`/api/boards/${board.id}`);
+        return data.access === 'editor';
+      });
+      await guest.reload({ waitUntil: 'networkidle0' });
+      await guest.evaluate(() =>
+        document.querySelector('button[aria-label="Delete card Team Card"]').click(),
+      );
+      await guest.waitForFunction(() => document.body.innerText.includes('to the trash'));
+      assert.equal((await api('/api/trash')).items[0].deletedBy, 'Guest Person');
+      await guest.evaluate(() =>
+        [...document.querySelectorAll('button')]
+          .find((b) => b.textContent?.trim() === 'Undo')
+          .click(),
+      );
+      await guest.waitForSelector(`#entry-${card.id}`);
+
+      // Moving an own card to the shared board changes its owner, so that has to be confirmed
+      const { data: home } = await guestApi('/api/boards/root');
+      const { data: own } = await guestApi(`/api/columns/${home.columns[0].id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Guest Card',
+      });
+      await guest.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await guest.click('button[aria-label="Edit card Guest Card"]');
+      await guest.waitForSelector('#entry-location');
+      await guest.select('#entry-location', board.id);
+      await guestClick('Save');
+      await guest.waitForSelector('dialog[open] button[value="confirm"]');
+      await guest.click('dialog[open] button[value="cancel"]');
+      await guest.waitForFunction(() => document.body.innerText.includes('Nothing was changed'));
+      const cardsOf = async (columnId, detail) =>
+        detail.columns.find((c) => c.id === columnId).entries.map((e) => e.id);
+      const stored = (await guestApi('/api/boards/root')).data;
+      assert.deepEqual(await cardsOf(home.columns[0].id, stored), [own.id]);
+      await guestClick('Save');
+      await guest.waitForSelector('dialog[open] button[value="confirm"]');
+      await guest.click('dialog[open] button[value="confirm"]');
+      await isClosed();
+      assert.ok((await cardsOf(teamColumn, await api(`/api/boards/${board.id}`))).includes(own.id));
+
+      await guest.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle0' });
+      await guest.click('button[aria-label="Show who has access"]');
+      await guest.waitForFunction(() =>
+        document.querySelector('dialog[open]')?.textContent?.includes('Leave board'),
+      );
+      await guestClick('Leave board');
+      await guest.waitForFunction(() =>
+        document.querySelector('dialog[open]')?.textContent?.includes('Leave now'),
+      );
+      await guestClick('Leave now');
+      await guest.waitForFunction(() => location.pathname === '/');
+      assert.equal((await guestApi(`/api/boards/${board.id}`)).status, 404);
+      await context.close();
+    });
+
     await test('F8: deleting the currently viewed board navigates to parent instead of 404', async () => {
       await page.goto(`${srv.origin}/boards/${subBoard.id}`, { waitUntil: 'networkidle0' });
       await collectCsp();

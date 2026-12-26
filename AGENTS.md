@@ -36,8 +36,9 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 ## Key Paths
 
 - `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints in its allowlist), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, and `/api/auth/{status,setup,login,invite,reset}` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 4), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
-- `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 5), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
+- `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
 - `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API bearer tokens.
 - `src/lib/server/boards.ts` — Boards, columns, entries, search, archive. `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
@@ -47,17 +48,19 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
 - `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, and `board-filter` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
+- `src/lib/entry-api.svelte.ts` — `patchEntry`, for every change of an entry from the client. It asks before a move to another owner, which the server refuses with `428` until `transferOwnership` is set.
 - `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
 - `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
-- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `links/preview`, `site-icon`, and `admin` for account management).
+- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `extension`, `links`, `markdown`, `organize`, `preview`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `extension`, `links`, `markdown`, `organize`, `preview`, `sharing`).
 
 ## Conventions & Gotchas
 
 - **Svelte 5 runes:** Use `$props`, `$state`, `$derived`, `$effect`. In modal `$effect`s, guard form/state initialization with a `wasOpen` flag so `invalidateAll()` refreshing props while the modal is open does not wipe one-time UI state (e.g. a newly generated bearer token or success message).
 - **Access:** Server functions take the signed-in user (`Actor`) right after `db`. Check IDs from requests with `requireEntry`/`requireColumn`, and filter lists with `VISIBLE_BOARDS` or `user_id`. Answer `404` for items of other users. `tests/access.test.ts` lists every endpoint with its access scope and fails for new ones that are missing.
+- **Shared boards:** `BoardDetail` and tree nodes carry `access`, `canManage`, and `owner` (null on own boards). Hide what the user cannot do, for example with `readOnly` in `BoardView`. Use `boardDetail.labels ?? labels`, since entries carry labels of the board's owner. Never show members the titles of boards around the shared one, or labels they cannot see in use.
 - **Home board:** Clients call it `root`, but every user's Home has its own ID in the database. Convert with `toDbId`/`toApiId`, and recognize Home by `column_id IS NULL`.
 - **Images:** Register files with `registerUpload` and call `syncEntryUploads` whenever entry text changes. A file's address alone must never give access to it.
 - **Board data is shortened:** Board pages load entries with cut or empty `description` and a `summary`. Fetch `GET /api/entries/:id` before editing one. Send only changed fields plus `expectedRevision` (`409` if the entry changed elsewhere).

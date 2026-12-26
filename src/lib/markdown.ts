@@ -156,15 +156,14 @@ export function renderMarkdown(
 ): string {
   if (!source.trim()) return '';
   let rawHtml = markedInstance.parse(source) as string;
-  if (options.interactiveTasks) {
-    const marker = '<input type="checkbox" class="md-task" disabled';
-    const parts = rawHtml.split(marker);
-    if (parts.length > 1 && parts.length - 1 === countTaskLines(source)) {
-      rawHtml = parts.reduce(
-        (html, part, i) =>
-          `${html}<input type="checkbox" class="md-task" aria-label="Task ${i}" data-task="${i - 1}"${part}`,
-      );
-    }
+  const marker = '<input type="checkbox" class="md-task" disabled';
+  const parts = rawHtml.split(marker);
+  if (parts.length > 1) {
+    const isInteractive = options.interactiveTasks && parts.length - 1 === countTaskLines(source);
+    rawHtml = parts.reduce((html, part, i) => {
+      const state = isInteractive ? `data-task="${i - 1}"` : 'disabled';
+      return `${html}<input type="checkbox" class="md-task" aria-label="Task ${i}" ${state}${part}`;
+    });
   }
   if (typeof window === 'undefined') return '';
   return DOMPurify.sanitize(rawHtml, {

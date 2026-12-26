@@ -23,6 +23,7 @@
     settings,
     username: currentUsername,
     displayName: currentDisplayName,
+    sharedBoardCount,
     apiTokenStatus = { hasToken: false, createdAt: null },
     onSave,
     onAccountUpdated,
@@ -33,6 +34,7 @@
     settings: AppSettings;
     username: string;
     displayName: string;
+    sharedBoardCount: number;
     apiTokenStatus?: { hasToken: boolean; createdAt: string | null };
     onSave: (payload: {
       fontSize?: FontSizePreference;
@@ -815,6 +817,13 @@
               <strong>{pendingImport.filename}</strong> ({pendingImport.counts})? Your account
               credentials and API token will not be changed.
             </p>
+            {#if sharedBoardCount > 0}
+              <p class="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">
+                You share {sharedBoardCount}
+                {sharedBoardCount === 1 ? 'board' : 'boards'} with other people. They lose access, and
+                you would have to share the imported boards again.
+              </p>
+            {/if}
             <div class="flex items-center justify-end gap-2">
               <button
                 type="button"

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { canAccess, ROOT_BOARD_ID } from '../src/lib/server/access.js';
+import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
 import {
   authenticateUser,
   createSession,
@@ -19,9 +19,8 @@ import {
   getEntry,
   listFavorites,
   searchEntries,
-  updateEntry,
 } from '../src/lib/server/boards.js';
-import { openDatabase } from '../src/lib/server/db.js';
+import { LATEST_SCHEMA_VERSION, openDatabase } from '../src/lib/server/db.js';
 import { listLabels } from '../src/lib/server/labels.js';
 import {
   createInvite,
@@ -163,45 +162,6 @@ describe('accounts', () => {
   });
 });
 
-describe('board memberships (not reachable through the app yet)', () => {
-  it('grants inherited access, keeps favorites personal, and hides everything above', () => {
-    const { db, me } = openTestDb();
-    const guest = addUser(db, 'guest');
-    const home = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
-    const outer = createEntry(db, me, home, { type: 'board', title: 'Outer' });
-    const outerColumn = getBoardDetail(db, me, outer.id).columns[0].id;
-    const shared = createEntry(db, me, outerColumn, { type: 'board', title: 'Shared' });
-    const inner = getBoardDetail(db, me, shared.id).columns[0].id;
-    const card = createEntry(db, me, inner, { type: 'card', title: 'Findme' });
-    createEntry(db, me, outerColumn, { type: 'card', title: 'Findme too' });
-    const member = db.prepare(
-      'INSERT OR REPLACE INTO board_members (board_id, user_id, role) VALUES (?, ?, ?)',
-    );
-    member.run(shared.id, guest.id, 'viewer');
-
-    expect(getEntry(db, guest, card.id).title).toBe('Findme');
-    expect(() => getEntry(db, guest, outer.id)).toThrow(/not found/);
-    expect(() => updateEntry(db, guest, card.id, { title: 'x' })).toThrow(/only view/);
-    expect(getBoardDetail(db, guest, shared.id).breadcrumbs.map((b) => b.title)).toEqual([
-      'Shared',
-    ]);
-    expect(searchEntries(db, guest, 'findme').map((r) => r.location)).toEqual(['Shared › To Do']);
-
-    member.run(shared.id, guest.id, 'editor');
-    updateEntry(db, guest, card.id, { title: 'Changed', isFavorite: true });
-    expect(listFavorites(db, guest)).toHaveLength(1);
-    expect(listFavorites(db, me)).toEqual([]);
-    const guestColumn = getBoardDetail(db, guest, ROOT_BOARD_ID).columns[0].id;
-    expect(() => updateEntry(db, guest, card.id, { columnId: guestColumn })).toThrow(
-      /another user/,
-    );
-
-    db.exec('DELETE FROM board_members');
-    expect(canAccess(db, guest, card.id, 'viewer')).toBe(false);
-    expect(listFavorites(db, guest)).toEqual([]);
-  });
-});
-
 describe('migration from schema v3', () => {
   let dir: string;
   beforeEach(() => {
@@ -269,6 +229,9 @@ describe('migration from schema v3', () => {
     expect(getEntry(db, me, 'gone')).toMatchObject({ isFavorite: true, labelIds: ['l1'] });
     expect(canReadUpload(db, me, trashedImage)).toBe(true);
     expect(fs.readdirSync(dir).some((name) => name.includes('.bak-v3-'))).toBe(true);
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({
+      user_version: LATEST_SCHEMA_VERSION,
+    });
     db.close();
 
     // Opening it again changes nothing

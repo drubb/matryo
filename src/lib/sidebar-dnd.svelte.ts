@@ -1,6 +1,7 @@
 import { tick } from 'svelte';
 import { invalidateAll } from '$app/navigation';
 import { apiRequest } from './api.js';
+import { patchEntry } from './entry-api.svelte.js';
 import {
   buildSidebarDropStops,
   findBoardNode,
@@ -16,7 +17,7 @@ import {
   type SidebarDropTarget,
 } from './dnd.js';
 import { toasts } from './toast.svelte.js';
-import type { BoardTreeColumn, BoardTreeNode } from './types.js';
+import type { BoardTreeColumn, BoardTreeNode, UpdateEntryPayload } from './types.js';
 
 interface SidebarDragOptions {
   tree: () => BoardTreeNode[];
@@ -147,7 +148,7 @@ export class SidebarDragController implements KeyboardDragController {
 
   startBoard = (node: BoardTreeNode): void => {
     const located = locateBoardInTree(this.#options.tree(), node.id);
-    if (!located || node.id === 'root') return;
+    if (!located || !node.canManage) return;
     this.start({
       kind: 'entry',
       id: node.id,
@@ -237,8 +238,8 @@ export class SidebarDragController implements KeyboardDragController {
     target: SidebarDropTarget,
   ): Promise<void> {
     const tree = this.#options.tree();
-    const patch = async (path: string, body: object, message?: string) => {
-      await apiRequest(path, { method: 'PATCH', body: JSON.stringify(body) });
+    const moveEntry = async (body: UpdateEntryPayload, message?: string) => {
+      await patchEntry(itemId, body);
       if (message) toasts.show(message, 'success');
       await invalidateAll();
     };
@@ -248,22 +249,27 @@ export class SidebarDragController implements KeyboardDragController {
       const current = locateColumnInTree(tree, itemId)?.column.position ?? null;
       const position =
         current !== null && current < target.position ? target.position - 1 : target.position;
-      if (position !== current) await patch(`/api/columns/${itemId}`, { position });
+      if (position === current) return;
+      await apiRequest(`/api/columns/${itemId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ position }),
+      });
+      await invalidateAll();
       return;
     }
     if (kind !== 'entry' || itemId === target.id) return;
 
     if (target.kind === 'column') {
-      await patch(`/api/entries/${itemId}`, { columnId: target.id }, 'Moved entry into column');
+      await moveEntry({ columnId: target.id }, 'Moved entry into column');
     } else if (target.mode === 'nest') {
-      await patch(`/api/entries/${itemId}`, { targetBoardId: target.id }, 'Moved entry into board');
+      await moveEntry({ targetBoardId: target.id }, 'Moved entry into board');
     } else if (target.columnId) {
       const dragged = findBoardNode(tree, itemId);
       const current = dragged?.parentColumnId === target.columnId ? dragged.position : null;
       const position =
         current !== null && current < target.position ? target.position - 1 : target.position;
       if (position !== current) {
-        await patch(`/api/entries/${itemId}`, { columnId: target.columnId, position });
+        await moveEntry({ columnId: target.columnId, position });
       }
     }
   }
