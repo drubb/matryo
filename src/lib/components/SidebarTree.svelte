@@ -90,7 +90,7 @@
   }
 
   function boardHref(boardId: string): string {
-    return boardId === 'root' ? '/' : `/boards/${boardId}`;
+    return boardId === 'root' ? '/' : `/boards/${encodeURIComponent(boardId)}`;
   }
 
   // --- Drag & Drop ---

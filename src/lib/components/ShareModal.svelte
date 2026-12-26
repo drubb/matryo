@@ -74,7 +74,7 @@
     }
     try {
       [data, people] = await Promise.all([
-        apiRequest<BoardMembers>(`/api/boards/${boardId}/members`),
+        apiRequest<BoardMembers>(`/api/boards/${encodeURIComponent(boardId)}/members`),
         isOwner
           ? apiRequest<{ people: Person[] }>('/api/users').then((res) => res.people)
           : Promise.resolve([]),
@@ -85,7 +85,8 @@
     busy = false;
   }
 
-  const memberPath = (id: number | 'me') => `/api/boards/${boardId}/members/${id}`;
+  const memberPath = (id: number | 'me') =>
+    `/api/boards/${encodeURIComponent(boardId)}/members/${id}`;
 
   const setRole = (person: Person, role: MemberRole) =>
     run(async () => {

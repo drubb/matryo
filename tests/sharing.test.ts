@@ -15,7 +15,7 @@ import {
   updateEntry,
 } from '../src/lib/server/boards.js';
 import { importWorkspace, exportWorkspace } from '../src/lib/server/export.js';
-import { createLabel } from '../src/lib/server/labels.js';
+import { createLabel, listLabels } from '../src/lib/server/labels.js';
 import {
   countSharedBoards,
   getBoardMembers,
@@ -342,5 +342,44 @@ describe('accounts and imports with shared boards', () => {
     importWorkspace(db, me, exportWorkspace(db, me));
     expect(countSharedBoards(db, me)).toBe(0);
     expect(getBoardTree(db, guest)).toHaveLength(1);
+  });
+
+  it('replaces imported IDs that would lead to other API paths', () => {
+    // Clicking "Delete" on such a card would call DELETE /api/admin/users/1 for whoever clicks.
+    const evil = '../admin/users/1';
+    const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    const at = '2026-01-01 00:00:00';
+    const dates = { created_at: at, updated_at: at };
+    const kept = '77777777-7777-4777-8777-777777777777';
+    const home = { id: ROOT_BOARD_ID, column_id: null, type: 'board', title: 'Home', position: 0 };
+    importWorkspace(db, guest, {
+      version: 1,
+      entries: [
+        { ...home, ...dates },
+        { id: kept, column_id: '../trash', type: 'board', title: 'Bait', position: 0, ...dates },
+        { id: evil, column_id: evil, type: 'card', title: 'Delete me', position: 0, ...dates },
+      ],
+      columns: [
+        { id: '../trash', board_id: ROOT_BOARD_ID, title: 'A', position: 0, ...dates },
+        { id: evil, board_id: kept, title: 'B', position: 0, ...dates },
+      ],
+      labels: [{ id: evil, name: 'L', color: 'teal', created_at: at }],
+      entry_labels: [{ entry_id: evil, label_id: evil }],
+      templates: [{ id: evil, name: 'T', columns_json: '["To do"]', ...dates }],
+      comments: [{ entry_id: evil, is_own: 1, author: '', body: 'Hi', ...dates }],
+    });
+    setBoardMember(db, guest, kept, me.id, 'editor');
+
+    const [col] = getBoardDetail(db, me, kept).columns;
+    expect(col).toMatchObject({ title: 'B', entries: [{ title: 'Delete me' }] });
+    expect(col.id).toMatch(uuid);
+    expect(col.entries[0].id).toMatch(uuid);
+    expect(col.entries[0].labelIds).toEqual([listLabels(db, guest)[0].id]);
+    for (const table of ['entries', 'columns', 'labels', 'templates', 'comments']) {
+      const rows = db.prepare(`SELECT id FROM ${table}`).all() as Array<{ id: string }>;
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) expect(row.id).toMatch(uuid);
+    }
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 });

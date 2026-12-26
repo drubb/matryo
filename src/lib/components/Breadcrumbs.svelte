@@ -9,10 +9,10 @@
 
   function itemHref(item: BreadcrumbItem): string {
     if (item.kind === 'column' && item.boardId) {
-      const base = item.boardId === 'root' ? '/' : `/boards/${item.boardId}`;
+      const base = item.boardId === 'root' ? '/' : `/boards/${encodeURIComponent(item.boardId)}`;
       return `${base}#col-${item.id}`;
     }
-    return item.id === 'root' ? '/' : `/boards/${item.id}`;
+    return item.id === 'root' ? '/' : `/boards/${encodeURIComponent(item.id)}`;
   }
 
   function itemIcon(item: BreadcrumbItem) {

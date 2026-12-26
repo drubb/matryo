@@ -147,7 +147,7 @@
   /** Board pages only carry shortened entries, so the full one is loaded for editing. */
   async function openEntry(entry: { id: string }) {
     try {
-      editingEntry = await apiRequest<EntrySummary>(`/api/entries/${entry.id}`);
+      editingEntry = await apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(entry.id)}`);
     } catch (err) {
       toasts.showError(err, 'Could not open this entry');
     }
@@ -244,7 +244,7 @@
   }
 
   function deleteColumn(column: ColumnWithEntries) {
-    const path = `/api/columns/${column.id}`;
+    const path = `/api/columns/${encodeURIComponent(column.id)}`;
     return confirmDelete('column', column.title, path, () =>
       deleteToTrash(path, column.title, () => {
         boardState.columns = boardState.columns.filter((c) => c.id !== column.id);
@@ -254,7 +254,7 @@
 
   /** Cards and links go straight to the trash, since the message offers to undo it. */
   function deleteEntry(entry: { id: string; type: EntryType; title: string; isShared?: boolean }) {
-    const path = `/api/entries/${entry.id}`;
+    const path = `/api/entries/${encodeURIComponent(entry.id)}`;
     const isCurrentBoard = entry.id === board.id;
     const remove = () =>
       deleteToTrash(path, entry.title, () => boardState.removeEntry(entry.id), isCurrentBoard);
@@ -295,10 +295,13 @@
     templateId?: string | null;
   }) {
     if (!convertTarget) return;
-    const updated = await apiRequest<BoardDetail>(`/api/entries/${convertTarget.id}/convert`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+    const updated = await apiRequest<BoardDetail>(
+      `/api/entries/${encodeURIComponent(convertTarget.id)}/convert`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
     toasts.show(`Converted “${updated.board.title}” to ${payload.targetType}`, 'success');
     await invalidateAll();
   }

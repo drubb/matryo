@@ -144,10 +144,13 @@
 
   async function unfavorite(fav: FavoriteItem) {
     try {
-      await apiRequest(`/api/${fav.kind === 'column' ? 'columns' : 'entries'}/${fav.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isFavorite: false }),
-      });
+      await apiRequest(
+        `/api/${fav.kind === 'column' ? 'columns' : 'entries'}/${encodeURIComponent(fav.id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ isFavorite: false }),
+        },
+      );
       await invalidateAll();
     } catch (err) {
       toasts.showError(err, 'Failed to remove favorite');
@@ -156,7 +159,7 @@
 
   async function deleteTemplate(template: BoardTemplate) {
     try {
-      await apiRequest(`/api/templates/${template.id}`, { method: 'DELETE' });
+      await apiRequest(`/api/templates/${encodeURIComponent(template.id)}`, { method: 'DELETE' });
       toasts.show(`Deleted template “${template.name}”`, 'success');
       await invalidateAll();
     } catch (err) {
@@ -166,7 +169,7 @@
 
   async function shareTemplate(template: BoardTemplate, isShared: boolean) {
     try {
-      await apiRequest(`/api/templates/${template.id}`, {
+      await apiRequest(`/api/templates/${encodeURIComponent(template.id)}`, {
         method: 'PATCH',
         body: JSON.stringify({ isShared }),
       });

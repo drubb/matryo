@@ -385,10 +385,18 @@ export function importWorkspace(
   return applyWorkspaceImport(db, actor, data, planImportedUploads(db, actor, data.uploads));
 }
 
-/** Keeps IDs from the export unless they are in use, for example by the user who exported it. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Keeps IDs from the export unless they are in use, for example by the user who exported it.
+ * Only UUIDs are kept: IDs become part of API paths in the browsers of everyone who can see the
+ * board, where one like `../admin/users/1` would lead to a different endpoint.
+ */
 function assignIds(db: DatabaseSync, table: string, ids: string[]): (id: string) => string {
   const taken = db.prepare(`SELECT 1 AS hit FROM ${table} WHERE id = ?`);
-  const map = new Map(ids.map((id) => [id, taken.get(id) ? crypto.randomUUID() : id]));
+  const map = new Map(
+    ids.map((id) => [id, UUID_RE.test(id) && !taken.get(id) ? id : crypto.randomUUID()]),
+  );
   return (id) => map.get(id)!;
 }
 

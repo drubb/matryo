@@ -29,7 +29,7 @@
   let announcement = $state('');
   let draftEl = $state<HTMLTextAreaElement | null>(null);
 
-  let path = $derived(`/api/entries/${entryId}/comments`);
+  let path = $derived(`/api/entries/${encodeURIComponent(entryId)}/comments`);
 
   $effect(() => {
     hasUnsaved = draft.trim() !== '' || (editing !== null && editing.body !== editing.original);

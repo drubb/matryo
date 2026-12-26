@@ -22,7 +22,7 @@
     try {
       const query = before ? `?before=${before}` : '';
       const res = await apiRequest<{ items: ActivityItem[]; hasMore: boolean }>(
-        `/api/boards/${boardId}/activity${query}`,
+        `/api/boards/${encodeURIComponent(boardId)}/activity${query}`,
       );
       items = before ? [...(items ?? []), ...res.items] : res.items;
       hasMore = res.hasMore;

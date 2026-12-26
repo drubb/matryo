@@ -27,7 +27,9 @@
     if (!open) return;
     entries = null;
     error = '';
-    apiRequest<{ entries: ArchivedEntry[] }>(`/api/boards/${boardId}/archive`).then(
+    apiRequest<{ entries: ArchivedEntry[] }>(
+      `/api/boards/${encodeURIComponent(boardId)}/archive`,
+    ).then(
       (res) => (entries = res.entries),
       (err: unknown) => {
         error = err instanceof Error ? err.message : 'Failed to load the archive';

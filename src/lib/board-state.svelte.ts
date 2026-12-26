@@ -25,7 +25,7 @@ export function isContainerType(type: EntryType): boolean {
 }
 
 export function boardHref(boardId: string): string {
-  return boardId === 'root' ? '/' : `/boards/${boardId}`;
+  return boardId === 'root' ? '/' : `/boards/${encodeURIComponent(boardId)}`;
 }
 
 function withPositions<T extends { position: number }>(items: T[]): T[] {
@@ -139,7 +139,7 @@ export class BoardState {
     columnId: string,
     patch: { title?: string; position?: number; isFavorite?: boolean },
   ): Promise<unknown> {
-    return apiRequest(`/api/columns/${columnId}`, {
+    return apiRequest(`/api/columns/${encodeURIComponent(columnId)}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
@@ -147,10 +147,13 @@ export class BoardState {
 
   async addColumn(title: string): Promise<boolean> {
     try {
-      const column = await apiRequest<ColumnWithEntries>(`/api/boards/${this.board.id}/columns`, {
-        method: 'POST',
-        body: JSON.stringify({ title }),
-      });
+      const column = await apiRequest<ColumnWithEntries>(
+        `/api/boards/${encodeURIComponent(this.board.id)}/columns`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ title }),
+        },
+      );
       this.columns = [...this.columns, column];
       await this.refresh();
       return true;
@@ -191,10 +194,13 @@ export class BoardState {
 
   async createEntry(columnId: string, payload: CreateEntryPayload): Promise<void> {
     try {
-      const created = await apiRequest<EntrySummary>(`/api/columns/${columnId}/entries`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
+      const created = await apiRequest<EntrySummary>(
+        `/api/columns/${encodeURIComponent(columnId)}/entries`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+      );
       this.columns = this.columns.map((c) =>
         c.id === columnId ? { ...c, entries: [...c.entries, created] } : c,
       );

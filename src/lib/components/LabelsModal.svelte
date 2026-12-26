@@ -25,7 +25,10 @@
 
   const update = (label: Label, patch: { name?: string; color?: LabelColor }) =>
     run(() =>
-      apiRequest(`/api/labels/${label.id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+      apiRequest(`/api/labels/${encodeURIComponent(label.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
     );
 
   function rename(label: Label, input: HTMLInputElement) {
@@ -36,7 +39,9 @@
 
   async function remove(label: Label) {
     confirmingId = null;
-    await run(() => apiRequest(`/api/labels/${label.id}`, { method: 'DELETE' }));
+    await run(() =>
+      apiRequest(`/api/labels/${encodeURIComponent(label.id)}`, { method: 'DELETE' }),
+    );
   }
 </script>
 

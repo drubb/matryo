@@ -94,7 +94,7 @@ class LiveUpdates {
     const boardId = page.data.boardDetail?.board.id ?? 'root';
     if (pending.checkAccess && boardId !== 'root') {
       try {
-        await apiRequest(`/api/boards/${boardId}/members`);
+        await apiRequest(`/api/boards/${encodeURIComponent(boardId)}/members`);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           await goto('/', { invalidateAll: true });

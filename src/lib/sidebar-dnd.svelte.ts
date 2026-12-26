@@ -250,7 +250,7 @@ export class SidebarDragController implements KeyboardDragController {
       const position =
         current !== null && current < target.position ? target.position - 1 : target.position;
       if (position === current) return;
-      await apiRequest(`/api/columns/${itemId}`, {
+      await apiRequest(`/api/columns/${encodeURIComponent(itemId)}`, {
         method: 'PATCH',
         body: JSON.stringify({ position }),
       });

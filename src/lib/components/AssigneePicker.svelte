@@ -24,7 +24,7 @@
   });
 
   $effect(() => {
-    apiRequest<BoardMembers>(`/api/boards/${boardId}/members`).then(
+    apiRequest<BoardMembers>(`/api/boards/${encodeURIComponent(boardId)}/members`).then(
       (res) => (members = [res.owner, ...res.members.map((m) => m.person)]),
       (err: unknown) => {
         error = err instanceof Error ? err.message : 'Failed to load the people on this board';

@@ -383,7 +383,7 @@ async function handleSaveLink() {
     } else {
       columnId = findFirstColumnInNode(boardTree, saveTarget.id);
       if (!columnId) {
-        const detail = await matryoApi(`/api/boards/${saveTarget.id}`);
+        const detail = await matryoApi(`/api/boards/${encodeURIComponent(saveTarget.id)}`);
         columnId = detail?.columns?.[0]?.id || null;
       }
     }
@@ -394,7 +394,7 @@ async function handleSaveLink() {
     const finalUrl = effectiveSaveUrl();
     const title = $('link-title').value.trim() || hostnameOf(finalUrl);
     const description = $('link-description').value;
-    await matryoApi(`/api/columns/${columnId}/entries`, {
+    await matryoApi(`/api/columns/${encodeURIComponent(columnId)}/entries`, {
       method: 'POST',
       body: JSON.stringify({
         type: 'link',
@@ -575,7 +575,7 @@ async function handleRefreshSelected() {
   progressBar.style.width = '0%';
 
   try {
-    const detail = await matryoApi(`/api/boards/${refreshTarget.id}`);
+    const detail = await matryoApi(`/api/boards/${encodeURIComponent(refreshTarget.id)}`);
     const onlyMissing = $('only-missing-checkbox').checked;
     const overwriteText = $('overwrite-text-checkbox').checked;
     const links = [];
@@ -619,7 +619,7 @@ async function handleRefreshSelected() {
           }
           // The batch can run for minutes. The revision makes the server refuse the update if the
           // link was edited since the list was loaded.
-          await matryoApi(`/api/entries/${entry.id}`, {
+          await matryoApi(`/api/entries/${encodeURIComponent(entry.id)}`, {
             method: 'PATCH',
             body: JSON.stringify({ ...patch, expectedRevision: entry.revision }),
           });

@@ -33,7 +33,7 @@ export const transferPrompt = new TransferPrompt();
  */
 export async function patchEntry(id: string, patch: UpdateEntryPayload): Promise<EntrySummary> {
   const send = (body: UpdateEntryPayload) =>
-    apiRequest<EntrySummary>(`/api/entries/${id}`, {
+    apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     });

@@ -403,7 +403,7 @@
   async function loadLatest() {
     if (!entry) return;
     try {
-      fillFrom(await apiRequest<EntrySummary>(`/api/entries/${entry.id}`));
+      fillFrom(await apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(entry.id)}`));
       initialSnapshot = makeSnapshot();
       error = '';
     } catch (err) {
