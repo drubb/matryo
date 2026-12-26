@@ -1,9 +1,7 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getUploadsDir } from '#lib/server/uploads.js';
+import { isPayloadTooLargeError } from '#lib/server/http.js';
+import { saveUpload } from '#lib/server/uploads.js';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -13,14 +11,6 @@ const ALLOWED_TYPES: Record<string, string> = {
   'image/webp': 'webp',
   'image/gif': 'gif',
 };
-
-function isPayloadTooLargeError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const e = err as { status?: unknown; body?: { message?: unknown }; message?: unknown };
-  if (e.status === 413) return true;
-  const msg = typeof e.message === 'string' ? e.message : '';
-  return /BODY_SIZE_LIMIT|Payload Too Large|Content-length.*exceeds/i.test(msg);
-}
 
 export const POST: RequestHandler = async ({ request }) => {
   const rawLength = request.headers.get('content-length');
@@ -54,14 +44,7 @@ export const POST: RequestHandler = async ({ request }) => {
       );
     }
 
-    const dir = getUploadsDir();
-    await fs.mkdir(dir, { recursive: true });
-
-    const filename = `${crypto.randomUUID()}.${ext}`;
-    const fullPath = path.join(dir, filename);
-    const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(fullPath, buffer);
-
+    const filename = await saveUpload(new Uint8Array(await file.arrayBuffer()), ext);
     return json({ url: `/api/uploads/${filename}` }, { status: 201 });
   } catch (err) {
     if (isPayloadTooLargeError(err)) {

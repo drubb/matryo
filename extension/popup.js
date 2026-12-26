@@ -1,12 +1,12 @@
+import { extractMetaFromActiveDom, parseOpenGraphHtml } from './lib/metadata.js';
 import {
-  extractMetaFromActiveDom,
+  deriveEmbedUrl,
   extractVimeoId,
   extractYouTubeEmbedUrl,
   hostnameOf,
-  parseOpenGraphHtml,
   safeHttpUrl,
   stripQueryParams,
-} from './lib/metadata.js';
+} from './lib/url.js';
 
 const DEFAULT_SERVER_URL = 'http://localhost:5173';
 const STORAGE_KEYS = {
@@ -47,7 +47,9 @@ function clearStatus() {
 }
 
 function normalizeServerUrl(raw) {
-  return String(raw || DEFAULT_SERVER_URL).trim().replace(/\/+$/, '');
+  return String(raw || DEFAULT_SERVER_URL)
+    .trim()
+    .replace(/\/+$/, '');
 }
 
 async function matryoApi(path, options = {}) {
@@ -336,7 +338,8 @@ async function captureActiveTab() {
 
   const vimeoId = extractVimeoId(meta.url);
   const embedUrl =
-    extractYouTubeEmbedUrl(meta.url) || (vimeoId ? `https://player.vimeo.com/video/${vimeoId}` : null);
+    extractYouTubeEmbedUrl(meta.url) ||
+    (vimeoId ? `https://player.vimeo.com/video/${vimeoId}` : null);
 
   rawTabMeta = { ...meta, embedUrl };
   currentMeta = { ...rawTabMeta };
@@ -426,7 +429,10 @@ async function fetchMetadataViaBrowser(url) {
       if (res.ok) {
         const d = await res.json();
         return {
-          title: (typeof d.title === 'string' && d.title.trim() ? d.title.trim() : 'YouTube Video').slice(0, 200),
+          title: (typeof d.title === 'string' && d.title.trim()
+            ? d.title.trim()
+            : 'YouTube Video'
+          ).slice(0, 200),
           description: typeof d.author_name === 'string' ? d.author_name.trim() : '',
           previewImage: safeHttpUrl(d.thumbnail_url),
           siteName: 'YouTube',
@@ -448,8 +454,14 @@ async function fetchMetadataViaBrowser(url) {
       if (res.ok) {
         const d = await res.json();
         return {
-          title: (typeof d.title === 'string' && d.title.trim() ? d.title.trim() : 'Vimeo Video').slice(0, 200),
-          description: (typeof d.description === 'string' ? d.description.trim() : '').slice(0, 10000),
+          title: (typeof d.title === 'string' && d.title.trim()
+            ? d.title.trim()
+            : 'Vimeo Video'
+          ).slice(0, 200),
+          description: (typeof d.description === 'string' ? d.description.trim() : '').slice(
+            0,
+            10000,
+          ),
           previewImage: safeHttpUrl(d.thumbnail_url),
           siteName: 'Vimeo',
           embedUrl: `https://player.vimeo.com/video/${vimeoId}`,
@@ -464,6 +476,7 @@ async function fetchMetadataViaBrowser(url) {
   try {
     const res = await fetch(url, {
       redirect: 'follow',
+      credentials: 'include',
       signal: AbortSignal.timeout(8000),
     });
     if (res.ok) {
@@ -499,9 +512,7 @@ async function fetchMetadataViaBrowser(url) {
         description: extracted.description,
         previewImage: extracted.previewImage,
         siteName: extracted.siteName,
-        embedUrl:
-          extractYouTubeEmbedUrl(url) ||
-          (vimeoId ? `https://player.vimeo.com/video/${vimeoId}` : null),
+        embedUrl: deriveEmbedUrl(url),
       };
     }
   } finally {
@@ -511,6 +522,19 @@ async function fetchMetadataViaBrowser(url) {
   }
 
   return null;
+}
+
+/** Returns only the fields that the fetched metadata really changes. */
+function refreshedFields(entry, meta, overwriteText) {
+  const patch = {};
+  for (const field of ['title', 'description']) {
+    const mayReplace = overwriteText || !entry[field]?.trim();
+    if (mayReplace && meta[field] && meta[field] !== entry[field]) patch[field] = meta[field];
+  }
+  for (const field of ['previewImage', 'siteName', 'embedUrl']) {
+    if (meta[field] && meta[field] !== entry[field]) patch[field] = meta[field];
+  }
+  return patch;
 }
 
 async function handleRefreshSelected() {
@@ -553,7 +577,10 @@ async function handleRefreshSelected() {
 
     for (let i = 0; i < links.length; i++) {
       if (stopRequested) {
-        showStatus(`Stopped after ${i} of ${links.length} (${updated} updated, ${skipped} skipped).`, 'success');
+        showStatus(
+          `Stopped after ${i} of ${links.length} (${updated} updated, ${skipped} skipped).`,
+          'success',
+        );
         return;
       }
 
@@ -564,26 +591,16 @@ async function handleRefreshSelected() {
       try {
         const meta = await fetchMetadataViaBrowser(entry.url);
         if (meta && (meta.previewImage || meta.description || meta.title)) {
-          const nextTitle = overwriteText
-            ? meta.title || entry.title
-            : entry.title?.trim()
-              ? entry.title
-              : meta.title || entry.title;
-          const nextDescription = overwriteText
-            ? (meta.description ?? entry.description)
-            : entry.description?.trim()
-              ? entry.description
-              : (meta.description ?? entry.description);
-
+          const patch = refreshedFields(entry, meta, overwriteText);
+          if (Object.keys(patch).length === 0) {
+            skipped++;
+            continue;
+          }
+          // The batch can run for minutes. The revision makes the server refuse the update if the
+          // link was edited since the list was loaded.
           await matryoApi(`/api/entries/${entry.id}`, {
             method: 'PATCH',
-            body: JSON.stringify({
-              title: nextTitle,
-              description: nextDescription,
-              previewImage: meta.previewImage ?? entry.previewImage ?? null,
-              siteName: meta.siteName ?? entry.siteName ?? null,
-              embedUrl: meta.embedUrl ?? entry.embedUrl ?? null,
-            }),
+            body: JSON.stringify({ ...patch, expectedRevision: entry.revision }),
           });
           updated++;
         } else {
@@ -596,7 +613,10 @@ async function handleRefreshSelected() {
 
     progressBar.style.width = '100%';
     progressText.textContent = `Done: ${updated} updated, ${skipped} skipped.`;
-    showStatus(`Refreshed ${updated} link${updated === 1 ? '' : 's'} (${skipped} skipped).`, 'success');
+    showStatus(
+      `Refreshed ${updated} link${updated === 1 ? '' : 's'} (${skipped} skipped).`,
+      'success',
+    );
   } catch (err) {
     showStatus(err.message || 'Refresh failed.', 'error');
   } finally {

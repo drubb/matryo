@@ -1,9 +1,18 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { httpUrlSchema, isAllowedEmbedUrl } from '#lib/types.js';
-import { DomainError } from './boards.js';
+import {
+  dueDateSchema,
+  httpUrlSchema,
+  isAllowedEmbedUrl,
+  LABEL_COLORS,
+  previewImageSchema,
+} from '#lib/types.js';
+import { DomainError } from './errors.js';
 import { ROOT_BOARD_ID, withTransaction } from './db.js';
 import { getPublicSettings, updateSettings } from './settings.js';
+import { collectReferencedUploads, getUploadsDir, UPLOAD_FILENAME_RE } from './uploads.js';
 
 const exportColumnSchema = z.object({
   id: z.string().min(1),
@@ -23,12 +32,22 @@ const exportEntrySchema = z.object({
   description: z.string().max(50000).default(''),
   position: z.number().int().min(0),
   url: httpUrlSchema.nullable().optional(),
-  preview_image: httpUrlSchema.nullable().optional(),
+  preview_image: previewImageSchema.nullable().optional(),
   site_name: z.string().nullable().optional(),
   embed_url: z.string().nullable().optional(),
+  due_date: dueDateSchema.nullable().optional(),
+  archived_at: z.string().nullable().optional(),
+  revision: z.number().int().min(1).optional(),
   is_favorite: z.number().int().min(0).max(1).default(0),
   created_at: z.string(),
   updated_at: z.string(),
+});
+
+const exportLabelSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(40),
+  color: z.enum(LABEL_COLORS),
+  created_at: z.string(),
 });
 
 const exportTemplateSchema = z.object({
@@ -52,9 +71,18 @@ export const workspaceExportSchema = z.object({
   entries: z.array(exportEntrySchema).min(1),
   columns: z.array(exportColumnSchema),
   templates: z.array(exportTemplateSchema).default([]),
+  labels: z.array(exportLabelSchema).default([]),
+  entry_labels: z
+    .array(z.object({ entry_id: z.string().min(1), label_id: z.string().min(1) }))
+    .default([]),
+  /** Image files as base64. Absent in older exports. */
+  uploads: z
+    .array(z.object({ name: z.string().regex(UPLOAD_FILENAME_RE), data: z.string() }))
+    .default([]),
 });
 
-export type WorkspaceExport = z.infer<typeof workspaceExportSchema>;
+type ParsedWorkspace = z.infer<typeof workspaceExportSchema>;
+export type WorkspaceExport = Omit<ParsedWorkspace, 'uploads'>;
 
 export function exportWorkspace(db: DatabaseSync): WorkspaceExport {
   const entries = db
@@ -66,6 +94,12 @@ export function exportWorkspace(db: DatabaseSync): WorkspaceExport {
   const templates = db
     .prepare('SELECT * FROM templates ORDER BY created_at ASC, id ASC')
     .all() as unknown as WorkspaceExport['templates'];
+  const labels = db
+    .prepare('SELECT id, name, color, created_at FROM labels ORDER BY name ASC')
+    .all() as unknown as WorkspaceExport['labels'];
+  const entryLabels = db
+    .prepare('SELECT entry_id, label_id FROM entry_labels')
+    .all() as unknown as WorkspaceExport['entry_labels'];
 
   return {
     version: 1,
@@ -74,13 +108,57 @@ export function exportWorkspace(db: DatabaseSync): WorkspaceExport {
     entries,
     columns,
     templates,
+    labels,
+    entry_labels: entryLabels,
   };
 }
 
-export function importWorkspace(
+/** Yields the export as JSON text, adding one image at a time so memory use stays low. */
+export async function* streamWorkspaceExport(
   db: DatabaseSync,
-  rawPayload: unknown,
-): { entries: number; columns: number; templates: number } {
+  dir = getUploadsDir(),
+): AsyncGenerator<string> {
+  const json = JSON.stringify(exportWorkspace(db));
+  yield `${json.slice(0, -1)},"uploads":[`;
+  let separator = '';
+  for (const name of [...collectReferencedUploads(db, { includeTrash: false })].sort()) {
+    let data: string;
+    try {
+      data = await fs.readFile(path.join(dir, name), 'base64');
+    } catch {
+      continue; // Referenced file is missing, so there is nothing to export.
+    }
+    yield `${separator}{"name":"${name}","data":"${data}"}`;
+    separator = ',';
+  }
+  yield ']}';
+}
+
+/** Writes images from an export. Existing files are kept, since names are unique IDs. */
+export async function writeImportedUploads(
+  uploads: ParsedWorkspace['uploads'],
+  dir = getUploadsDir(),
+): Promise<number> {
+  if (uploads.length === 0) return 0;
+  await fs.mkdir(dir, { recursive: true });
+  let written = 0;
+  for (const upload of uploads) {
+    try {
+      await fs.writeFile(
+        path.join(dir, upload.name.toLowerCase()),
+        Buffer.from(upload.data, 'base64'),
+        { flag: 'wx' },
+      );
+      written++;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    }
+  }
+  return written;
+}
+
+/** Validates an export file without touching the database. */
+export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
   const parsed = workspaceExportSchema.safeParse(rawPayload);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -183,9 +261,37 @@ export function importWorkspace(
     );
   }
 
+  const labelIds = new Set(data.labels.map((l) => l.id));
+  const labelNames = new Set(data.labels.map((l) => l.name.toLowerCase()));
+  if (labelIds.size !== data.labels.length || labelNames.size !== data.labels.length) {
+    throw new DomainError(400, 'Invalid export file: duplicate labels');
+  }
+  for (const link of data.entry_labels) {
+    if (!entryById.has(link.entry_id) || !labelIds.has(link.label_id)) {
+      throw new DomainError(400, 'Invalid export file: label assigned to a missing entry');
+    }
+  }
+
+  return data;
+}
+
+/** Replaces the workspace. Account, API token and trash are left alone. */
+export function importWorkspace(
+  db: DatabaseSync,
+  rawPayload: unknown,
+): { entries: number; columns: number; templates: number } {
+  return applyWorkspaceImport(db, parseWorkspaceExport(rawPayload));
+}
+
+export function applyWorkspaceImport(
+  db: DatabaseSync,
+  data: ParsedWorkspace,
+): { entries: number; columns: number; templates: number } {
   db.exec('PRAGMA foreign_keys = OFF;');
   try {
     withTransaction(db, () => {
+      db.exec('DELETE FROM entry_labels;');
+      db.exec('DELETE FROM labels;');
       db.exec('DELETE FROM entries;');
       db.exec('DELETE FROM columns;');
       db.exec('DELETE FROM templates;');
@@ -194,8 +300,8 @@ export function importWorkspace(
         `INSERT INTO entries (
            id, column_id, type, title, description, position,
            url, preview_image, site_name, embed_url, is_favorite,
-           created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           due_date, archived_at, revision, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       for (const e of data.entries) {
         insertEntry.run(
@@ -210,6 +316,9 @@ export function importWorkspace(
           e.type === 'link' ? (e.site_name ?? null) : null,
           e.type === 'link' ? (e.embed_url ?? null) : null,
           e.is_favorite ? 1 : 0,
+          e.due_date ?? null,
+          e.id === ROOT_BOARD_ID ? null : (e.archived_at ?? null),
+          e.revision ?? 1,
           e.created_at,
           e.updated_at,
         );
@@ -231,19 +340,21 @@ export function importWorkspace(
         );
       }
 
+      const insertLabel = db.prepare(
+        'INSERT INTO labels (id, name, color, created_at) VALUES (?, ?, ?, ?)',
+      );
+      for (const l of data.labels) insertLabel.run(l.id, l.name, l.color, l.created_at);
+      const insertEntryLabel = db.prepare(
+        'INSERT OR IGNORE INTO entry_labels (entry_id, label_id) VALUES (?, ?)',
+      );
+      for (const l of data.entry_labels) insertEntryLabel.run(l.entry_id, l.label_id);
+
       const insertTemplate = db.prepare(
         `INSERT INTO templates (id, name, description, columns_json, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
       );
       for (const t of data.templates) {
-        insertTemplate.run(
-          t.id,
-          t.name,
-          t.description,
-          t.columns_json,
-          t.created_at,
-          t.updated_at,
-        );
+        insertTemplate.run(t.id, t.name, t.description, t.columns_json, t.created_at, t.updated_at);
       }
 
       if (data.settings) {

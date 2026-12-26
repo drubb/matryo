@@ -130,7 +130,6 @@ describe('nested kanban boards', () => {
 
   it('handles column CRUD, reordering, cascade stats, and cascade deletion', () => {
     const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
 
     const backlog = createColumn(db, ROOT_BOARD_ID, 'Backlog');
     updateColumn(db, backlog.id, { title: 'Icebox', position: 0 });
@@ -326,9 +325,7 @@ describe('nested kanban boards', () => {
     );
 
     // Plain card cannot be converted
-    expect(() => convertContainer(db, card1.id, { targetType: 'collection' })).toThrow(
-      DomainError,
-    );
+    expect(() => convertContainer(db, card1.id, { targetType: 'collection' })).toThrow(DomainError);
 
     // Convert board -> collection: keeps all entries in reading order inside 1 hidden column
     const asCollection = convertContainer(db, board.id, { targetType: 'collection' });
@@ -341,9 +338,9 @@ describe('nested kanban boards', () => {
     ]);
 
     // Reject converting non-empty collection to an empty (0-column) board
-    expect(() =>
-      convertContainer(db, board.id, { targetType: 'board', templateId: null }),
-    ).toThrow(DomainError);
+    expect(() => convertContainer(db, board.id, { targetType: 'board', templateId: null })).toThrow(
+      DomainError,
+    );
 
     // Save a custom template and convert collection -> board
     const tplSource = createEntry(db, root.columns[0].id, {
@@ -363,11 +360,7 @@ describe('nested kanban boards', () => {
     expect(backToBoard.board.type).toBe('board');
     expect(backToBoard.columns.map((c) => c.title)).toEqual(['Inbox', 'Review', 'Done']);
     // All existing entries land in the first column in order
-    expect(backToBoard.columns[0].entries.map((e) => e.id)).toEqual([
-      card1.id,
-      card2.id,
-      card3.id,
-    ]);
+    expect(backToBoard.columns[0].entries.map((e) => e.id)).toEqual([card1.id, card2.id, card3.id]);
     expect(backToBoard.columns[1].entries).toEqual([]);
     expect(backToBoard.columns[2].entries).toEqual([]);
   });

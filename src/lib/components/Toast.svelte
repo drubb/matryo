@@ -1,41 +1,57 @@
 <script lang="ts">
   import { AlertCircle, CheckCircle2, X } from '@lucide/svelte';
+  import { toasts } from '#lib/toast.svelte.js';
 
-  let {
-    message,
-    tone = 'error',
-    onClose,
-  }: {
-    message: string;
-    tone?: 'error' | 'success' | 'info';
-    onClose: () => void;
-  } = $props();
+  let toast = $derived(toasts.current);
+  let action = $derived(toast?.action);
 </script>
 
-<div
-  role={tone === 'error' ? 'alert' : 'status'}
-  class="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg {tone ===
-  'error'
-    ? 'border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)]'
-    : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]'}"
->
-  {#if tone === 'error'}
-    <span class="mt-0.5 inline-flex shrink-0" title="Error">
-      <AlertCircle class="h-4 w-4" aria-hidden="true" />
-    </span>
-  {:else}
-    <span class="mt-0.5 inline-flex shrink-0 text-[var(--accent)]" title={tone === 'success' ? 'Success' : 'Info'}>
-      <CheckCircle2 class="h-4 w-4" aria-hidden="true" />
-    </span>
-  {/if}
-  <p class="flex-1 leading-snug">{message}</p>
-  <button
-    type="button"
-    onclick={onClose}
-    aria-label="Dismiss notification"
-    title="Dismiss notification"
-    class="cursor-pointer rounded p-0.5 opacity-70 transition-opacity hover:opacity-100"
+{#if toast}
+  <div
+    role={toast.tone === 'error' ? 'alert' : 'status'}
+    onpointerenter={() => toasts.pause()}
+    onpointerleave={() => toasts.resume()}
+    onfocusin={() => toasts.pause()}
+    onfocusout={() => toasts.resume()}
+    class="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg {toast.tone ===
+    'error'
+      ? 'border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)]'
+      : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]'}"
   >
-    <X class="h-4 w-4" />
-  </button>
-</div>
+    {#if toast.tone === 'error'}
+      <span class="mt-0.5 inline-flex shrink-0" title="Error">
+        <AlertCircle class="h-4 w-4" aria-hidden="true" />
+      </span>
+    {:else}
+      <span
+        class="mt-0.5 inline-flex shrink-0 text-[var(--accent)]"
+        title={toast.tone === 'success' ? 'Success' : 'Info'}
+      >
+        <CheckCircle2 class="h-4 w-4" aria-hidden="true" />
+      </span>
+    {/if}
+    <p class="flex-1 leading-snug">{toast.message}</p>
+    {#if action}
+      <button
+        type="button"
+        onclick={() => {
+          const run = action.run; // `action` is gone once the message is dismissed
+          toasts.dismiss();
+          void run();
+        }}
+        class="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
+      >
+        {action.label}
+      </button>
+    {/if}
+    <button
+      type="button"
+      onclick={() => toasts.dismiss()}
+      aria-label="Dismiss notification"
+      title="Dismiss notification"
+      class="cursor-pointer rounded p-0.5 opacity-70 transition-opacity hover:opacity-100"
+    >
+      <X class="h-4 w-4" />
+    </button>
+  </div>
+{/if}

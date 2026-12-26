@@ -3,23 +3,18 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import type { LinkPreview } from '#lib/types.js';
-import { deriveEmbedUrl, extractVimeoId, extractYouTubeEmbedUrl } from '#lib/url.js';
-import { DomainError } from './boards.js';
+import {
+  cleanMetaText,
+  deriveEmbedUrl,
+  extractVimeoId,
+  extractYouTubeEmbedUrl,
+  pickFirstImageUrl,
+  safeHttpUrl,
+} from '#lib/url.js';
+import { DomainError } from './errors.js';
+import { decodeHtml, parseHead } from './html-head.js';
 
 export { extractYouTubeEmbedUrl };
-
-function safeHttpUrl(value: unknown, base?: string): string | null {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  try {
-    const u = base ? new URL(value.trim(), base) : new URL(value.trim());
-    if (u.protocol === 'http:' || u.protocol === 'https:') {
-      return u.toString();
-    }
-  } catch {
-    // invalid URL
-  }
-  return null;
-}
 
 function isPrivateIpv4Parts(a: number, b: number, c: number): boolean {
   if (a === 0 || a === 10 || a === 127) return true;
@@ -56,7 +51,8 @@ function expandIpv6(ip: string): number[] | null {
   const right = sides.length === 2 && sides[1] ? sides[1].split(':') : [];
   if (sides.length === 1 && left.length !== 8) return null;
   if (sides.length === 2 && left.length + right.length > 8) return null;
-  const fill = sides.length === 2 ? new Array<string>(8 - left.length - right.length).fill('0') : [];
+  const fill =
+    sides.length === 2 ? Array.from({ length: 8 - left.length - right.length }, () => '0') : [];
   const full = [...left, ...fill, ...right];
   if (full.length !== 8) return null;
   const nums = full.map((h) => parseInt(h, 16));
@@ -161,95 +157,8 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
   }
 }
 
-function safeCodePoint(code: number): string {
-  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return '';
-  try {
-    return String.fromCodePoint(code);
-  } catch {
-    return '';
-  }
-}
-
-function decodeHtmlEntities(input: string): string {
-  return input
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => safeCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => safeCodePoint(parseInt(dec, 10)));
-}
-
-function parseHtmlAttributes(rawAttrs: string): Map<string, string> {
-  const map = new Map<string, string>();
-  const attrRegex = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
-  let match: RegExpExecArray | null;
-  while ((match = attrRegex.exec(rawAttrs)) !== null) {
-    const name = match[1].toLowerCase();
-    const value = match[2] ?? match[3] ?? match[4] ?? '';
-    if (!map.has(name)) {
-      map.set(name, value);
-    }
-  }
-  return map;
-}
-
-function extractMetaTags(html: string): Map<string, string> {
-  const tags = new Map<string, string>();
-  const metaRegex = /<meta\s+((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = metaRegex.exec(html)) !== null) {
-    const attrs = parseHtmlAttributes(match[1]);
-    const key = (attrs.get('property') ?? attrs.get('name') ?? '').trim().toLowerCase();
-    const content = attrs.get('content');
-    if (key && content !== undefined && !tags.has(key)) {
-      tags.set(key, decodeHtmlEntities(content.trim()));
-    }
-  }
-  return tags;
-}
-
-function cleanMetaText(value: string): string {
-  if (!value.includes('||')) return value.trim();
-  const parts = value
-    .split('||')
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return parts[0] ?? '';
-}
-
-function pickFirstImageUrl(value: string | null, base: string): string | null {
-  if (!value) return null;
-  const candidates = value
-    .split('||')
-    .map((p) => safeHttpUrl(p, base))
-    .filter((u): u is string => Boolean(u));
-  if (candidates.length === 0) return null;
-  if (candidates.length === 1) return candidates[0];
-
-  // Prefer candidates with an explicit image extension, otherwise non-root path
-  const withExt = candidates.find((u) => {
-    try {
-      return /\.(jpe?g|png|webp|gif|avif|svg)$/i.test(new URL(u).pathname);
-    } catch {
-      return false;
-    }
-  });
-  if (withExt) return withExt;
-
-  const nonRoot = candidates.find((u) => {
-    try {
-      return new URL(u).pathname.length > 1;
-    } catch {
-      return false;
-    }
-  });
-  return nonRoot ?? candidates[0];
-}
-
 export function parseOpenGraphHtml(targetUrl: string, html: string): LinkPreview {
-  const meta = extractMetaTags(html);
+  const { meta, title: rawTitleTag } = parseHead(html);
   let fallbackHost: string | null = null;
   try {
     fallbackHost = new URL(targetUrl).hostname.replace(/^www\./, '');
@@ -257,26 +166,18 @@ export function parseOpenGraphHtml(targetUrl: string, html: string): LinkPreview
     fallbackHost = null;
   }
 
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const rawTitleTag = titleMatch ? decodeHtmlEntities(titleMatch[1].replace(/\s+/g, ' ').trim()) : '';
-
   const title = cleanMetaText(
-    meta.get('og:title') ||
-      meta.get('twitter:title') ||
-      rawTitleTag ||
-      fallbackHost ||
-      targetUrl,
+    meta.get('og:title') || meta.get('twitter:title') || rawTitleTag || fallbackHost || targetUrl,
   ).slice(0, 200);
 
   const description = cleanMetaText(
-    meta.get('og:description') ||
-      meta.get('twitter:description') ||
-      meta.get('description') ||
-      '',
+    meta.get('og:description') || meta.get('twitter:description') || meta.get('description') || '',
   ).slice(0, 10000);
 
-  const siteName = cleanMetaText(meta.get('og:site_name') || fallbackHost || '').slice(0, 120) || null;
-  const rawImage = meta.get('og:image:secure_url') || meta.get('og:image') || meta.get('twitter:image') || null;
+  const siteName =
+    cleanMetaText(meta.get('og:site_name') || fallbackHost || '').slice(0, 120) || null;
+  const rawImage =
+    meta.get('og:image:secure_url') || meta.get('og:image') || meta.get('twitter:image') || null;
   const previewImage = pickFirstImageUrl(rawImage, targetUrl);
   const embedUrl = deriveEmbedUrl(targetUrl);
 
@@ -293,17 +194,55 @@ export function parseOpenGraphHtml(targetUrl: string, html: string): LinkPreview
 const MAX_HTML_BYTES = 1024 * 1024; // 1 MB cap
 const MAX_REDIRECT_HOPS = 5;
 const REQUEST_TIMEOUT_MS = 8000;
-const REQUEST_HEADERS = {
+const HTML_REQUEST_HEADERS = {
   Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
   'User-Agent': 'MatryoLinkPreview/1.0',
 };
+
+const IMAGE_REQUEST_HEADERS = {
+  Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9',
+  'User-Agent': 'MatryoLinkPreview/1.0',
+};
+
+interface ReadOptions {
+  maxBytes: number;
+  /** Stop reading once the closing head tag has arrived. */
+  stopAfterHead?: boolean;
+}
+
+/** Collects response chunks and decides when enough has been read. */
+class BodyCollector {
+  private chunks: Uint8Array[] = [];
+  private tail = '';
+  private total = 0;
+  private readonly options: ReadOptions;
+
+  constructor(options: ReadOptions) {
+    this.options = options;
+  }
+
+  /** Returns true when no further data is needed. */
+  add(chunk: Uint8Array): boolean {
+    this.chunks.push(chunk);
+    this.total += chunk.byteLength;
+    if (this.total >= this.options.maxBytes) return true;
+    if (!this.options.stopAfterHead) return false;
+    const text = this.tail + Buffer.from(chunk).toString('latin1').toLowerCase();
+    this.tail = text.slice(-6);
+    return text.includes('</head>');
+  }
+
+  toBuffer(): Buffer {
+    return Buffer.concat(this.chunks);
+  }
+}
 
 interface FetchedPage {
   status: number;
   url: string;
   contentType: string;
   location: string | null;
-  readHtml: () => Promise<string>;
+  readBody: (options: ReadOptions) => Promise<Buffer>;
 }
 
 function pinnedRequest(
@@ -363,14 +302,12 @@ function pinnedRequest(
           res.resume();
         }
 
-        let htmlPromise: Promise<string> | null = null;
+        let bodyPromise: Promise<Buffer> | null = null;
         let rejectActiveRead: ((err: Error) => void) | null = null;
-        const readHtml = (): Promise<string> => {
-          if (htmlPromise) return htmlPromise;
-          htmlPromise = new Promise<string>((resolveHtml, rejectHtml) => {
-            const decoder = new TextDecoder();
-            let html = '';
-            let totalBytes = 0;
+        const readBody = (options: ReadOptions): Promise<Buffer> => {
+          if (bodyPromise) return bodyPromise;
+          bodyPromise = new Promise<Buffer>((resolveBody, rejectBody) => {
+            const collector = new BodyCollector(options);
             let finished = false;
 
             const finish = () => {
@@ -378,8 +315,7 @@ function pinnedRequest(
               finished = true;
               clearDeadlineTimer();
               rejectActiveRead = null;
-              html += decoder.decode();
-              resolveHtml(html);
+              resolveBody(collector.toBuffer());
             };
 
             const fail = (err: Error) => {
@@ -387,7 +323,7 @@ function pinnedRequest(
               finished = true;
               clearDeadlineTimer();
               rejectActiveRead = null;
-              rejectHtml(err);
+              rejectBody(err);
             };
             rejectActiveRead = fail;
 
@@ -404,9 +340,7 @@ function pinnedRequest(
                 fail(new Error('Request timed out'));
                 return;
               }
-              totalBytes += chunk.byteLength;
-              html += decoder.decode(chunk, { stream: true });
-              if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
+              if (collector.add(chunk)) {
                 res.destroy();
                 finish();
               }
@@ -415,24 +349,27 @@ function pinnedRequest(
             res.on('close', finish);
             res.on('error', (err) => fail(err instanceof Error ? err : new Error(String(err))));
           });
-          return htmlPromise;
+          return bodyPromise;
         };
 
         // Clear the pre-response timeout timer and re-arm for body reading
         clearDeadlineTimer();
-        deadlineTimer = setTimeout(() => {
-          const timeoutErr = new Error('Request timed out');
-          res.destroy(timeoutErr);
-          req.destroy(timeoutErr);
-          rejectActiveRead?.(timeoutErr);
-        }, Math.max(1, deadline - Date.now()));
+        deadlineTimer = setTimeout(
+          () => {
+            const timeoutErr = new Error('Request timed out');
+            res.destroy(timeoutErr);
+            req.destroy(timeoutErr);
+            rejectActiveRead?.(timeoutErr);
+          },
+          Math.max(1, deadline - Date.now()),
+        );
         settled = true;
         resolve({
           status,
           url: target.url.toString(),
           contentType,
           location,
-          readHtml,
+          readBody,
         });
       },
     );
@@ -460,11 +397,12 @@ function pinnedRequest(
   });
 }
 
-async function fetchHtmlWithSafeRedirects(
+async function fetchWithSafeRedirects(
   initialUrl: string,
+  headers: Record<string, string>,
   fetchFn: typeof fetch,
   skipDnsCheck: boolean,
-): Promise<{ status: number; url: string; contentType: string; readHtml: () => Promise<string> }> {
+): Promise<FetchedPage> {
   let currentUrl = initialUrl;
   const usePinned = fetchFn === fetch && !skipDnsCheck;
   const deadline = Date.now() + REQUEST_TIMEOUT_MS;
@@ -480,7 +418,7 @@ async function fetchHtmlWithSafeRedirects(
     if (usePinned) {
       const target = await assertPublicHttpUrl(currentUrl);
       try {
-        page = await pinnedRequest(target, REQUEST_HEADERS, deadline);
+        page = await pinnedRequest(target, headers, deadline);
       } catch (err) {
         const reason = err instanceof Error ? err.message : 'Connection failed';
         throw new DomainError(502, `Could not fetch URL: ${reason}`);
@@ -494,7 +432,7 @@ async function fetchHtmlWithSafeRedirects(
       let res: Response;
       try {
         res = await fetchFn(currentUrl, {
-          headers: REQUEST_HEADERS,
+          headers,
           redirect: 'manual',
           signal: controller.signal,
         });
@@ -509,13 +447,11 @@ async function fetchHtmlWithSafeRedirects(
         url: res.url || currentUrl,
         contentType: res.headers.get('content-type') ?? '',
         location: res.headers.get('location'),
-        readHtml: async () => {
+        readBody: async (options) => {
           try {
+            const collector = new BodyCollector(options);
             const reader = res.body?.getReader();
-            if (!reader) return (await res.text()).slice(0, MAX_HTML_BYTES);
-            const decoder = new TextDecoder();
-            let html = '';
-            let totalBytes = 0;
+            if (!reader) return collector.toBuffer();
             while (true) {
               if (Date.now() >= deadline) {
                 await reader.cancel().catch(() => {});
@@ -523,15 +459,12 @@ async function fetchHtmlWithSafeRedirects(
               }
               const { done, value } = await reader.read();
               if (done) break;
-              totalBytes += value.byteLength;
-              html += decoder.decode(value, { stream: true });
-              if (totalBytes >= MAX_HTML_BYTES || html.toLowerCase().includes('</head>')) {
+              if (collector.add(value)) {
                 await reader.cancel().catch(() => {});
                 break;
               }
             }
-            html += decoder.decode();
-            return html;
+            return collector.toBuffer();
           } finally {
             clearTimeout(timer);
           }
@@ -649,7 +582,7 @@ export async function fetchBuiltinPreview(
   }
 
   // 3) Direct Open Graph / meta tag fetch with manual redirect validation & DNS IP pinning
-  const page = await fetchHtmlWithSafeRedirects(targetUrl, fetchFn, skipDnsCheck);
+  const page = await fetchWithSafeRedirects(targetUrl, HTML_REQUEST_HEADERS, fetchFn, skipDnsCheck);
 
   if (page.status < 200 || page.status >= 300) {
     if (page.status === 401 || page.status === 403 || page.status === 429) {
@@ -683,7 +616,8 @@ export async function fetchBuiltinPreview(
 
   let html: string;
   try {
-    html = await page.readHtml();
+    const body = await page.readBody({ maxBytes: MAX_HTML_BYTES, stopAfterHead: true });
+    html = decodeHtml(body, page.contentType);
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Connection failed';
     throw new DomainError(502, `Could not fetch URL: ${reason}`);
@@ -699,4 +633,23 @@ export async function fetchLinkPreview(
   fetchFn: typeof fetch = fetch,
 ): Promise<LinkPreview> {
   return fetchBuiltinPreview(targetUrl, fetchFn);
+}
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+/** Downloads an image with the same private-address and redirect checks as link previews. */
+export async function fetchRemoteImage(
+  imageUrl: string,
+  fetchFn: typeof fetch = fetch,
+  skipDnsCheck = false,
+): Promise<Buffer> {
+  const page = await fetchWithSafeRedirects(imageUrl, IMAGE_REQUEST_HEADERS, fetchFn, skipDnsCheck);
+  if (page.status < 200 || page.status >= 300) {
+    throw new DomainError(502, `Image server responded with HTTP ${page.status}`);
+  }
+  const body = await page.readBody({ maxBytes: MAX_IMAGE_BYTES + 1 });
+  if (body.byteLength > MAX_IMAGE_BYTES) {
+    throw new DomainError(502, 'Image is larger than 5 MB');
+  }
+  return body;
 }

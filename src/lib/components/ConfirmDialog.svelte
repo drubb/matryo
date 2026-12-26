@@ -60,7 +60,7 @@
   bind:this={dialogEl}
   aria-labelledby={titleId}
   onclose={handleClose}
-  {...({ closedby: 'any' } as Record<string, string>)}
+  {...{ closedby: 'any' } as Record<string, string>}
 >
   <form method="dialog" class="p-6">
     <h1 id={titleId} class="text-lg font-semibold text-[var(--text-primary)]">{title}</h1>

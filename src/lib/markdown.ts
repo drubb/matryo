@@ -5,6 +5,7 @@ import dockerfile from 'highlight.js/lib/languages/dockerfile';
 import nginx from 'highlight.js/lib/languages/nginx';
 import http from 'highlight.js/lib/languages/http';
 import DOMPurify from 'dompurify';
+import { countTaskLines } from './markdown-summary.js';
 
 // Register extra web / Drupal / DevOps languages not included in common
 hljs.registerLanguage('twig', twig);
@@ -67,8 +68,15 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function highlightCodeBlock(code: string, rawLang = ''): { html: string; label: string; lang: string } {
-  const token = rawLang.trim().toLowerCase().split(/[\s{]+/)[0] || '';
+export function highlightCodeBlock(
+  code: string,
+  rawLang = '',
+): { html: string; label: string; lang: string } {
+  const token =
+    rawLang
+      .trim()
+      .toLowerCase()
+      .split(/[\s{]+/)[0] || '';
   const resolved = LANG_ALIASES[token] ?? token;
   let html: string;
   let lang = resolved || 'plaintext';
@@ -98,8 +106,14 @@ const markedInstance = new Marked({
   gfm: true,
   breaks: true,
   renderer: {
+    checkbox({ checked }) {
+      return `<input type="checkbox" class="md-task" disabled${checked ? ' checked' : ''}> `;
+    },
     code({ text, lang }) {
-      const language = (lang || '').trim().toLowerCase().split(/[\s{]+/)[0];
+      const language = (lang || '')
+        .trim()
+        .toLowerCase()
+        .split(/[\s{]+/)[0];
       if (language === 'mermaid') {
         const encoded = encodeURIComponent(text);
         return `<div class="mermaid-block" data-mermaid="${encoded}"><pre class="mermaid-fallback"><code>${escapeHtml(text)}</code></pre></div>`;
@@ -131,65 +145,42 @@ const markedInstance = new Marked({
   },
 });
 
-export function renderMarkdown(source: string): string {
+/**
+ * Renders Markdown to sanitized HTML. With `interactiveTasks`, checkboxes carry their position in
+ * `data-task` for use with `setTaskChecked`. They stay disabled if the renderer and the source scan
+ * disagree about what is a task, because a click could then change the wrong line.
+ */
+export function renderMarkdown(
+  source: string,
+  options: { interactiveTasks?: boolean } = {},
+): string {
   if (!source.trim()) return '';
-  const rawHtml = markedInstance.parse(source) as string;
+  let rawHtml = markedInstance.parse(source) as string;
+  if (options.interactiveTasks) {
+    const marker = '<input type="checkbox" class="md-task" disabled';
+    const parts = rawHtml.split(marker);
+    if (parts.length > 1 && parts.length - 1 === countTaskLines(source)) {
+      rawHtml = parts.reduce(
+        (html, part, i) =>
+          `${html}<input type="checkbox" class="md-task" aria-label="Task ${i}" data-task="${i - 1}"${part}`,
+      );
+    }
+  }
   if (typeof window === 'undefined') return '';
   return DOMPurify.sanitize(rawHtml, {
     ADD_TAGS: ['button'],
-    ADD_ATTR: ['target', 'rel', 'data-mermaid', 'data-wrapped', 'data-action', 'aria-pressed', 'title', 'type'],
-    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/api\/uploads\/|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
+    ADD_ATTR: [
+      'target',
+      'rel',
+      'data-mermaid',
+      'data-wrapped',
+      'data-action',
+      'data-task',
+      'aria-pressed',
+      'title',
+      'type',
+    ],
+    ALLOWED_URI_REGEXP:
+      /^(?:(?:https?|mailto):|\/api\/uploads\/|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
   });
-}
-
-export interface MarkdownSummary {
-  plainSnippet: string;
-  hasMermaid: boolean;
-  hasCode: boolean;
-  imageCount: number;
-  firstImageUrl: string | null;
-}
-
-export function summarizeMarkdown(source: string): MarkdownSummary {
-  let hasMermaid = false;
-  let hasCode = false;
-  let inFence = false;
-  for (const line of source.split(/\r?\n/)) {
-    const match = /^[ \t]*```([^\n`]*)/.exec(line);
-    if (!match) continue;
-    if (!inFence) {
-      inFence = true;
-      const lang = match[1].trim().split(/[\s{]+/)[0]?.toLowerCase() ?? '';
-      if (lang === 'mermaid') {
-        hasMermaid = true;
-      } else {
-        hasCode = true;
-      }
-    } else {
-      inFence = false;
-    }
-  }
-  const imageMatches = [...source.matchAll(/!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)];
-  const firstImageRaw = imageMatches[0]?.[1] ?? null;
-  const firstImageUrl =
-    firstImageRaw && /^(https?:\/\/|\/api\/uploads\/)/i.test(firstImageRaw)
-      ? firstImageRaw
-      : null;
-
-  const plainSnippet = source
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/!\[[^\]]*]\((?:[^()]*|\([^()]*\))*\)/g, ' ')
-    .replace(/\[([^\]]+)]\((?:[^()]*|\([^()]*\))*\)/g, '$1')
-    .replace(/^[#>\-*+]+\s+/gm, '')
-    .replace(/[*_`~]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return {
-    plainSnippet,
-    hasMermaid,
-    hasCode,
-    imageCount: imageMatches.length,
-    firstImageUrl,
-  };
 }

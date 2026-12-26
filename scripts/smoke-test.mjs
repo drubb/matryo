@@ -102,8 +102,14 @@ async function runHttpTests() {
       assert.ok(csp.includes("object-src 'none'"), `missing object-src: ${csp}`);
       const scriptSrc = csp.split(';').find((d) => d.trim().startsWith('script-src')) || '';
       assert.ok(scriptSrc.includes("'nonce-"), `script-src missing nonce: ${scriptSrc}`);
-      assert.ok(!scriptSrc.includes("'unsafe-inline'"), `script-src must not allow unsafe-inline: ${scriptSrc}`);
-      assert.ok(!scriptSrc.includes("'unsafe-eval'"), `script-src must not allow unsafe-eval: ${scriptSrc}`);
+      assert.ok(
+        !scriptSrc.includes("'unsafe-inline'"),
+        `script-src must not allow unsafe-inline: ${scriptSrc}`,
+      );
+      assert.ok(
+        !scriptSrc.includes("'unsafe-eval'"),
+        `script-src must not allow unsafe-eval: ${scriptSrc}`,
+      );
     });
 
     await test('first-run setup requires valid setup code and rejects repeat setup', async () => {
@@ -136,12 +142,20 @@ async function runHttpTests() {
     });
     assert.equal(loginRes.status, 200);
     const cookie = loginRes.headers.getSetCookie()[0].split(';')[0];
-    const cookieHeaders = { 'Content-Type': 'application/json', Origin: srv1.origin, Cookie: cookie };
+    const cookieHeaders = {
+      'Content-Type': 'application/json',
+      Origin: srv1.origin,
+      Cookie: cookie,
+    };
 
     await test('cross-origin mutating requests are rejected with 403', async () => {
       const res = await fetch(`${srv1.origin}/api/boards/root/columns`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example', Cookie: cookie },
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://evil.example',
+          Cookie: cookie,
+        },
         body: JSON.stringify({ title: 'Nope' }),
       });
       assert.equal(res.status, 403);
@@ -149,7 +163,10 @@ async function runHttpTests() {
 
     await test('upload over 512 KB returns 413 under default BODY_SIZE_LIMIT', async () => {
       const fd = new FormData();
-      fd.append('file', new File([Buffer.alloc(650 * 1024, 0x42)], 'big.png', { type: 'image/png' }));
+      fd.append(
+        'file',
+        new File([Buffer.alloc(650 * 1024, 0x42)], 'big.png', { type: 'image/png' }),
+      );
       const res = await fetch(`${srv1.origin}/api/uploads`, {
         method: 'POST',
         headers: { Origin: srv1.origin, Cookie: cookie },
@@ -173,16 +190,81 @@ async function runHttpTests() {
       });
       assert.equal(mintWithBearer.status, 403);
 
-      const extRes = await fetch(`${srv1.origin}/api/boards/root/columns`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          Origin: 'chrome-extension://abcdefghijklmnop',
-        },
-        body: JSON.stringify({ title: 'From Extension' }),
+      const asExtension = (path, method = 'GET', body = undefined) =>
+        fetch(`${srv1.origin}${path}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            Origin: 'chrome-extension://abcdefghijklmnop',
+          },
+          body: body && JSON.stringify(body),
+        });
+      const boardRes = await asExtension('/api/boards/root');
+      assert.equal(boardRes.status, 200);
+      const columnId = (await boardRes.json()).columns[0].id;
+      const extRes = await asExtension(`/api/columns/${columnId}/entries`, 'POST', {
+        type: 'link',
+        title: 'From Extension',
+        url: 'https://extension.example/',
       });
       assert.equal(extRes.status, 201);
+
+      // Everything the extension does not need stays closed to tokens
+      for (const [path, method] of [
+        ['/api/export', 'GET'],
+        ['/api/import', 'POST'],
+        ['/api/trash', 'DELETE'],
+        [`/api/columns/${columnId}`, 'DELETE'],
+        [`/api/entries/${(await extRes.json()).id}`, 'DELETE'],
+      ]) {
+        assert.equal((await asExtension(path, method)).status, 403, `${method} ${path}`);
+      }
+    });
+
+    await test('board content is part of the server-rendered HTML', async () => {
+      const post = async (path, body, method = 'POST') =>
+        (
+          await fetch(`${srv1.origin}${path}`, {
+            method,
+            headers: cookieHeaders,
+            body: JSON.stringify(body),
+          })
+        ).json();
+      const board = await (
+        await fetch(`${srv1.origin}/api/boards/root`, { headers: cookieHeaders })
+      ).json();
+      const label = await post('/api/labels', { name: 'Smoke Label', color: 'green' });
+      const entryId = board.columns[0].entries[0].id;
+      await post(`/api/entries/${entryId}`, { labelIds: [label.id] }, 'PATCH');
+      const html = await (await fetch(`${srv1.origin}/`, { headers: { Cookie: cookie } })).text();
+      const markup = html.replace(/<script[\s\S]*?<\/script>/g, '');
+      assert.ok(markup.includes('aria-label="To Do"'), 'column missing in HTML');
+      assert.ok(markup.includes('From Extension'), 'entry missing in HTML');
+      assert.ok(markup.includes('Smoke Label'), 'label missing in HTML');
+    });
+
+    await test('outdated edits are refused with 409, and deleted columns can be restored', async () => {
+      const api = async (path, method = 'GET', body = undefined) => {
+        const res = await fetch(`${srv1.origin}${path}`, {
+          method,
+          headers: cookieHeaders,
+          body: body && JSON.stringify(body),
+        });
+        return { status: res.status, data: await res.json() };
+      };
+      const column = (await api('/api/boards/root')).data.columns[0];
+      const entry = column.entries[0];
+      const edit = { title: 'Edited', expectedRevision: entry.revision };
+      assert.equal((await api(`/api/entries/${entry.id}`, 'PATCH', edit)).status, 200);
+      const outdated = { ...edit, title: 'Outdated' };
+      assert.equal((await api(`/api/entries/${entry.id}`, 'PATCH', outdated)).status, 409);
+
+      const { trashId } = (await api(`/api/columns/${column.id}`, 'DELETE')).data;
+      assert.equal((await api(`/api/entries/${entry.id}`)).status, 404);
+      assert.equal((await api(`/api/trash/${trashId}/restore`, 'POST')).status, 200);
+      assert.equal((await api(`/api/entries/${entry.id}`)).data.title, 'Edited');
+      assert.equal((await api('/api/boards/root')).data.columns[0].id, column.id);
     });
 
     await test('link preview blocks private IP and API rejects invalid entry/column states', async () => {
@@ -193,7 +275,9 @@ async function runHttpTests() {
       });
       assert.equal(ssrf.status, 400);
 
-      const root = await (await fetch(`${srv1.origin}/api/boards/root`, { headers: cookieHeaders })).json();
+      const root = await (
+        await fetch(`${srv1.origin}/api/boards/root`, { headers: cookieHeaders })
+      ).json();
       const firstColId = root.columns[0].id;
 
       const link = await (
@@ -324,7 +408,10 @@ async function runUploadAndBrowserTests() {
 
     await test('650 KB PNG upload succeeds with BODY_SIZE_LIMIT=11M and sends private Cache-Control', async () => {
       const fd = new FormData();
-      fd.append('file', new File([Buffer.alloc(650 * 1024, 0x42)], 'big.png', { type: 'image/png' }));
+      fd.append(
+        'file',
+        new File([Buffer.alloc(650 * 1024, 0x42)], 'big.png', { type: 'image/png' }),
+      );
       const upRes = await fetch(`${srv.origin}/api/uploads`, {
         method: 'POST',
         headers: { Origin: srv.origin, Cookie: cookie },
@@ -341,7 +428,9 @@ async function runUploadAndBrowserTests() {
       const smallStream = new ReadableStream({
         start(controller) {
           controller.enqueue(
-            new TextEncoder().encode(JSON.stringify({ username: USER, password: 'wrong-password' })),
+            new TextEncoder().encode(
+              JSON.stringify({ username: USER, password: 'wrong-password' }),
+            ),
           );
           controller.close();
         },
@@ -405,7 +494,11 @@ async function runUploadAndBrowserTests() {
         await fetch(`${srv.origin}/api/columns/${col1Id}/entries`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ type: 'card', title: `Filler Card ${i}`, description: 'Line\nLine' }),
+          body: JSON.stringify({
+            type: 'card',
+            title: `Filler Card ${i}`,
+            description: 'Line\nLine',
+          }),
         })
       ).json();
       lastCardId = c.id;
@@ -417,6 +510,7 @@ async function runUploadAndBrowserTests() {
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
     const page = await browser.newPage();
+    page.setDefaultTimeout(10_000);
     await page.setViewport({ width: 1280, height: 800 });
 
     const cspViolations = [];
@@ -460,7 +554,11 @@ async function runUploadAndBrowserTests() {
       await page.focus('#entry-description');
       await page.keyboard.press('Tab');
       const activeIdAfterTab = await page.evaluate(() => document.activeElement?.id || '');
-      assert.notEqual(activeIdAfterTab, 'entry-description', 'Tab must leave MarkdownEditor textarea');
+      assert.notEqual(
+        activeIdAfterTab,
+        'entry-description',
+        'Tab must leave MarkdownEditor textarea',
+      );
 
       // F2 & R3: click Cancel on dirty modal, verify focus moves to Keep editing, and repeated Escape keeps it open
       await page.type('#entry-title', ' (edited)');
@@ -484,7 +582,11 @@ async function runUploadAndBrowserTests() {
           hasPrompt: dlg?.textContent?.includes('Discard unsaved changes?') ?? false,
         };
       });
-      assert.equal(modalState.open, true, 'Dirty dialog must remain open even after repeated Escape');
+      assert.equal(
+        modalState.open,
+        true,
+        'Dirty dialog must remain open even after repeated Escape',
+      );
       assert.equal(modalState.hasPrompt, true, 'Dirty dialog must show discard confirmation');
 
       // Clicking Discard closes dialog without saving
@@ -507,7 +609,10 @@ async function runUploadAndBrowserTests() {
         const list = document.querySelector('section[aria-label="To Do"] [role="list"]');
         return list?.scrollTop ?? 0;
       });
-      assert.ok(scrollBeforeReset > 50, `expected initial hash scroll > 50, got ${scrollBeforeReset}`);
+      assert.ok(
+        scrollBeforeReset > 50,
+        `expected initial hash scroll > 50, got ${scrollBeforeReset}`,
+      );
 
       await page.evaluate(() => {
         const list = document.querySelector('section[aria-label="To Do"] [role="list"]');
@@ -526,7 +631,220 @@ async function runUploadAndBrowserTests() {
         const list = document.querySelector('section[aria-label="To Do"] [role="list"]');
         return list?.scrollTop ?? 0;
       });
-      assert.equal(scrollAfterFav, 0, `unrelated favorite must not jump scroll back (got ${scrollAfterFav})`);
+      assert.equal(
+        scrollAfterFav,
+        0,
+        `unrelated favorite must not jump scroll back (got ${scrollAfterFav})`,
+      );
+    });
+
+    const api = async (path, method = 'GET', body = undefined) =>
+      (
+        await fetch(`${srv.origin}${path}`, {
+          method,
+          headers,
+          body: body && JSON.stringify(body),
+        })
+      ).json();
+    const waitFor = async (description, check) => {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        if (await check()) return;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      assert.fail(`Timed out waiting until ${description}`);
+    };
+    const clickText = (text, scope = 'dialog[open]') =>
+      page.evaluate(
+        (text, scope) => {
+          const buttons = [...document.querySelectorAll(`${scope} button`)];
+          const hit = buttons.find((b) => b.textContent?.trim() === text);
+          if (!hit) throw new Error(`Button "${text}" not found`);
+          hit.click();
+        },
+        text,
+        scope,
+      );
+    const col2Id = root.columns[1].id;
+
+    await test('keyboard drag and drop is saved', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Keyboard Card',
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.focus('button[aria-label="Drag card Keyboard Card"]');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      await waitFor('the card is stored in the third column', async () => {
+        const board = await api('/api/boards/root');
+        return board.columns[2].entries.some((e) => e.id === card.id);
+      });
+
+      await page.focus(`[data-drag-handle="column:${col1Id}"]`);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      await waitFor('the first column is stored in second place', async () => {
+        const board = await api('/api/boards/root');
+        return board.columns[1].id === col1Id;
+      });
+      await api(`/api/columns/${col1Id}`, 'PATCH', { position: 0 });
+    });
+
+    await test('deleting a card offers undo, and undo restores it', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Undo Card',
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.evaluate(() =>
+        document.querySelector('button[aria-label="Delete card Undo Card"]').click(),
+      );
+      await page.waitForFunction(() => document.body.innerText.includes('to the trash'));
+      assert.equal((await api('/api/trash')).items.length, 1);
+      await clickText('Undo', 'body');
+      await page.waitForSelector(`#entry-${card.id}`);
+      assert.equal((await api('/api/trash')).items.length, 0);
+    });
+
+    await test('a preview image that fails to load survives opening and saving the link', async () => {
+      const previewImage = `${srv.origin}/api/uploads/missing.png`;
+      const link = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'link',
+        title: 'Broken Image',
+        url: 'https://example.com/broken-image',
+        previewImage,
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.click(`#entry-${link.id} button[aria-label="Edit link Broken Image"]`);
+      await page.waitForSelector('dialog[open] #entry-title');
+      await page.type('#entry-title', ' (edited)');
+      await clickText('Save');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      const saved = await api(`/api/entries/${link.id}`);
+      assert.equal(saved.title, 'Broken Image (edited)');
+      assert.equal(saved.previewImage, previewImage);
+    });
+
+    await test('metadata fetched for one URL is not saved with another', async () => {
+      await page.setRequestInterception(true);
+      const answerPreview = (request) => {
+        if (!request.url().endsWith('/api/links/preview')) return void request.continue();
+        const { url } = JSON.parse(request.postData());
+        const isVideo = url.includes('youtube');
+        void request.respond({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            url,
+            title: isVideo ? 'Video A' : 'Page B',
+            description: '',
+            previewImage: null,
+            siteName: isVideo ? 'YouTube' : 'example.org',
+            embedUrl: isVideo ? 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?rel=0' : null,
+          }),
+        });
+      };
+      page.on('request', answerPreview);
+      const urlField = 'input[aria-label="Link URL"]';
+      await page.click('button[title="Add entry"]');
+      await page.waitForSelector('[aria-label="Entry type"] button[title="Link"]');
+      await page.click('[aria-label="Entry type"] button[title="Link"]');
+      await page.waitForSelector(urlField);
+      await page.type(urlField, 'https://www.youtube.com/watch?v=aaaaaaaaaaa');
+      await page.click('button[title="Fetch link preview"]');
+      const titleIs = (title) =>
+        page.waitForFunction(
+          (t) => document.querySelector('input[aria-label="Entry title"]').value === t,
+          {},
+          title,
+        );
+      await titleIs('Video A');
+      await page.focus(urlField);
+      await page.evaluate((sel) => document.querySelector(sel).select(), urlField);
+      await page.type(urlField, 'https://example.org/b');
+      await titleIs('');
+      await page.focus('input[aria-label="Entry title"]');
+      await page.keyboard.press('Enter');
+      let saved;
+      await waitFor('the link is saved', async () => {
+        const entries = (await api('/api/boards/root')).columns[0].entries;
+        saved = entries.find((e) => e.url === 'https://example.org/b');
+        return saved;
+      });
+      assert.equal(saved.title, 'Page B');
+      assert.equal(saved.siteName, 'example.org');
+      assert.equal(saved.embedUrl, null);
+      page.off('request', answerPreview);
+      await page.setRequestInterception(false);
+    });
+
+    await test('tasks can be ticked in the preview, and a conflicting edit is not overwritten', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Task Card',
+        description: '- [ ] one\n- [ ] two',
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.click(`#entry-${card.id} button[aria-label="Edit card Task Card"]`);
+      await page.waitForSelector('dialog[open] input[data-task="1"]');
+      await page.click('dialog[open] input[data-task="1"]');
+      await page.waitForFunction(() =>
+        document.querySelector('#entry-description').value.includes('- [x] two'),
+      );
+      await api(`/api/entries/${card.id}`, 'PATCH', { title: 'Changed elsewhere' });
+      await clickText('Save');
+      await page.waitForFunction(() =>
+        document.querySelector('dialog[open]')?.innerText.includes('Save my changes anyway'),
+      );
+      assert.equal((await api(`/api/entries/${card.id}`)).description, '- [ ] one\n- [ ] two');
+      await clickText('Save my changes anyway');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      const saved = await api(`/api/entries/${card.id}`);
+      assert.equal(saved.description, '- [ ] one\n- [x] two');
+      assert.equal(saved.title, 'Changed elsewhere');
+    });
+
+    await test('existing labels can be found and assigned, and a card shows all of its labels', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Label Card',
+      });
+      for (const [name, color] of [
+        ['Urgent', 'red'],
+        ['Testing', 'teal'],
+      ]) {
+        await api('/api/labels', 'POST', { name, color });
+      }
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle0' });
+      await page.click(`#entry-${card.id} button[aria-label="Edit card Label Card"]`);
+      const field = 'dialog[open] input[role="combobox"]';
+      await page.waitForSelector(field);
+      const textsOf = (selector) =>
+        page.$$eval(selector, (els) => els.map((el) => el.textContent.trim().replace(/\s+/g, ' ')));
+      const assigned = () => textsOf('dialog[open] [aria-label="Assigned labels"] li');
+
+      await page.focus(field);
+      assert.deepEqual(await assigned(), [], 'labels that are not assigned must not look assigned');
+      assert.deepEqual(await textsOf('[role="option"]'), ['Testing', 'Urgent']);
+      await page.type(field, 'tes');
+      assert.deepEqual(await textsOf('[role="option"]'), ['Testing', 'Create tes']);
+      await page.keyboard.press('Enter');
+      await page.click('[role="option"]');
+      assert.deepEqual(await assigned(), ['Testing', 'Urgent']);
+      await page.type(field, 'Brand new');
+      await page.keyboard.press('Enter');
+      await waitFor('the new label is assigned', async () => (await assigned()).length === 3);
+
+      // Escape closes the suggestions first, not the dialog
+      await page.keyboard.press('Escape');
+      assert.ok(await page.$('dialog[open]'));
+      await page.click('dialog[open] button[aria-label="Remove label Brand new"]');
+      await clickText('Save');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      assert.deepEqual(await textsOf(`#entry-${card.id} .label-chip`), ['Testing', 'Urgent']);
+      assert.equal((await api(`/api/entries/${card.id}`)).labelIds.length, 2);
     });
 
     await test('F8: deleting the currently viewed board navigates to parent instead of 404', async () => {

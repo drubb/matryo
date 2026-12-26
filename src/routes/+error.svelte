@@ -4,8 +4,12 @@
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
 </script>
 
-<main class="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-app)] px-6 py-12 text-center">
-  <div class="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-8 shadow-sm">
+<main
+  class="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-app)] px-6 py-12 text-center"
+>
+  <div
+    class="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-8 shadow-sm"
+  >
     <div class="mx-auto mb-4 flex justify-center">
       <MatryoLogo size={36} />
     </div>

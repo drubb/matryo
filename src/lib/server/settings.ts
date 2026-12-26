@@ -16,8 +16,7 @@ function parseCardLayout(val: string): CardLayoutPreference {
 
 function getMeta(db: DatabaseSync, key: string): string {
   const row = db.prepare('SELECT value FROM app_meta WHERE key = ?').get(key) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return row?.value ?? '';
 }
 

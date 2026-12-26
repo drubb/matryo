@@ -37,7 +37,10 @@ const SETUP_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SETUP_CODE_GLOBAL_KEY = '__matryoSetupCodeLogged';
 
 function normalizeSetupCode(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[\s-]+/g, '');
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '');
 }
 
 function generateReadableSetupCode(): string {
@@ -62,9 +65,14 @@ function storeSetupCodeHash(db: DatabaseSync, code: string): void {
  * Ensures a hashed one-time setup code exists while the instance has no user account.
  * Prints the generated code to the server log once per process (unless MATRYO_SETUP_CODE is set).
  */
+/** Databases that already have an account, so later requests skip the setup check. */
+const setupFinished = new WeakSet<DatabaseSync>();
+
 export function ensureSetupCode(db: DatabaseSync): void {
+  if (setupFinished.has(db)) return;
   if (hasAnyUser(db)) {
     db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_SETUP_CODE_HASH);
+    setupFinished.add(db);
     return;
   }
 
@@ -104,9 +112,8 @@ export function verifySetupCode(db: DatabaseSync, rawCode: string | undefined): 
   const normalized = normalizeSetupCode(rawCode);
   if (!normalized) return false;
 
-  const row = db
-    .prepare('SELECT value FROM app_meta WHERE key = ?')
-    .get(META_SETUP_CODE_HASH) as { value: string } | undefined;
+  const row = db.prepare('SELECT value FROM app_meta WHERE key = ?').get(META_SETUP_CODE_HASH) as
+    { value: string } | undefined;
   if (!row?.value || row.value.length !== 64) return false;
 
   const incoming = Buffer.from(hashToken(`setup:${normalized}`), 'hex');
@@ -122,8 +129,7 @@ export function createSingleUser(
 ): SessionUser {
   return withTransaction(db, () => {
     const existing = db.prepare('SELECT id FROM users WHERE id = 1').get() as
-      | { id: number }
-      | undefined;
+      { id: number } | undefined;
     if (existing) {
       throw new SetupAlreadyCompletedError();
     }
@@ -334,8 +340,7 @@ export function getUserByApiToken(
   if (!crypto.timingSafeEqual(incomingHash, storedHash)) return null;
 
   const user = db.prepare('SELECT id, username FROM users WHERE id = 1').get() as
-    | { id: number; username: string }
-    | undefined;
+    { id: number; username: string } | undefined;
   return user ?? null;
 }
 

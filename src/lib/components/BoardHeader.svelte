@@ -1,0 +1,140 @@
+<script lang="ts">
+  import {
+    Archive,
+    BookmarkPlus,
+    Columns3,
+    LayoutGrid,
+    ListFilter,
+    Pencil,
+    Star,
+  } from '@lucide/svelte';
+  import type { BoardDetail, Label } from '#lib/types.js';
+  import EntryMeta from './EntryMeta.svelte';
+
+  let {
+    board,
+    labels,
+    archivedCount,
+    filterOpen,
+    filterActive,
+    onToggleFilter,
+    onToggleFavorite,
+    onEdit,
+    onShowArchive,
+    onConvert,
+    onSaveTemplate,
+  }: {
+    board: BoardDetail['board'];
+    labels: Label[];
+    archivedCount: number;
+    filterOpen: boolean;
+    filterActive: boolean;
+    onToggleFilter: () => void;
+    onToggleFavorite: () => void;
+    onEdit: () => void;
+    onShowArchive: () => void;
+    onConvert: () => void;
+    onSaveTemplate: () => void;
+  } = $props();
+
+  let isCollection = $derived(board.type === 'collection');
+  let convertLabel = $derived(
+    isCollection ? 'Convert collection to board' : 'Convert board to collection',
+  );
+  let favoriteLabel = $derived(
+    board.isFavorite ? `Remove ${board.title} from favorites` : `Add ${board.title} to favorites`,
+  );
+</script>
+
+{#snippet action(
+  ButtonIcon: typeof ListFilter,
+  text: string,
+  label: string,
+  onclick: () => void,
+  pressed?: boolean,
+)}
+  <button
+    type="button"
+    {onclick}
+    title={label}
+    aria-label={label}
+    aria-pressed={pressed}
+    class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] {pressed
+      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+      : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'}"
+  >
+    <ButtonIcon class="h-3.5 w-3.5" aria-hidden="true" />
+    <span class="hidden lg:inline">{text}</span>
+  </button>
+{/snippet}
+
+<div class="flex shrink-0 items-start justify-between gap-4 px-5 pt-4 pb-3">
+  <div class="min-w-0">
+    <div class="flex items-center gap-2">
+      {#if isCollection}
+        <span class="inline-flex shrink-0" title="Collection">
+          <LayoutGrid class="h-5 w-5 text-[var(--accent)]" />
+        </span>
+      {/if}
+      <h1 class="truncate text-xl font-bold tracking-tight text-[var(--text-primary)]">
+        {board.title}
+      </h1>
+      <button
+        type="button"
+        onclick={onToggleFavorite}
+        aria-label={favoriteLabel}
+        aria-pressed={Boolean(board.isFavorite)}
+        title={board.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-[var(--bg-muted)] {board.isFavorite
+          ? 'text-[var(--star)]'
+          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+      >
+        <Star class="h-4 w-4 {board.isFavorite ? 'fill-current' : ''}" />
+      </button>
+      <button
+        type="button"
+        onclick={onEdit}
+        aria-label="Edit title and description"
+        title="Edit details"
+        class="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+      >
+        <Pencil class="h-4 w-4" />
+      </button>
+    </div>
+    {#if board.description}
+      <p class="mt-0.5 whitespace-pre-wrap text-sm text-[var(--text-secondary)]">
+        {board.description}
+      </p>
+    {/if}
+    <EntryMeta entry={board} {labels} />
+  </div>
+
+  <div class="flex shrink-0 items-center gap-2">
+    {@render action(
+      ListFilter,
+      'Filter',
+      'Filter entries',
+      onToggleFilter,
+      filterOpen || filterActive,
+    )}
+    {#if archivedCount > 0}
+      {@render action(
+        Archive,
+        `Archive (${archivedCount})`,
+        `Show ${archivedCount} archived ${archivedCount === 1 ? 'entry' : 'entries'}`,
+        onShowArchive,
+      )}
+    {/if}
+    {#if board.id !== 'root'}
+      {@render action(
+        isCollection ? Columns3 : LayoutGrid,
+        isCollection ? 'Convert to board' : 'Convert to collection',
+        convertLabel,
+        onConvert,
+      )}
+    {/if}
+    {#if !isCollection}
+      {@render action(BookmarkPlus, 'Save as template', 'Save board as template', onSaveTemplate)}
+    {/if}
+  </div>
+</div>

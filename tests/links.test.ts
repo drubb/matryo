@@ -129,7 +129,9 @@ describe('link entries, settings, and previews', () => {
       stripQueryParams('https://example.com/article?utm_source=feedly&page=2&ref=abc#section'),
     ).toBe('https://example.com/article?page=2&ref=abc#section');
     expect(
-      stripQueryParams('https://api.github.com/repos/foo/bar/contents/README.md?ref=dev&utm_source=x'),
+      stripQueryParams(
+        'https://api.github.com/repos/foo/bar/contents/README.md?ref=dev&utm_source=x',
+      ),
     ).toBe('https://api.github.com/repos/foo/bar/contents/README.md?ref=dev');
     expect(stripQueryParams('https://example.com/docs?si=keep&feature=keep')).toBe(
       'https://example.com/docs?si=keep&feature=keep',
@@ -154,7 +156,9 @@ describe('link entries, settings, and previews', () => {
       url: 'https://news.ycombinator.com/item?id=1',
     });
 
-    expect(findLinksByUrl(db, 'https://news.ycombinator.com/item?id=1&utm_source=rss')).toHaveLength(1);
+    expect(
+      findLinksByUrl(db, 'https://news.ycombinator.com/item?id=1&utm_source=rss'),
+    ).toHaveLength(1);
     expect(findLinksByUrl(db, 'https://news.ycombinator.com/item?id=2')).toEqual([]);
   });
 
@@ -268,7 +272,9 @@ describe('link entries, settings, and previews', () => {
         trashed: 0,
         deleted: 0,
       });
-      expect((await fs.readdir(tmpDir)).sort()).toEqual([keepName, oldOrphan, freshOrphan, 'trash'].sort());
+      expect((await fs.readdir(tmpDir)).sort()).toEqual(
+        [keepName, oldOrphan, freshOrphan, 'trash'].sort(),
+      );
 
       // Remove reference, trash again, and verify permanent purge after 31 days
       db.prepare('DELETE FROM entries WHERE id = ?').run(reRefCard.id);
@@ -320,9 +326,10 @@ describe('link entries, settings, and previews', () => {
     `);
 
     migrateAndSeed(db);
-    const favs = db
-      .prepare('SELECT id, is_favorite FROM entries ORDER BY id')
-      .all() as Array<{ id: string; is_favorite: number }>;
+    const favs = db.prepare('SELECT id, is_favorite FROM entries ORDER BY id').all() as Array<{
+      id: string;
+      is_favorite: number;
+    }>;
     expect(favs).toEqual([
       { id: 'card1', is_favorite: 1 },
       { id: 'root', is_favorite: 1 },

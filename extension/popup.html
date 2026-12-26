@@ -15,7 +15,9 @@
       </div>
       <span id="saved-badge" class="saved-badge hidden" role="status">saved ✓</span>
       <div class="topbar-actions">
-        <button type="button" id="toggle-settings-btn" class="icon-btn" title="Server settings">⚙</button>
+        <button type="button" id="toggle-settings-btn" class="icon-btn" title="Server settings">
+          ⚙
+        </button>
       </div>
     </header>
 
@@ -48,22 +50,10 @@
 
     <main id="app-content" class="hidden">
       <nav class="tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          id="tab-save"
-          aria-selected="true"
-          class="tab active"
-        >
+        <button type="button" role="tab" id="tab-save" aria-selected="true" class="tab active">
           Save Link
         </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-refresh"
-          aria-selected="false"
-          class="tab"
-        >
+        <button type="button" role="tab" id="tab-refresh" aria-selected="false" class="tab">
           Refresh Data
         </button>
       </nav>
@@ -73,7 +63,13 @@
         <div id="save-preview" class="preview-card">
           <img id="preview-img" class="preview-img hidden" alt="" />
           <div class="preview-body">
-            <input id="link-title" type="text" class="input" placeholder="Link title" maxlength="200" />
+            <input
+              id="link-title"
+              type="text"
+              class="input"
+              placeholder="Link title"
+              maxlength="200"
+            />
             <textarea
               id="link-description"
               rows="2"

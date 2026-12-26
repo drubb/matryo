@@ -1,10 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { ZodType } from 'zod';
-import { DomainError } from './boards.js';
+import { DomainError } from './errors.js';
 
 const DEFAULT_MAX_JSON_BYTES = 1024 * 1024; // 1 MB
 
-function isPayloadTooLargeError(err: unknown): boolean {
+export function isPayloadTooLargeError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const e = err as { status?: unknown; message?: unknown };
   if (e.status === 413) return true;

@@ -5,7 +5,7 @@ import path from 'node:path';
 
 export const ROOT_BOARD_ID = 'root';
 export const DEFAULT_COLUMNS = ['To Do', 'In Progress', 'Done'] as const;
-export const LATEST_SCHEMA_VERSION = 2;
+export const LATEST_SCHEMA_VERSION = 3;
 
 let singleton: DatabaseSync | null = null;
 
@@ -137,6 +137,31 @@ function backupBeforeMigration(db: DatabaseSync, dbPath: string, fromVersion: nu
       `Failed to back up database to ${backupPath} before migrating from v${fromVersion} to v${LATEST_SCHEMA_VERSION}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
+}
+
+const PRE_IMPORT_BACKUP_RE = /^pre-import-[\dTZ-]+\.db$/;
+const PRE_IMPORT_BACKUPS_KEPT = 5;
+
+/**
+ * Writes a snapshot of the database to `backups/` next to it before an import replaces the
+ * workspace, keeping the newest few. Returns null for in-memory databases.
+ */
+export function backupBeforeImport(db: DatabaseSync): string | null {
+  const dbPath = db.location();
+  if (!dbPath) return null;
+  const dir = path.join(path.dirname(dbPath), 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const target = path.join(dir, `pre-import-${stamp}.db`);
+  db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+
+  const old = fs
+    .readdirSync(dir)
+    .filter((name) => PRE_IMPORT_BACKUP_RE.test(name))
+    .sort()
+    .slice(0, -PRE_IMPORT_BACKUPS_KEPT);
+  for (const name of old) fs.rmSync(path.join(dir, name), { force: true });
+  return target;
 }
 
 export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
@@ -334,10 +359,89 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
     });
   }
 
+  // Migration v3: due dates, archive, revisions, labels, trash, and a search index keyed by integer
+  // docid. entries has a TEXT primary key, so its implicit rowid may change on VACUUM (which the
+  // backups use). entry_search_docs therefore owns the stable docid.
+  if (getSchemaVersion(db) < 3) {
+    withTransaction(db, () => {
+      db.exec(`
+        ALTER TABLE entries ADD COLUMN due_date TEXT;
+        ALTER TABLE entries ADD COLUMN archived_at TEXT;
+        ALTER TABLE entries ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+
+        CREATE TABLE labels (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          color TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE TABLE entry_labels (
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          label_id TEXT NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+          PRIMARY KEY (entry_id, label_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX idx_entry_labels_label ON entry_labels(label_id);
+
+        CREATE TABLE trash (
+          id TEXT PRIMARY KEY,
+          kind TEXT NOT NULL CHECK (kind IN ('entry', 'column')),
+          type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          location TEXT NOT NULL DEFAULT '',
+          origin_board_id TEXT NOT NULL,
+          origin_column_id TEXT,
+          origin_position INTEGER NOT NULL DEFAULT 0,
+          item_count INTEGER NOT NULL DEFAULT 0,
+          payload_json TEXT NOT NULL,
+          deleted_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        DROP TRIGGER IF EXISTS entries_fts_ai;
+        DROP TRIGGER IF EXISTS entries_fts_ad;
+        DROP TRIGGER IF EXISTS entries_fts_au;
+        DROP TABLE entries_fts;
+
+        CREATE TABLE entry_search_docs (
+          docid INTEGER PRIMARY KEY,
+          entry_id TEXT NOT NULL UNIQUE
+        );
+        CREATE VIRTUAL TABLE entries_fts USING fts5(
+          title,
+          description,
+          url,
+          site_name,
+          tokenize = 'unicode61 remove_diacritics 2'
+        );
+        INSERT INTO entry_search_docs (entry_id) SELECT id FROM entries;
+        INSERT INTO entries_fts (rowid, title, description, url, site_name)
+          SELECT d.docid, e.title, e.description, COALESCE(e.url, ''), COALESCE(e.site_name, '')
+          FROM entries e JOIN entry_search_docs d ON d.entry_id = e.id;
+
+        CREATE TRIGGER entries_fts_ai AFTER INSERT ON entries BEGIN
+          INSERT INTO entry_search_docs (entry_id) VALUES (new.id);
+          INSERT INTO entries_fts (rowid, title, description, url, site_name)
+            SELECT docid, new.title, new.description, COALESCE(new.url, ''), COALESCE(new.site_name, '')
+            FROM entry_search_docs WHERE entry_id = new.id;
+        END;
+        CREATE TRIGGER entries_fts_ad AFTER DELETE ON entries BEGIN
+          DELETE FROM entries_fts
+            WHERE rowid = (SELECT docid FROM entry_search_docs WHERE entry_id = old.id);
+          DELETE FROM entry_search_docs WHERE entry_id = old.id;
+        END;
+        CREATE TRIGGER entries_fts_au AFTER UPDATE OF title, description, url, site_name ON entries BEGIN
+          UPDATE entries_fts
+            SET title = new.title, description = new.description,
+                url = COALESCE(new.url, ''), site_name = COALESCE(new.site_name, '')
+            WHERE rowid = (SELECT docid FROM entry_search_docs WHERE entry_id = new.id);
+        END;
+      `);
+      db.exec('PRAGMA user_version = 3;');
+    });
+  }
+
   withTransaction(db, () => {
-    const existingRoot = db
-      .prepare('SELECT id FROM entries WHERE id = ?')
-      .get(ROOT_BOARD_ID) as { id: string } | undefined;
+    const existingRoot = db.prepare('SELECT id FROM entries WHERE id = ?').get(ROOT_BOARD_ID) as
+      { id: string } | undefined;
 
     if (!existingRoot) {
       db.prepare(
@@ -377,9 +481,7 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         'Classic three-column workflow',
         JSON.stringify([...DEFAULT_COLUMNS]),
       );
-      db.prepare(
-        `INSERT INTO app_meta (key, value) VALUES ('seeded_default_template', '1')`,
-      ).run();
+      db.prepare(`INSERT INTO app_meta (key, value) VALUES ('seeded_default_template', '1')`).run();
     }
 
     // Prune expired sessions on startup

@@ -1,24 +1,31 @@
 <script lang="ts">
-  import { beforeNavigate } from '$app/navigation';
-  import { Columns3, FileText, LayoutGrid, Link2, LoaderCircle, RefreshCw, Trash2, X } from '@lucide/svelte';
-  import type { BoardTreeNode, EntryType, LinkPreview } from '#lib/types.js';
-  import { apiRequest } from '#lib/api.js';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
+  import {
+    Archive,
+    ArchiveRestore,
+    Columns3,
+    FileText,
+    LayoutGrid,
+    Link2,
+    LoaderCircle,
+    RefreshCw,
+    Trash2,
+    X,
+  } from '@lucide/svelte';
+  import type {
+    BoardTreeNode,
+    EntrySummary,
+    Label,
+    LinkPreview,
+    UpdateEntryPayload,
+  } from '#lib/types.js';
+  import { ApiError, apiRequest } from '#lib/api.js';
   import { collectMoveBoardOptions } from '#lib/dnd.js';
+  import { onImageError } from '#lib/image-error.js';
   import { deriveEmbedUrl } from '#lib/url.js';
+  import LabelPicker from './LabelPicker.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
   import MarkdownEditor from './MarkdownEditor.svelte';
-
-  export interface EditableEntry {
-    id: string;
-    type: EntryType;
-    title: string;
-    description: string;
-    url?: string | null;
-    previewImage?: string | null;
-    siteName?: string | null;
-    embedUrl?: string | null;
-    isRoot?: boolean;
-  }
 
   let {
     open = false,
@@ -28,29 +35,23 @@
     currentIndex = 0,
     localColumns = [],
     boardTree = [],
+    labels,
     onSave,
+    onArchive,
     onDelete,
     onClose,
   }: {
     open: boolean;
-    entry: EditableEntry | null;
+    entry: EntrySummary | null;
     currentBoardId: string;
     currentColumnId?: string | null;
     currentIndex?: number;
     localColumns?: Array<{ id: string; title: string; itemCount: number }>;
     boardTree: BoardTreeNode[];
-    onSave: (patch: {
-      title: string;
-      description: string;
-      targetBoardId?: string;
-      columnId?: string;
-      position?: number;
-      url?: string | null;
-      previewImage?: string | null;
-      siteName?: string | null;
-      embedUrl?: string | null;
-    }) => Promise<void>;
-    onDelete?: (entry: EditableEntry) => void;
+    labels: Label[];
+    onSave: (patch: UpdateEntryPayload) => Promise<void>;
+    onArchive?: (entry: EntrySummary, archived: boolean) => Promise<void>;
+    onDelete?: (entry: EntrySummary) => void;
     onClose: () => void;
   } = $props();
 
@@ -63,6 +64,13 @@
   let previewImage = $state<string | null>(null);
   let siteName = $state<string | null>(null);
   let embedUrl = $state<string | null>(null);
+  let dueDate = $state('');
+  let labelIds = $state<string[]>([]);
+  /** URL of a preview image that failed to load. The image itself stays part of the entry. */
+  let brokenImage = $state<string | null>(null);
+  /** The version of the entry that the fields were filled from. */
+  let base = $state.raw<EntrySummary | null>(null);
+  let conflict = $state(false);
   let targetBoardId = $state('');
   let targetColumnId = $state('');
   let targetPosition = $state('0');
@@ -75,6 +83,9 @@
   let initialSnapshot = $state('');
   let wasOpen = false;
 
+  let isRoot = $derived(entry?.id === 'root');
+  let isArchived = $derived(Boolean(entry?.archivedAt));
+
   const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
   function makeSnapshot(): string {
@@ -85,6 +96,8 @@
       previewImage,
       siteName,
       embedUrl,
+      dueDate,
+      labelIds: labelIds.toSorted(),
       targetBoardId,
       targetColumnId,
       targetPosition,
@@ -167,19 +180,29 @@
     };
   });
 
+  function fillFrom(source: EntrySummary) {
+    base = source;
+    title = source.title;
+    description = source.description;
+    linkUrl = source.url ?? '';
+    metadataSourceUrl = linkUrl.trim();
+    previewImage = source.previewImage ?? null;
+    siteName = source.siteName ?? null;
+    embedUrl = source.embedUrl ?? null;
+    dueDate = source.dueDate ?? '';
+    labelIds = source.labelIds;
+    brokenImage = null;
+    conflict = false;
+    pendingPreviewText = null;
+  }
+
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
     if (open && entry) {
       if (!wasOpen) {
         wasOpen = true;
-        title = entry.title;
-        description = entry.description;
-        linkUrl = entry.url ?? '';
-        metadataSourceUrl = (entry.url ?? '').trim();
-        previewImage = entry.previewImage ?? null;
-        siteName = entry.siteName ?? null;
-        embedUrl = entry.embedUrl ?? null;
+        fillFrom(entry);
         targetBoardId = currentBoardId;
         targetColumnId = currentColumnId ?? '';
         targetPosition = String(currentIndex);
@@ -188,7 +211,6 @@
         fetching = false;
         uploading = false;
         confirmingDiscard = false;
-        pendingPreviewText = null;
         initialSnapshot = makeSnapshot();
       }
       if (!el.open) {
@@ -217,7 +239,7 @@
     isSameBoard && (currentColumnId === null || targetColumnId === currentColumnId),
   );
   let exactPositionCount = $derived.by(() => {
-    if (!entry || entry.isRoot || entry.id === currentBoardId || !isSameBoard) return 0;
+    if (!entry || isRoot || entry.id === currentBoardId || !isSameBoard) return 0;
     const col = localColumns.find((c) => c.id === targetColumnId);
     if (!col) return 0;
     return isSameColumn ? col.itemCount : col.itemCount + 1;
@@ -322,8 +344,57 @@
     pendingPreviewText = null;
   }
 
-  async function handleSubmit(e: SubmitEvent) {
+  /** Only fields that differ, so a save never writes back values that changed elsewhere. */
+  function contentPatch(cleanTitle: string): UpdateEntryPayload {
+    if (!base) return {};
+    const patch: UpdateEntryPayload = {};
+    if (cleanTitle !== base.title) patch.title = cleanTitle;
+    if (description !== base.description) patch.description = description;
+    if (dueDate !== (base.dueDate ?? '')) patch.dueDate = dueDate || null;
+    if (labelIds.toSorted().join() !== base.labelIds.toSorted().join()) patch.labelIds = labelIds;
+    if (base.type !== 'link') return patch;
+
+    const cleanUrl = linkUrl.trim();
+    const isCurrent = cleanUrl === metadataSourceUrl;
+    const nextImage = isCurrent ? previewImage : null;
+    const nextSite = isCurrent ? siteName : null;
+    const nextEmbed = isCurrent ? embedUrl : deriveEmbedUrl(cleanUrl);
+    if (cleanUrl !== base.url) patch.url = cleanUrl;
+    if (nextImage !== (base.previewImage ?? null)) patch.previewImage = nextImage;
+    if (nextSite !== (base.siteName ?? null)) patch.siteName = nextSite;
+    if (nextEmbed !== (base.embedUrl ?? null)) patch.embedUrl = nextEmbed;
+    return patch;
+  }
+
+  /** Drops the changes in this dialog and shows what is stored now. */
+  async function loadLatest() {
+    if (!entry) return;
+    try {
+      fillFrom(await apiRequest<EntrySummary>(`/api/entries/${entry.id}`));
+      initialSnapshot = makeSnapshot();
+      error = '';
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to load the entry';
+    }
+  }
+
+  async function handleArchive(archived: boolean) {
+    if (!entry || !onArchive) return;
+    error = '';
+    try {
+      await onArchive(entry, archived);
+      closeImmediately();
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to change the archive';
+    }
+  }
+
+  function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
+    return save(false);
+  }
+
+  async function save(overwrite: boolean) {
     if (uploading) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
@@ -333,31 +404,14 @@
     saving = true;
     error = '';
     try {
-      const patch: {
-        title: string;
-        description: string;
-        targetBoardId?: string;
-        columnId?: string;
-        position?: number;
-        url?: string | null;
-        previewImage?: string | null;
-        siteName?: string | null;
-        embedUrl?: string | null;
-      } = {
-        title: cleanTitle,
-        description,
-      };
-      if (entry?.type === 'link') {
-        const cleanUrl = linkUrl.trim();
-        const urlMatchesMetadata = cleanUrl === metadataSourceUrl;
-        patch.url = cleanUrl;
-        patch.previewImage = urlMatchesMetadata ? previewImage : null;
-        patch.siteName = urlMatchesMetadata ? siteName : null;
-        patch.embedUrl = urlMatchesMetadata ? embedUrl : deriveEmbedUrl(cleanUrl);
-      }
-      if (entry && !entry.isRoot && entry.id !== currentBoardId) {
+      const patch = contentPatch(cleanTitle);
+      if (entry && !isRoot && entry.id !== currentBoardId) {
         if (!isSameBoard) {
-          if (selectedTargetBoard?.type === 'board' && selectedTargetColumns.length > 0 && targetColumnId) {
+          if (
+            selectedTargetBoard?.type === 'board' &&
+            selectedTargetColumns.length > 0 &&
+            targetColumnId
+          ) {
             patch.columnId = targetColumnId;
             patch.position = targetPosition === 'bottom' ? 1_000_000 : 0;
           } else {
@@ -380,9 +434,13 @@
           }
         }
       }
-      await onSave(patch);
+      if (Object.keys(patch).length > 0) {
+        if (!overwrite && base) patch.expectedRevision = base.revision;
+        await onSave(patch);
+      }
       closeImmediately();
     } catch (err) {
+      conflict = err instanceof ApiError && err.status === 409;
       error = err instanceof Error ? err.message : 'Failed to save changes';
     } finally {
       saving = false;
@@ -398,7 +456,7 @@
   oncancel={handleDialogCancel}
   onclose={handleDialogClose}
   class={entry?.type === 'card' ? 'dialog-wide' : ''}
-  {...({ closedby: 'closerequest' } as Record<string, string>)}
+  {...{ closedby: 'closerequest' } as Record<string, string>}
 >
   {#if entry}
     <form onsubmit={handleSubmit} class="flex flex-col">
@@ -434,7 +492,7 @@
             </span>
           {/if}
           <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
-            {entry.isRoot
+            {isRoot
               ? 'Edit Workspace Board'
               : entry.type === 'collection'
                 ? 'Edit Collection'
@@ -459,7 +517,10 @@
       <div class="kanban-scroll max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">
         {#if entry.type === 'link'}
           <div>
-            <label for="entry-url" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+            <label
+              for="entry-url"
+              class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+            >
               URL
             </label>
             <div class="flex items-center gap-2">
@@ -504,13 +565,15 @@
             {/if}
           </div>
 
-          <div class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
-            {#if previewImage}
+          <div
+            class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
+          >
+            {#if previewImage && previewImage !== brokenImage}
               <img
                 src={previewImage}
                 alt={title}
                 class="h-full w-full object-cover"
-                onerror={() => (previewImage = null)}
+                {@attach onImageError(() => (brokenImage = previewImage))}
               />
             {:else}
               <LinkFallbackPreview url={linkUrl} {siteName} />
@@ -519,7 +582,10 @@
         {/if}
 
         <div>
-          <label for="entry-title" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            for="entry-title"
+            class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+          >
             Title
           </label>
           <input
@@ -557,8 +623,28 @@
           {/if}
         </div>
 
-        {#if !entry.isRoot && entry.id !== currentBoardId && moveTargets.length > 0 && (moveTargets.length > 1 || localColumns.length > 1 || (currentColumnId && (localColumns.find((c) => c.id === currentColumnId)?.itemCount ?? 0) > 1))}
-          <div class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/30 p-3">
+        <div class="space-y-4">
+          <div>
+            <label
+              for="entry-due-date"
+              class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Due date
+            </label>
+            <input
+              id="entry-due-date"
+              type="date"
+              bind:value={dueDate}
+              class="rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+            />
+          </div>
+          <LabelPicker {labels} bind:selected={labelIds} onLabelsChanged={() => invalidateAll()} />
+        </div>
+
+        {#if !isRoot && !entry.archivedAt && entry.id !== currentBoardId && moveTargets.length > 0 && (moveTargets.length > 1 || localColumns.length > 1 || (currentColumnId && (localColumns.find((c) => c.id === currentColumnId)?.itemCount ?? 0) > 1))}
+          <div
+            class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/30 p-3"
+          >
             <div>
               <label
                 for="entry-location"
@@ -622,7 +708,7 @@
                         ? ' (top)'
                         : idx === exactPositionCount - 1
                           ? ' (bottom)'
-                          : ''}{isSameColumn && idx === currentIndex ? ' — current' : ''}
+                          : ''}{isSameColumn && idx === currentIndex ? ', current' : ''}
                     </option>
                   {/each}
                 {:else}
@@ -641,6 +727,25 @@
           >
             {error}
           </p>
+          {#if conflict}
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onclick={loadLatest}
+                class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
+              >
+                Discard my changes and reload
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onclick={() => save(true)}
+                class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:opacity-50"
+              >
+                Save my changes anyway
+              </button>
+            </div>
+          {/if}
         {/if}
       </div>
 
@@ -668,7 +773,7 @@
           </div>
         {:else}
           <div class="flex items-center gap-1">
-            {#if !entry.isRoot && onDelete}
+            {#if !isRoot && onDelete}
               <button
                 type="button"
                 onclick={() => {
@@ -682,6 +787,27 @@
               >
                 <Trash2 class="h-4 w-4" />
                 Delete
+              </button>
+            {/if}
+            {#if !isRoot && onArchive}
+              <button
+                type="button"
+                disabled={isDirty}
+                onclick={() => handleArchive(!isArchived)}
+                title={isDirty
+                  ? 'Save or discard your changes first'
+                  : isArchived
+                    ? `Restore ${entry.type} from the archive`
+                    : `Archive ${entry.type}`}
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {#if isArchived}
+                  <ArchiveRestore class="h-4 w-4" aria-hidden="true" />
+                  Restore
+                {:else}
+                  <Archive class="h-4 w-4" aria-hidden="true" />
+                  Archive
+                {/if}
               </button>
             {/if}
           </div>

@@ -81,7 +81,7 @@
   bind:this={dialogEl}
   aria-labelledby={headingId}
   onclose={handleDialogClose}
-  {...({ closedby: 'any' } as Record<string, string>)}
+  {...{ closedby: 'any' } as Record<string, string>}
 >
   <form onsubmit={handleSubmit} class="flex flex-col">
     <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">

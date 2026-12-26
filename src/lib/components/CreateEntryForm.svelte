@@ -1,24 +1,32 @@
 <script lang="ts">
-  import { Columns3, FileText, LayoutGrid, Link2, LoaderCircle, Plus, RefreshCw, X } from '@lucide/svelte';
-  import type { BoardTemplate, EntryType, LinkPreview } from '#lib/types.js';
+  import {
+    Columns3,
+    FileText,
+    LayoutGrid,
+    Link2,
+    LoaderCircle,
+    Plus,
+    RefreshCw,
+    X,
+  } from '@lucide/svelte';
+  import type {
+    BoardTemplate,
+    CreateEntryPayload,
+    DuplicateLinkMatch,
+    EntryType,
+    LinkPreview,
+  } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
-  import { stripQueryParams } from '#lib/url.js';
+  import { boardHref } from '#lib/board-state.svelte.js';
+  import { onImageError } from '#lib/image-error.js';
+  import { deriveEmbedUrl, stripQueryParams } from '#lib/url.js';
 
   let {
     templates = [],
     onCreate,
   }: {
     templates?: BoardTemplate[];
-    onCreate: (payload: {
-      type: EntryType;
-      title: string;
-      description: string;
-      templateId?: string | null;
-      url?: string | null;
-      previewImage?: string | null;
-      siteName?: string | null;
-      embedUrl?: string | null;
-    }) => Promise<void>;
+    onCreate: (payload: CreateEntryPayload) => Promise<void>;
   } = $props();
 
   let open = $state(false);
@@ -27,9 +35,10 @@
   let description = $state('');
   let linkUrl = $state('');
   let removeQueryParams = $state(true);
-  let previewImage = $state<string | null>(null);
-  let siteName = $state<string | null>(null);
-  let embedUrl = $state<string | null>(null);
+  /** Data fetched for `linkUrl`. Dropped as soon as the URL changes. */
+  let preview = $state.raw<LinkPreview | null>(null);
+  let imageBroken = $state(false);
+  let duplicates = $state.raw<DuplicateLinkMatch[]>([]);
   let fetchingPreview = $state(false);
   let previewError = $state('');
   let previewAttemptFailed = $state(false);
@@ -38,9 +47,7 @@
   let inputEl = $state<HTMLInputElement | null>(null);
   let urlInputEl = $state<HTMLInputElement | null>(null);
 
-  let selectedTemplate = $derived(
-    templates.find((t) => t.id === selectedTemplateId) ?? null,
-  );
+  let selectedTemplate = $derived(templates.find((t) => t.id === selectedTemplateId) ?? null);
 
   $effect(() => {
     if (!open) return;
@@ -68,9 +75,7 @@
     title = '';
     description = '';
     linkUrl = '';
-    previewImage = null;
-    siteName = null;
-    embedUrl = null;
+    preview = null;
     previewError = '';
     previewAttemptFailed = false;
   }
@@ -80,29 +85,68 @@
     resetFields();
   }
 
-  async function fetchPreview() {
-    const rawUrl = linkUrl.trim();
-    if (!rawUrl || fetchingPreview) return;
-    fetchingPreview = true;
+  /** Forgets everything that was fetched for another URL, but keeps text the user typed. */
+  function handleUrlInput() {
+    previewAttemptFailed = false;
+    previewError = '';
+    if (!preview) return;
+    if (title === preview.title) title = '';
+    if (description === preview.description) description = '';
+    preview = null;
+  }
+
+  async function loadPreview(): Promise<boolean> {
+    const requestedUrl = linkUrl.trim();
     previewError = '';
     previewAttemptFailed = false;
     try {
-      const preview = await apiRequest<LinkPreview>('/api/links/preview', {
+      const result = await apiRequest<LinkPreview>('/api/links/preview', {
         method: 'POST',
-        body: JSON.stringify({ url: rawUrl }),
+        body: JSON.stringify({ url: requestedUrl }),
       });
-      title = preview.title;
-      description = preview.description;
-      previewImage = preview.previewImage;
-      siteName = preview.siteName;
-      embedUrl = preview.embedUrl;
+      if (requestedUrl !== linkUrl.trim()) return false; // Edited while the request was running
+      if (!title.trim() || title === preview?.title) title = result.title;
+      if (!description.trim() || description === preview?.description) {
+        description = result.description;
+      }
+      preview = result;
+      imageBroken = false;
+      return true;
     } catch (err) {
-      previewError = err instanceof Error ? err.message : 'Failed to fetch link preview';
-      previewAttemptFailed = true;
-    } finally {
-      fetchingPreview = false;
+      if (requestedUrl === linkUrl.trim()) {
+        previewError = err instanceof Error ? err.message : 'Failed to fetch link preview';
+        previewAttemptFailed = true;
+      }
+      return false;
     }
   }
+
+  async function fetchPreview() {
+    if (!linkUrl.trim() || fetchingPreview) return;
+    fetchingPreview = true;
+    await loadPreview();
+    fetchingPreview = false;
+  }
+
+  $effect(() => {
+    const url = type === 'link' ? linkUrl.trim() : '';
+    duplicates = [];
+    if (!/^https?:\/\/[^/]+\.[^/]+/i.test(url)) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      apiRequest<{ matches: DuplicateLinkMatch[] }>(
+        `/api/entries/find-link?url=${encodeURIComponent(url)}`,
+        { signal: controller.signal },
+      ).then(
+        (res) => (duplicates = res.matches),
+        () => {}, // The hint is optional, so a failed lookup is not worth an error.
+      );
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
 
   function deriveSiteFromUrl(rawUrl: string): string | null {
     try {
@@ -117,23 +161,28 @@
     return removeQueryParams ? stripQueryParams(clean) : clean;
   }
 
+  async function createLink() {
+    const url = resolvedLinkUrl(linkUrl);
+    const host = deriveSiteFromUrl(url);
+    await onCreate({
+      type: 'link',
+      title: title.trim() || host || url,
+      description,
+      url,
+      previewImage: preview?.previewImage ?? null,
+      siteName: preview?.siteName || host,
+      embedUrl: preview ? preview.embedUrl : deriveEmbedUrl(url),
+    });
+    cancel();
+  }
+
   async function saveLinkWithoutPreview() {
-    const cleanUrl = resolvedLinkUrl(linkUrl);
-    if (!cleanUrl || submitting) return;
+    if (!linkUrl.trim() || submitting) return;
     submitting = true;
     try {
-      const host = deriveSiteFromUrl(cleanUrl);
-      await onCreate({
-        type: 'link',
-        title: title.trim() || host || cleanUrl,
-        description,
-        url: cleanUrl,
-        previewImage,
-        siteName: siteName || host,
-        embedUrl,
-      });
-      resetFields();
-      open = false;
+      await createLink();
+    } catch {
+      // onCreate has already reported the problem; the form stays open for another try.
     } finally {
       submitting = false;
     }
@@ -144,42 +193,14 @@
     if (submitting) return;
 
     if (type === 'link') {
-      const cleanUrl = resolvedLinkUrl(linkUrl);
-      if (!cleanUrl) return;
+      if (!linkUrl.trim()) return;
       submitting = true;
-      previewError = '';
       try {
-        // Auto-fetch preview if user didn't click Fetch or enter a title yet
-        if (!title.trim() && !previewAttemptFailed) {
-          try {
-            const preview = await apiRequest<LinkPreview>('/api/links/preview', {
-              method: 'POST',
-              body: JSON.stringify({ url: linkUrl.trim() }),
-            });
-            title = preview.title;
-            description = description || preview.description;
-            previewImage = preview.previewImage;
-            siteName = preview.siteName;
-            embedUrl = preview.embedUrl;
-          } catch (err) {
-            previewError = err instanceof Error ? err.message : 'Failed to fetch link preview';
-            previewAttemptFailed = true;
-            submitting = false;
-            return;
-          }
-        }
-        const host = deriveSiteFromUrl(cleanUrl);
-        await onCreate({
-          type: 'link',
-          title: title.trim() || host || cleanUrl,
-          description,
-          url: cleanUrl,
-          previewImage,
-          siteName: siteName || host,
-          embedUrl,
-        });
-        resetFields();
-        open = false;
+        // Fetch the preview first if the user has neither done so nor entered a title
+        if (!title.trim() && !previewAttemptFailed && !(await loadPreview())) return;
+        await createLink();
+      } catch {
+        // onCreate has already reported the problem; the form stays open for another try.
       } finally {
         submitting = false;
       }
@@ -196,8 +217,9 @@
         description,
         ...(type === 'board' ? { templateId: selectedTemplateId || null } : {}),
       });
-      resetFields();
-      open = false;
+      cancel();
+    } catch {
+      // onCreate has already reported the problem; the form stays open for another try.
     } finally {
       submitting = false;
     }
@@ -293,7 +315,8 @@
           <option value="">Empty board (no columns)</option>
           {#each templates as tpl (tpl.id)}
             <option value={tpl.id}>
-              {tpl.name} ({tpl.columns.length} {tpl.columns.length === 1 ? 'column' : 'columns'})
+              {tpl.name} ({tpl.columns.length}
+              {tpl.columns.length === 1 ? 'column' : 'columns'})
             </option>
           {/each}
         </select>
@@ -317,10 +340,7 @@
           onkeydown={(e) => {
             if (e.key === 'Escape') cancel();
           }}
-          oninput={() => {
-            previewAttemptFailed = false;
-            previewError = '';
-          }}
+          oninput={handleUrlInput}
           class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
         />
         <button
@@ -351,13 +371,38 @@
         Remove tracking parameters
       </label>
 
-      {#if previewImage}
+      {#if duplicates.length > 0}
+        <div
+          role="status"
+          class="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-muted)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
+        >
+          <p class="font-medium">You already saved this link:</p>
+          <ul class="mt-1 space-y-0.5">
+            {#each duplicates.slice(0, 3) as match (match.id)}
+              <li class="truncate">
+                <a
+                  href={`${boardHref(match.boardId)}#entry-${match.id}`}
+                  title={match.title}
+                  class="text-[var(--accent)] underline"
+                >
+                  {match.location}
+                </a>
+              </li>
+            {/each}
+          </ul>
+          {#if duplicates.length > 3}
+            <p class="mt-0.5">and {duplicates.length - 3} more</p>
+          {/if}
+        </div>
+      {/if}
+
+      {#if preview?.previewImage && !imageBroken}
         <div class="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
           <img
-            src={previewImage}
+            src={preview.previewImage}
             alt=""
             class="aspect-video w-full object-cover"
-            onerror={() => (previewImage = null)}
+            {@attach onImageError(() => (imageBroken = true))}
           />
         </div>
       {/if}

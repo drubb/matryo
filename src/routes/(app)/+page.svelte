@@ -8,4 +8,5 @@
   initialDetail={data.boardDetail}
   boardTree={data.boardTree}
   templates={data.templates}
+  labels={data.labels}
 />

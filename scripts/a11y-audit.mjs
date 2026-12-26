@@ -65,6 +65,34 @@ async function seedSampleData() {
   const root = await (await fetch(`${ORIGIN}/api/boards/root`, { headers })).json();
   const firstColId = root.columns[0].id;
 
+  // One label per color, so that the contrast of each is checked in both themes
+  const labelIds = [];
+  for (const color of ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple']) {
+    const res = await fetch(`${ORIGIN}/api/labels`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: `Label ${color}`, color }),
+    });
+    if (!res.ok) throw new Error(`Could not create ${color} label: ${await res.text()}`);
+    labelIds.push((await res.json()).id);
+  }
+
+  // One item for the archive and one for the trash
+  for (const title of ['Archived Card', 'Deleted Card']) {
+    const entry = await (
+      await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ type: 'card', title }),
+      })
+    ).json();
+    await fetch(`${ORIGIN}/api/entries/${entry.id}`, {
+      method: title === 'Deleted Card' ? 'DELETE' : 'PATCH',
+      headers,
+      body: title === 'Deleted Card' ? undefined : JSON.stringify({ archived: true }),
+    });
+  }
+
   const card = await (
     await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
       method: 'POST',
@@ -72,10 +100,17 @@ async function seedSampleData() {
       body: JSON.stringify({
         type: 'card',
         title: 'Accessibility Audit Card',
-        description: 'Sample **Markdown** card with code:\n\n```php\n<?php\necho "hello";\n```',
+        description:
+          'Sample **Markdown** card with code:\n\n- [x] done\n- [ ] open\n\n```php\n<?php\necho "hello";\n```',
       }),
     })
   ).json();
+  const patched = await fetch(`${ORIGIN}/api/entries/${card.id}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ dueDate: '2020-01-31', labelIds }),
+  });
+  if (!patched.ok) throw new Error(`Could not assign labels: ${await patched.text()}`);
 
   await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
     method: 'POST',
@@ -113,7 +148,9 @@ async function seedSampleData() {
     })
   ).json();
 
-  const colDetail = await (await fetch(`${ORIGIN}/api/boards/${collection.id}`, { headers })).json();
+  const colDetail = await (
+    await fetch(`${ORIGIN}/api/boards/${collection.id}`, { headers })
+  ).json();
   await fetch(`${ORIGIN}/api/columns/${colDetail.columns[0].id}/entries`, {
     method: 'POST',
     headers,
@@ -148,12 +185,18 @@ async function runAuditOnPage(page, pourBundle, label) {
   if (violations.length === 0) {
     console.log(`  ✓ ${label}: 0 violations (${rCount} to review)`);
   } else {
-    console.log(`  ✗ ${label}: ${vCount} violation(s) across ${violations.length} rule(s) (${rCount} to review)`);
+    console.log(
+      `  ✗ ${label}: ${vCount} violation(s) across ${violations.length} rule(s) (${rCount} to review)`,
+    );
     for (const rule of violations) {
-      console.log(`    ● [${rule.impact}] ${rule.id} (${rule.nodes.length}): ${rule.help || rule.description}`);
+      console.log(
+        `    ● [${rule.impact}] ${rule.id} (${rule.nodes.length}): ${rule.help || rule.description}`,
+      );
       for (const node of rule.nodes.slice(0, 3)) {
         const msg = node.failureSummary || node.message || '';
-        console.log(`        ${node.target || node.selector || ''} ${msg ? `— ${msg.replace(/\s+/g, ' ').slice(0, 140)}` : ''}`);
+        console.log(
+          `        ${node.target || node.selector || ''} ${msg ? `— ${msg.replace(/\s+/g, ' ').slice(0, 140)}` : ''}`,
+        );
       }
     }
   }
@@ -241,20 +284,43 @@ async function main() {
         const hit = buttons.find((b) => b.textContent?.includes(title));
         hit?.click();
       }, seed.cardTitle);
-      await new Promise((r) => setTimeout(r, 150));
+      await page.waitForSelector('dialog[open] #entry-title');
+      await new Promise((r) => setTimeout(r, 200));
       totalViolations += await runAuditOnPage(page, pourBundle, `/ card modal (${theme})`);
-      await page.keyboard.press('Escape');
-      await new Promise((r) => setTimeout(r, 80));
 
-      // 3b. Settings modal
-      await page.evaluate(() => {
-        const btn = document.querySelector('button[title="Open settings"]');
-        btn?.click();
-      });
-      await new Promise((r) => setTimeout(r, 150));
-      totalViolations += await runAuditOnPage(page, pourBundle, `/ settings modal (${theme})`);
+      // The label field with open suggestions, one of them for a new label
+      await page.click('button[aria-label="Remove label Label red"]');
+      await page.type('dialog[open] input[role="combobox"]', 'Label re');
+      await page.waitForSelector('[role="option"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ label suggestions (${theme})`);
+      // Assign the label again, so the dialog closes without asking to discard changes
+      await page.type('dialog[open] input[role="combobox"]', 'd');
+      await page.keyboard.press('Enter');
       await page.keyboard.press('Escape');
-      await new Promise((r) => setTimeout(r, 80));
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      // 3b. Dialogs opened from the sidebar and the board header
+      for (const [name, title] of [
+        ['settings modal', 'Open settings'],
+        ['labels modal', 'Manage labels'],
+        ['templates modal', 'Manage board templates'],
+        ['trash modal', 'Restore deleted items'],
+        ['archive modal', 'Show 1 archived entry'],
+      ]) {
+        await page.click(`button[title="${title}"]`);
+        await page.waitForSelector('dialog[open]');
+        await new Promise((r) => setTimeout(r, 200));
+        totalViolations += await runAuditOnPage(page, pourBundle, `/ ${name} (${theme})`);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      }
+
+      // 3c. Filter bar
+      await page.click('button[title="Filter entries"]');
+      await page.waitForSelector('[aria-label="Filter this board"]');
+      await page.click('button[title="Filter by label Label blue"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ filter bar (${theme})`);
 
       // 4. Nested sub-board
       await page.goto(`${ORIGIN}/boards/${seed.subBoardId}`, { waitUntil: 'networkidle0' });

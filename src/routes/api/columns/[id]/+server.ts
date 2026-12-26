@@ -19,8 +19,8 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
 export const DELETE: RequestHandler = ({ params }) => {
   try {
     const db = getDb();
-    deleteColumn(db, params.id);
-    return json({ ok: true });
+    const trashId = deleteColumn(db, params.id);
+    return json({ ok: true, trashId });
   } catch (err) {
     return handleError(err);
   }

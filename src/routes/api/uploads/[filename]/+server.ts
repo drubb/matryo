@@ -1,20 +1,19 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RequestHandler } from './$types';
-import { getUploadsDir } from '#lib/server/uploads.js';
-
-const FILENAME_RE = /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/i;
+import { getUploadsDir, UPLOAD_FILENAME_RE } from '#lib/server/uploads.js';
 
 const MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
   webp: 'image/webp',
   gif: 'image/gif',
+  avif: 'image/avif',
 };
 
 export const GET: RequestHandler = async ({ params }) => {
   const filename = params.filename;
-  if (!FILENAME_RE.test(filename)) {
+  if (!UPLOAD_FILENAME_RE.test(filename)) {
     return new Response('Not found', { status: 404 });
   }
 

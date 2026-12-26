@@ -4,7 +4,7 @@ import globals from 'globals';
 
 // Note: typescript-eslint does not support TypeScript 7 yet.
 // TypeScript and Svelte diagnostics are checked via `pnpm check` (svelte-check).
-// ESLint covers JS/MJS modules (extension, scripts, config files).
+// ESLint covers JS/MJS modules (extension, scripts, config files), oxlint covers src/ and tests/.
 export default [
   {
     ignores: [

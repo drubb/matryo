@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { LABEL_COLORS, type LabelColor } from './label-colors.js';
+
+export { LABEL_COLORS, type LabelColor };
 
 export type EntryType = 'card' | 'board' | 'link' | 'collection';
 
@@ -20,10 +23,60 @@ export interface EntrySummary {
   previewImage?: string | null;
   siteName?: string | null;
   embedUrl?: string | null;
+  /** Calendar date as YYYY-MM-DD. */
+  dueDate: string | null;
+  archivedAt: string | null;
+  labelIds: string[];
+  /** Increases with every content change; used to detect conflicting edits. */
+  revision: number;
   createdAt: string;
   updatedAt: string;
   cardCount?: number;
   boardCount?: number;
+  /** Set on board pages, where `description` is shortened. Load the entry before editing it. */
+  summary?: MarkdownSummary | null;
+}
+
+export interface MarkdownSummary {
+  plainSnippet: string;
+  hasMermaid: boolean;
+  hasCode: boolean;
+  imageCount: number;
+  firstImageUrl: string | null;
+  tasksTotal: number;
+  tasksDone: number;
+}
+
+export interface Label {
+  id: string;
+  name: string;
+  color: LabelColor;
+  usageCount: number;
+}
+
+export interface TrashItem {
+  id: string;
+  type: EntryType | 'column';
+  title: string;
+  location: string;
+  /** Number of nested entries that were deleted along with it. */
+  itemCount: number;
+  deletedAt: string;
+}
+
+export interface ArchivedEntry {
+  id: string;
+  type: EntryType;
+  title: string;
+  archivedAt: string;
+}
+
+export interface DuplicateLinkMatch {
+  id: string;
+  title: string;
+  url: string;
+  boardId: string;
+  location: string;
 }
 
 export type FontSizePreference = 'small' | 'medium' | 'large';
@@ -62,18 +115,10 @@ export interface BreadcrumbItem {
 }
 
 export interface BoardDetail {
-  board: {
-    id: string;
-    columnId: string | null;
-    type: 'board' | 'collection';
-    title: string;
-    description: string;
-    isFavorite?: boolean;
-    createdAt: string;
-    updatedAt: string;
-  };
+  board: EntrySummary & { type: 'board' | 'collection' };
   breadcrumbs: BreadcrumbItem[];
   columns: ColumnWithEntries[];
+  archivedCount: number;
 }
 
 export interface FavoriteItem {
@@ -126,6 +171,7 @@ export interface SearchResult {
   boardId: string;
   url?: string | null;
   location: string;
+  archived: boolean;
 }
 
 export const setupSchema = z.object({
@@ -142,12 +188,7 @@ export const loginSchema = z.object({
 export const updateAccountSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current password is required').max(256),
-    username: z
-      .string()
-      .trim()
-      .min(2, 'Username must be at least 2 characters')
-      .max(64)
-      .optional(),
+    username: z.string().trim().min(2, 'Username must be at least 2 characters').max(64).optional(),
     newPassword: z
       .string()
       .min(8, 'New password must be at least 8 characters')
@@ -233,13 +274,41 @@ const embedUrlSchema = httpUrlSchema.refine(
   'Only YouTube and Vimeo embed URLs are supported',
 );
 
+const LOCAL_UPLOAD_RE = /^\/api\/uploads\/[0-9a-f-]{36}\.(?:png|jpg|webp|gif|avif)$/i;
+
+/** Preview images are remote URLs until the server has cached them under /api/uploads. */
+export const previewImageSchema = z.union([z.string().regex(LOCAL_UPLOAD_RE), httpUrlSchema], {
+  error: 'Enter a valid image URL',
+});
+
+export function isValidDueDate(val: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+  const d = new Date(`${val}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(val);
+}
+
+export const dueDateSchema = z.string().refine(isValidDueDate, 'Enter a valid due date');
+
+const labelNameSchema = z.string().trim().min(1, 'Label name is required').max(40);
+
+export const createLabelSchema = z.object({
+  name: labelNameSchema,
+  color: z.enum(LABEL_COLORS),
+});
+
+export const updateLabelSchema = z
+  .object({ name: labelNameSchema.optional(), color: z.enum(LABEL_COLORS).optional() })
+  .refine((val) => val.name !== undefined || val.color !== undefined, {
+    message: 'Nothing to update',
+  });
+
 export const createEntrySchema = z.object({
   type: z.enum(['card', 'board', 'link', 'collection']),
   title: z.string().trim().min(1, 'Title is required').max(200),
   description: z.string().max(50000).default(''),
   templateId: z.string().min(1).nullable().optional(),
   url: httpUrlSchema.nullable().optional(),
-  previewImage: httpUrlSchema.nullable().optional(),
+  previewImage: previewImageSchema.nullable().optional(),
   siteName: z.string().trim().max(120).nullable().optional(),
   embedUrl: embedUrlSchema.nullable().optional(),
 });
@@ -253,21 +322,19 @@ export const updateEntrySchema = z
     targetBoardId: z.string().min(1).optional(),
     isFavorite: z.boolean().optional(),
     url: httpUrlSchema.nullable().optional(),
-    previewImage: httpUrlSchema.nullable().optional(),
+    previewImage: previewImageSchema.nullable().optional(),
     siteName: z.string().trim().max(120).nullable().optional(),
     embedUrl: embedUrlSchema.nullable().optional(),
+    dueDate: dueDateSchema.nullable().optional(),
+    labelIds: z.array(z.string().min(1)).max(50).optional(),
+    archived: z.boolean().optional(),
+    /** Reject the update with 409 if the entry has changed since this revision was read. */
+    expectedRevision: z.number().int().min(1).optional(),
   })
   .refine(
-    (val) =>
-      val.title !== undefined ||
-      val.description !== undefined ||
-      val.columnId !== undefined ||
-      val.position !== undefined ||
-      val.targetBoardId !== undefined ||
-      val.isFavorite !== undefined ||
-      val.url !== undefined ||
-      val.previewImage !== undefined ||
-      val.siteName !== undefined ||
-      val.embedUrl !== undefined,
+    (val) => Object.entries(val).some(([k, v]) => k !== 'expectedRevision' && v !== undefined),
     { message: 'Nothing to update' },
   );
+
+export type CreateEntryPayload = z.input<typeof createEntrySchema>;
+export type UpdateEntryPayload = z.input<typeof updateEntrySchema>;

@@ -43,7 +43,7 @@
   --accent-text-light: #ffffff;
   --accent-text-dark: #120e28;
 
-  --danger-light: #cf2f3e;
+  --danger-light: #c92a39;
   --danger-dark: #f26d7a;
   --danger-soft-light: #fdecef;
   --danger-soft-dark: #3c1c23;
@@ -219,6 +219,49 @@ dialog::backdrop {
   backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+/* Label colors. The hue only tints the chip, so the text keeps the normal contrast. */
+[data-color='gray'] {
+  --label-hue: light-dark(#6b7280, #9ca3af);
+}
+[data-color='red'] {
+  --label-hue: light-dark(#dc2626, #f87171);
+}
+[data-color='orange'] {
+  --label-hue: light-dark(#ea580c, #fb923c);
+}
+[data-color='yellow'] {
+  --label-hue: light-dark(#ca8a04, #facc15);
+}
+[data-color='green'] {
+  --label-hue: light-dark(#16a34a, #4ade80);
+}
+[data-color='teal'] {
+  --label-hue: light-dark(#0d9488, #2dd4bf);
+}
+[data-color='blue'] {
+  --label-hue: light-dark(#2563eb, #60a5fa);
+}
+[data-color='purple'] {
+  --label-hue: light-dark(#9333ea, #c084fc);
+}
+.label-chip {
+  color: var(--text-primary);
+}
+.label-chip.border {
+  border-color: color-mix(in srgb, var(--label-hue) 45%, transparent);
+  background-color: color-mix(in srgb, var(--label-hue) 14%, var(--bg-surface));
+}
+button:hover > .label-chip.border {
+  border-color: var(--label-hue);
+}
+.label-chip[data-checked] {
+  border-color: var(--label-hue);
+  background-color: color-mix(in srgb, var(--label-hue) 30%, var(--bg-surface));
+}
+.label-dot {
+  background-color: var(--label-hue);
 }
 
 /* Markdown rendered content & theme-adaptive Highlight.js palette */

@@ -58,9 +58,7 @@ describe('single-user auth', () => {
     const user = createSingleUser(db, 'Alice', 'super-secret-pass');
 
     const rawToken = createSession(db, user.id);
-    const stored = db
-      .prepare('SELECT token_hash FROM sessions')
-      .get() as { token_hash: string };
+    const stored = db.prepare('SELECT token_hash FROM sessions').get() as { token_hash: string };
 
     expect(stored.token_hash).toBe(hashToken(rawToken));
     expect(stored.token_hash).not.toBe(rawToken);
@@ -189,9 +187,9 @@ describe('single-user auth', () => {
     expect(getApiTokenStatus(db).createdAt).toBe(first.createdAt);
 
     // Raw token must never be stored in app_meta
-    const stored = db
-      .prepare('SELECT value FROM app_meta WHERE key = ?')
-      .get('api_token_hash') as { value: string };
+    const stored = db.prepare('SELECT value FROM app_meta WHERE key = ?').get('api_token_hash') as {
+      value: string;
+    };
     expect(stored.value).toBe(hashToken(first.token));
     expect(stored.value).not.toBe(first.token);
 
@@ -227,9 +225,9 @@ describe('single-user auth', () => {
       expect(generated).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
 
       // Plaintext code must not be stored in app_meta
-      const row = db
-        .prepare('SELECT value FROM app_meta WHERE key = ?')
-        .get('setup_code_hash') as { value: string };
+      const row = db.prepare('SELECT value FROM app_meta WHERE key = ?').get('setup_code_hash') as {
+        value: string;
+      };
       expect(row.value).not.toContain(generated.replaceAll('-', ''));
 
       // Accepts formatted, lowercase, and hyphenless forms
@@ -246,9 +244,7 @@ describe('single-user auth', () => {
 
       // Cleared once the single user is created
       createSingleUser(db, 'Alice', 'super-secret-pass');
-      const cleared = db
-        .prepare('SELECT value FROM app_meta WHERE key = ?')
-        .get('setup_code_hash');
+      const cleared = db.prepare('SELECT value FROM app_meta WHERE key = ?').get('setup_code_hash');
       expect(cleared).toBeUndefined();
       expect(verifySetupCode(db, 'my-custom-code')).toBe(false);
     } finally {

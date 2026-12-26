@@ -1,0 +1,55 @@
+import { getDueState } from './due-date.js';
+import type { EntrySummary } from './types.js';
+
+export type DueFilter = 'any' | 'overdue' | 'week' | 'none';
+
+export interface BoardFilterCriteria {
+  text: string;
+  labelIds: string[];
+  due: DueFilter;
+}
+
+export function matchesFilter(
+  entry: EntrySummary,
+  { text, labelIds, due }: BoardFilterCriteria,
+  now = new Date(),
+): boolean {
+  const query = text.trim().toLowerCase();
+  if (query) {
+    const haystack = [
+      entry.title,
+      entry.summary?.plainSnippet ?? entry.description,
+      entry.siteName ?? '',
+      entry.url ?? '',
+    ];
+    if (!haystack.some((value) => value.toLowerCase().includes(query))) return false;
+  }
+  if (labelIds.length > 0 && !labelIds.some((id) => entry.labelIds.includes(id))) return false;
+  if (due === 'any') return true;
+  if (!entry.dueDate) return due === 'none';
+  if (due === 'none') return false;
+  const state = getDueState(entry.dueDate, now);
+  return due === 'overdue' ? state === 'overdue' : state !== 'later';
+}
+
+export class BoardFilter implements BoardFilterCriteria {
+  open = $state(false);
+  text = $state('');
+  labelIds = $state<string[]>([]);
+  due = $state<DueFilter>('any');
+  active = $derived(this.text.trim() !== '' || this.labelIds.length > 0 || this.due !== 'any');
+
+  matches = (entry: EntrySummary): boolean => !this.active || matchesFilter(entry, this);
+
+  toggleLabel(id: string): void {
+    this.labelIds = this.labelIds.includes(id)
+      ? this.labelIds.filter((other) => other !== id)
+      : [...this.labelIds, id];
+  }
+
+  clear(): void {
+    this.text = '';
+    this.labelIds = [];
+    this.due = 'any';
+  }
+}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import {
     Bold,
     Code,
@@ -19,6 +19,7 @@
     Workflow,
   } from '@lucide/svelte';
   import { CODE_LANGUAGES } from '#lib/markdown.js';
+  import { setTaskChecked } from '#lib/markdown-summary.js';
   import MarkdownPreview from './MarkdownPreview.svelte';
 
   let {
@@ -56,7 +57,7 @@
     const modeChanged = prevMode !== currentMode;
     prevMode = currentMode;
 
-    if (modeChanged || currentMode === 'preview' || !next.trim()) {
+    if (modeChanged || currentMode === 'preview' || !next.trim() || !untrack(() => previewSource)) {
       previewSource = next;
       return;
     }
@@ -91,6 +92,15 @@
       mode = 'write';
     }
   });
+
+  function toggleTask(index: number, checked: boolean): boolean {
+    // While typing, the preview lags behind and its task numbers may not match the text anymore.
+    const next = previewSource === value ? setTaskChecked(value, index, checked) : null;
+    if (next === null) return false;
+    value = next;
+    previewSource = next;
+    return true;
+  }
 
   function insertAround(before: string, after = '', fallback = '') {
     const el = textareaEl;
@@ -188,7 +198,10 @@
       const diff = chunk.length - outdented.length;
       value = value.slice(0, lineStart) + outdented + value.slice(end);
       requestAnimationFrame(() => {
-        el.setSelectionRange(Math.max(lineStart, start - (start > lineStart ? Math.min(2, diff) : 0)), end - diff);
+        el.setSelectionRange(
+          Math.max(lineStart, start - (start > lineStart ? Math.min(2, diff) : 0)),
+          end - diff,
+        );
       });
     } else if (start === end) {
       value = value.slice(0, start) + '  ' + value.slice(end);
@@ -338,7 +351,9 @@
       >
         <Code class="h-3.5 w-3.5" />
       </button>
-      <div class="mx-0.5 inline-flex items-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-surface)]">
+      <div
+        class="mx-0.5 inline-flex items-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-surface)]"
+      >
         <select
           bind:value={selectedLang}
           aria-label="Code block language"
@@ -366,8 +381,7 @@
         type="button"
         title="Mermaid diagram"
         aria-label="Insert Mermaid diagram"
-        onclick={() =>
-          insertAtCursor('\n```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```\n')}
+        onclick={() => insertAtCursor('\n```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```\n')}
         disabled={mode === 'preview'}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
       >
@@ -526,8 +540,7 @@
           ? 'h-full min-h-0 resize-none p-5'
           : 'min-h-[22rem] max-h-[55vh] resize-y p-3.5'} {mode === 'split'
           ? 'border-b border-[var(--border)] md:border-b-0'
-          : ''}"
-      ></textarea>
+          : ''}"></textarea>
     {/if}
 
     {#if mode !== 'write'}
@@ -536,7 +549,7 @@
           ? 'h-full min-h-0 p-6'
           : 'min-h-[22rem] max-h-[55vh] p-4'}"
       >
-        <MarkdownPreview source={previewSource} />
+        <MarkdownPreview source={previewSource} onToggleTask={toggleTask} />
       </div>
     {/if}
   </div>

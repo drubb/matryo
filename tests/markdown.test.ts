@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { highlightCodeBlock, summarizeMarkdown } from '../src/lib/markdown.js';
+import { highlightCodeBlock } from '../src/lib/markdown.js';
+import { setTaskChecked, summarizeMarkdown } from '../src/lib/markdown-summary.js';
 
 describe('markdown summary', () => {
   it('detects code blocks, mermaid diagrams, images, and strips syntax for card snippet', () => {
@@ -60,5 +61,50 @@ describe('markdown summary', () => {
     const shRes = highlightCodeBlock('echo "ok"', 'sh');
     expect(shRes.lang).toBe('bash');
     expect(shRes.label).toBe('sh');
+  });
+
+  it('stays fast on text full of unclosed brackets', () => {
+    const hostile = [
+      `[a](${'x'.repeat(5000)}`,
+      `![a](${'x'.repeat(5000)}`,
+      '['.repeat(50000),
+      '!['.repeat(25000),
+      '[a]('.repeat(12500),
+      '![a](b '.repeat(7000),
+      '_a'.repeat(25000),
+      '`'.repeat(49999),
+      '> '.repeat(25000),
+    ];
+    for (const text of hostile) {
+      const start = performance.now();
+      summarizeMarkdown(text);
+      expect(performance.now() - start, text.slice(0, 12)).toBeLessThan(500);
+    }
+  });
+
+  it('keeps underscores inside names and strips them as emphasis', () => {
+    expect(summarizeMarkdown('Set my_env_var and MAX_HTML_BYTES').plainSnippet).toBe(
+      'Set my_env_var and MAX_HTML_BYTES',
+    );
+    expect(summarizeMarkdown('An _italic_ and __bold word__ here').plainSnippet).toBe(
+      'An italic and bold word here',
+    );
+  });
+
+  it('counts and toggles tasks outside of code fences', () => {
+    const md = [
+      '- [ ] one',
+      '```',
+      '- [ ] in code',
+      '```',
+      '  1. [X] two',
+      '* [ ]',
+      '> - [ ] three',
+    ].join('\n');
+    expect(summarizeMarkdown(md)).toMatchObject({ tasksTotal: 3, tasksDone: 1 });
+    expect(setTaskChecked(md, 0, true)).toBe(md.replace('- [ ] one', '- [x] one'));
+    expect(setTaskChecked(md, 1, false)).toBe(md.replace('[X] two', '[ ] two'));
+    expect(setTaskChecked(md, 2, true)).toBe(md.replace('> - [ ] three', '> - [x] three'));
+    expect(setTaskChecked(md, 3, true)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26-slim AS builder
+# The build output is plain JavaScript, so it is built once on the native platform.
+FROM --platform=$BUILDPLATFORM node:26-slim AS builder
 WORKDIR /app
 
 RUN npm install -g pnpm@12
@@ -16,7 +17,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production \
     PORT=3000 \
-    BODY_SIZE_LIMIT=50M \
+    BODY_SIZE_LIMIT=256M \
     DATABASE_PATH=/app/data/matryo.db
 
 COPY --from=builder --chown=node:node /app/build ./build

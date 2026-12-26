@@ -31,14 +31,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type check, lint, unit tests, build, and extension syntax
+      - name: Format, type check, lint, unit tests, build, and extension syntax
         run: |
+          pnpm format:check
           pnpm check
           pnpm lint
           pnpm test
           pnpm build
           node --check extension/popup.js
           node --check extension/lib/metadata.js
+          node --check extension/lib/url.js
 
       - name: Run HTTP & browser smoke tests
         run: pnpm test:smoke

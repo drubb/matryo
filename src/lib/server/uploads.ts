@@ -1,10 +1,12 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { purgeExpiredTrash } from './trash.js';
 
-const UPLOAD_FILENAME_RE = /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/i;
-const TRASHED_FILENAME_RE = /^(\d+)__([0-9a-f-]{36}\.(?:png|jpg|webp|gif))$/i;
-const UPLOAD_REF_RE = /\/api\/uploads\/([0-9a-f-]{36}\.(?:png|jpg|webp|gif))/gi;
+export const UPLOAD_FILENAME_RE = /^[0-9a-f-]{36}\.(png|jpg|webp|gif|avif)$/i;
+const TRASHED_FILENAME_RE = /^(\d+)__([0-9a-f-]{36}\.(?:png|jpg|webp|gif|avif))$/i;
+const UPLOAD_REF_RE = /\/api\/uploads\/([0-9a-f-]{36}\.(?:png|jpg|webp|gif|avif))/gi;
 const DEFAULT_MAX_ORPHAN_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 const DEFAULT_TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
@@ -15,7 +17,33 @@ export function getUploadsDir(): string {
   return path.join(path.dirname(path.resolve(dbPath)), 'uploads');
 }
 
-function collectReferencedUploads(db: DatabaseSync): Set<string> {
+/** Detects the image type from its leading bytes. Returns the file extension or null. */
+export function sniffImageExtension(bytes: Uint8Array): string | null {
+  const head = Buffer.from(bytes.subarray(0, 16)).toString('latin1');
+  if (head.startsWith('\x89PNG\r\n\x1a\n')) return 'png';
+  if (head.startsWith('\xff\xd8\xff')) return 'jpg';
+  if (head.startsWith('GIF87a') || head.startsWith('GIF89a')) return 'gif';
+  if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return 'webp';
+  if (/^ftypavi[fs]/.test(head.slice(4))) return 'avif';
+  return null;
+}
+
+export async function saveUpload(
+  bytes: Uint8Array,
+  ext: string,
+  dir = getUploadsDir(),
+): Promise<string> {
+  await fs.mkdir(dir, { recursive: true });
+  const filename = `${crypto.randomUUID()}.${ext}`;
+  await fs.writeFile(path.join(dir, filename), bytes);
+  return filename;
+}
+
+/** Lists uploads used by current entries and, unless excluded, by items in the trash. */
+export function collectReferencedUploads(
+  db: DatabaseSync,
+  options: { includeTrash?: boolean } = {},
+): Set<string> {
   const referenced = new Set<string>();
   const rows = db
     .prepare(
@@ -24,20 +52,24 @@ function collectReferencedUploads(db: DatabaseSync): Set<string> {
     )
     .all() as Array<{ description: string; preview_image: string | null }>;
 
-  for (const row of rows) {
-    for (const field of [row.description, row.preview_image]) {
-      if (!field) continue;
-      UPLOAD_REF_RE.lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = UPLOAD_REF_RE.exec(field)) !== null) {
-        referenced.add(match[1].toLowerCase());
-      }
+  const texts = rows.flatMap((row) => [row.description, row.preview_image ?? '']);
+  if (options.includeTrash ?? true) {
+    const trashed = db
+      .prepare(`SELECT payload_json FROM trash WHERE payload_json LIKE '%/api/uploads/%'`)
+      .all() as Array<{ payload_json: string }>;
+    texts.push(...trashed.map((row) => row.payload_json));
+  }
+  for (const text of texts) {
+    for (const match of text.matchAll(UPLOAD_REF_RE)) {
+      referenced.add(match[1].toLowerCase());
     }
   }
   return referenced;
 }
 
-function parseTrashedEntry(entryName: string): { originalName: string; trashedAtMs: number | null } | null {
+function parseTrashedEntry(
+  entryName: string,
+): { originalName: string; trashedAtMs: number | null } | null {
   const stamped = TRASHED_FILENAME_RE.exec(entryName);
   if (stamped) {
     const ts = Number(stamped[1]);
@@ -108,9 +140,9 @@ export async function cleanupOrphanedUploads(
   const restored = await restoreReferencedUploadsFromTrash(db, { dir });
 
   // Guard against moving restored uploads before a JSON export is imported into a fresh instance.
-  const nonRoot = db
-    .prepare(`SELECT COUNT(*) AS count FROM entries WHERE id != 'root'`)
-    .get() as { count: number };
+  const nonRoot = db.prepare(`SELECT COUNT(*) AS count FROM entries WHERE id != 'root'`).get() as {
+    count: number;
+  };
   if (nonRoot.count === 0) {
     return { restored, trashed: 0, deleted: 0 };
   }
@@ -178,6 +210,7 @@ export function scheduleUploadCleanup(db: DatabaseSync): void {
   cleanupScheduled = true;
 
   const run = () => {
+    purgeExpiredTrash(db);
     void cleanupOrphanedUploads(db).catch((err) => {
       console.error('[matryo] Orphaned upload cleanup failed:', err);
     });

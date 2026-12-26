@@ -1,5 +1,17 @@
 <script lang="ts">
-  import { Check, Copy, Download, Eye, EyeOff, KeyRound, RefreshCw, Settings, Trash2, Upload, X } from '@lucide/svelte';
+  import {
+    Check,
+    Copy,
+    Download,
+    Eye,
+    EyeOff,
+    KeyRound,
+    RefreshCw,
+    Settings,
+    Trash2,
+    Upload,
+    X,
+  } from '@lucide/svelte';
   import type { AppSettings, CardLayoutPreference, FontSizePreference } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
@@ -213,7 +225,11 @@
         columns?: unknown[];
         templates?: unknown[];
       };
-      if (parsed?.version !== 1 || !Array.isArray(parsed.entries) || !Array.isArray(parsed.columns)) {
+      if (
+        parsed?.version !== 1 ||
+        !Array.isArray(parsed.entries) ||
+        !Array.isArray(parsed.columns)
+      ) {
         throw new Error('This file is not a valid Matryo v1 JSON export.');
       }
       pendingImport = {
@@ -233,14 +249,16 @@
     dataError = '';
     dataSuccess = '';
     try {
-      const res = await apiRequest<{ entries: number; columns: number; templates: number }>(
-        '/api/import',
-        {
-          method: 'POST',
-          body: JSON.stringify(pendingImport.payload),
-        },
-      );
-      dataSuccess = `Imported ${res.entries} entries, ${res.columns} columns, and ${res.templates} templates.`;
+      const res = await apiRequest<{
+        entries: number;
+        columns: number;
+        templates: number;
+        importedUploads: number;
+      }>('/api/import', {
+        method: 'POST',
+        body: JSON.stringify(pendingImport.payload),
+      });
+      dataSuccess = `Imported ${res.entries} entries, ${res.columns} columns, ${res.templates} templates, and ${res.importedUploads} images.`;
       pendingImport = null;
       await onApiTokenChanged?.();
     } catch (err) {
@@ -343,10 +361,12 @@
   bind:this={dialogEl}
   aria-labelledby={headingId}
   onclose={handleDialogClose}
-  {...({ closedby: 'any' } as Record<string, string>)}
+  {...{ closedby: 'any' } as Record<string, string>}
 >
   <div class="flex max-h-[90vh] flex-col">
-    <div class="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-6 py-4">
+    <div
+      class="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-6 py-4"
+    >
       <div class="flex items-center gap-2">
         <span
           title="Settings"
@@ -354,9 +374,7 @@
         >
           <Settings class="h-4 w-4" />
         </span>
-        <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
-          Settings
-        </h1>
+        <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">Settings</h1>
       </div>
       <button
         type="button"
@@ -462,10 +480,7 @@
       </form>
 
       <!-- Account Credentials Form -->
-      <form
-        onsubmit={handleAccountSubmit}
-        class="space-y-4 border-t border-[var(--border)] pt-5"
-      >
+      <form onsubmit={handleAccountSubmit} class="space-y-4 border-t border-[var(--border)] pt-5">
         <div>
           <h2 class="text-sm font-semibold text-[var(--text-primary)]">Account</h2>
           <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -550,7 +565,9 @@
             />
           </div>
           {#if apiTokenStatus.hasToken}
-            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <label
+              class="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]"
+            >
               <input
                 type="checkbox"
                 bind:checked={revokeTokenOnPasswordChange}
@@ -634,8 +651,8 @@
               Browser Extension Token
             </h2>
             <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Paste this bearer token into the Matryo Companion extension so it can access your API
-              without relying on browser cookies.
+              Paste this bearer token into the Matryo Companion extension so it can read your boards
+              and save links without relying on browser cookies.
             </p>
           </div>
         </div>
@@ -652,7 +669,9 @@
         </p>
 
         {#if generatedToken}
-          <div class="space-y-2 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/40 p-3">
+          <div
+            class="space-y-2 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/40 p-3"
+          >
             <label
               for="generated-api-token"
               class="block text-xs font-medium text-[var(--text-primary)]"
@@ -724,8 +743,13 @@
         <div>
           <h2 class="text-sm font-semibold text-[var(--text-primary)]">Data &amp; Backup</h2>
           <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Export your boards, columns, cards, links, and templates as JSON. Uploaded image files
-            are stored separately under <code class="rounded bg-[var(--bg-muted)] px-1 font-mono">data/uploads</code>.
+            Export everything as one JSON file, including images. Before an import replaces your
+            workspace, the server saves a copy of the database under <code
+              class="rounded bg-[var(--bg-muted)] px-1 font-mono"
+            >
+              data/backups
+            </code>. Files above the server's
+            <code class="rounded bg-[var(--bg-muted)] px-1 font-mono">BODY_SIZE_LIMIT</code> are refused.
           </p>
         </div>
 
@@ -757,9 +781,11 @@
         </div>
 
         {#if pendingImport}
-          <div class="space-y-2.5 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3">
+          <div
+            class="space-y-2.5 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3"
+          >
             <p class="text-xs leading-relaxed text-[var(--text-primary)]">
-              Replace all current boards, cards, links, and templates with
+              Replace all current boards, cards, links, labels, templates, and the trash with
               <strong>{pendingImport.filename}</strong> ({pendingImport.counts})? Your account
               credentials and API token will not be changed.
             </p>

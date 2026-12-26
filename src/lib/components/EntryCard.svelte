@@ -15,13 +15,16 @@
     Workflow,
     X,
   } from '@lucide/svelte';
-  import type { EntrySummary } from '#lib/types.js';
+  import type { EntrySummary, Label } from '#lib/types.js';
+  import { onImageError } from '#lib/image-error.js';
   import type { EntryDropMode } from '#lib/dnd.js';
-  import { summarizeMarkdown } from '#lib/markdown.js';
+  import { summarizeMarkdown } from '#lib/markdown-summary.js';
+  import EntryMeta from './EntryMeta.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
 
   let {
     entry,
+    labels,
     isDragging = false,
     isKeyboardDragging = false,
     highlighted = false,
@@ -38,6 +41,7 @@
     onOpenBoard,
   }: {
     entry: EntrySummary;
+    labels: Label[];
     isDragging?: boolean;
     isKeyboardDragging?: boolean;
     highlighted?: boolean;
@@ -58,8 +62,11 @@
   let isCollection = $derived(entry.type === 'collection');
   let isContainer = $derived(isBoard || isCollection);
   let isLink = $derived(entry.type === 'link');
+  // Board pages send a finished summary. Entries that were just created or edited have none yet.
   let mdSummary = $derived(
-    entry.type === 'card' && entry.description ? summarizeMarkdown(entry.description) : null,
+    entry.type !== 'card'
+      ? null
+      : (entry.summary ?? (entry.description ? summarizeMarkdown(entry.description) : null)),
   );
   let playing = $state(false);
   let imageBroken = $state(false);
@@ -159,7 +166,9 @@
             : 'border-[var(--border)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-card-hover)]'} shadow-xs"
     >
       {#if isLink}
-        <div class="relative aspect-video w-full overflow-hidden border-b border-[var(--border)] bg-[var(--bg-muted)]">
+        <div
+          class="relative aspect-video w-full overflow-hidden border-b border-[var(--border)] bg-[var(--bg-muted)]"
+        >
           {#if playing && activeEmbedUrl}
             <iframe
               src={activeEmbedUrl}
@@ -196,14 +205,17 @@
                   alt={entry.title}
                   loading="lazy"
                   class="h-full w-full object-cover transition-opacity hover:opacity-95"
-                  onerror={() => (imageBroken = true)}
+                  referrerpolicy="no-referrer"
+                  {@attach onImageError(() => (imageBroken = true))}
                 />
               {:else}
                 <LinkFallbackPreview url={entry.url} siteName={entry.siteName} />
               {/if}
             </button>
             {#if entry.embedUrl}
-              <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+              <div
+                class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20"
+              >
                 <button
                   type="button"
                   onclick={(e) => {
@@ -256,7 +268,9 @@
                 <span class="inline-flex shrink-0" title="Link">
                   <Link2 class="h-3.5 w-3.5 text-[var(--accent)]" />
                 </span>
-                <span class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)] hover:underline">
+                <span
+                  class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)] hover:underline"
+                >
                   {entry.title}
                   <span class="sr-only"> (opens in new tab)</span>
                 </span>
@@ -265,10 +279,7 @@
                     class="inline-flex shrink-0 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
                     title="Favorite"
                   >
-                    <Star
-                      class="h-3.5 w-3.5 fill-current text-[var(--star)]"
-                      aria-hidden="true"
-                    />
+                    <Star class="h-3.5 w-3.5 fill-current text-[var(--star)]" aria-hidden="true" />
                   </span>
                   <span class="sr-only"> (favorite)</span>
                 {/if}
@@ -284,7 +295,9 @@
               {/if}
 
               {#if entry.description}
-                <p class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                <p
+                  class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]"
+                >
                   {entry.description}
                 </p>
               {/if}
@@ -309,7 +322,9 @@
                     <FileText class="h-3.5 w-3.5 text-[var(--accent)]" />
                   </span>
                 {/if}
-                <span class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]">
+                <span
+                  class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]"
+                >
                   {entry.title}
                 </span>
                 {#if entry.isFavorite}
@@ -317,10 +332,7 @@
                     class="inline-flex shrink-0 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
                     title="Favorite"
                   >
-                    <Star
-                      class="h-3.5 w-3.5 fill-current text-[var(--star)]"
-                      aria-hidden="true"
-                    />
+                    <Star class="h-3.5 w-3.5 fill-current text-[var(--star)]" aria-hidden="true" />
                   </span>
                   <span class="sr-only"> (favorite)</span>
                 {/if}
@@ -328,34 +340,50 @@
 
               {#if mdSummary}
                 {#if mdSummary.firstImageUrl}
-                  <div class="mt-2 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
+                  <div
+                    class="mt-2 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
+                  >
                     <img
                       src={mdSummary.firstImageUrl}
                       alt=""
                       loading="lazy"
+                      referrerpolicy="no-referrer"
                       class="max-h-36 w-full object-cover"
                     />
                   </div>
                 {/if}
                 {#if mdSummary.plainSnippet}
-                  <p class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p
+                    class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]"
+                  >
                     {mdSummary.plainSnippet}
                   </p>
                 {/if}
                 {#if mdSummary.hasCode || mdSummary.hasMermaid || mdSummary.imageCount > 0}
-                  <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                  <div
+                    class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"
+                  >
                     {#if mdSummary.hasCode}
-                      <span title="Contains code block" class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5">
+                      <span
+                        title="Contains code block"
+                        class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5"
+                      >
                         <FileCode2 class="h-2.5 w-2.5" /> Code
                       </span>
                     {/if}
                     {#if mdSummary.hasMermaid}
-                      <span title="Contains diagram" class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5">
+                      <span
+                        title="Contains diagram"
+                        class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5"
+                      >
                         <Workflow class="h-2.5 w-2.5" /> Diagram
                       </span>
                     {/if}
                     {#if mdSummary.imageCount > 0}
-                      <span title={`${mdSummary.imageCount} ${mdSummary.imageCount === 1 ? 'image' : 'images'}`} class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5">
+                      <span
+                        title={`${mdSummary.imageCount} ${mdSummary.imageCount === 1 ? 'image' : 'images'}`}
+                        class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5"
+                      >
                         <ImageIcon class="h-2.5 w-2.5" />
                         {mdSummary.imageCount}
                       </span>
@@ -363,14 +391,19 @@
                   </div>
                 {/if}
               {:else if entry.description}
-                <p class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                <p
+                  class="entry-description mt-1 w-full whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]"
+                >
                   {entry.description}
                 </p>
               {/if}
 
               {#if isContainer}
                 <div class="mt-2 flex items-center gap-2 text-xs font-medium text-[var(--accent)]">
-                  <span title={countsLabel} class="inline-flex items-center gap-1 rounded-md border border-[var(--border-board)]/60 bg-[var(--bg-surface)]/80 px-1.5 py-0.5">
+                  <span
+                    title={countsLabel}
+                    class="inline-flex items-center gap-1 rounded-md border border-[var(--border-board)]/60 bg-[var(--bg-surface)]/80 px-1.5 py-0.5"
+                  >
                     {#if isCollection}
                       <LayoutGrid class="h-3 w-3 opacity-80" />
                     {:else}
@@ -383,6 +416,14 @@
             </button>
           {/if}
         </div>
+
+        <EntryMeta
+          {entry}
+          {labels}
+          tasks={mdSummary && mdSummary.tasksTotal > 0
+            ? { done: mdSummary.tasksDone, total: mdSummary.tasksTotal }
+            : null}
+        />
 
         <div
           class="absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"

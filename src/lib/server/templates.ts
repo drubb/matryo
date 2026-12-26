@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { BoardTemplate } from '#lib/types.js';
-import { DomainError } from './boards.js';
+import { parseTemplateColumns } from './boards.js';
+import { DomainError } from './errors.js';
 
 interface RawTemplateRow {
   id: string;
@@ -13,20 +14,11 @@ interface RawTemplateRow {
 }
 
 function mapTemplate(row: RawTemplateRow): BoardTemplate {
-  let columns: string[] = [];
-  try {
-    const parsed = JSON.parse(row.columns_json);
-    if (Array.isArray(parsed)) {
-      columns = parsed.filter((c): c is string => typeof c === 'string');
-    }
-  } catch {
-    columns = [];
-  }
   return {
     id: row.id,
     name: row.name,
     description: row.description,
-    columns,
+    columns: parseTemplateColumns(row.columns_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -40,9 +32,8 @@ export function listTemplates(db: DatabaseSync): BoardTemplate[] {
 }
 
 export function getTemplate(db: DatabaseSync, templateId: string): BoardTemplate {
-  const row = db
-    .prepare('SELECT * FROM templates WHERE id = ?')
-    .get(templateId) as unknown as RawTemplateRow | undefined;
+  const row = db.prepare('SELECT * FROM templates WHERE id = ?').get(templateId) as unknown as
+    RawTemplateRow | undefined;
   if (!row) {
     throw new DomainError(404, 'Template not found');
   }
@@ -67,9 +58,12 @@ export function createTemplateFromBoard(
   const columnTitles = colRows.map((c) => c.title);
 
   const id = crypto.randomUUID();
-  db.prepare(
-    `INSERT INTO templates (id, name, description, columns_json) VALUES (?, ?, ?, ?)`,
-  ).run(id, input.name.trim(), input.description ?? '', JSON.stringify(columnTitles));
+  db.prepare(`INSERT INTO templates (id, name, description, columns_json) VALUES (?, ?, ?, ?)`).run(
+    id,
+    input.name.trim(),
+    input.description ?? '',
+    JSON.stringify(columnTitles),
+  );
 
   return getTemplate(db, id);
 }

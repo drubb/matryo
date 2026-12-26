@@ -21,30 +21,43 @@ Matryo is a self-hosted, single-user **nested Kanban** web app (`src/`) with a M
 pnpm dev           # Vite dev server (http://localhost:5173)
 pnpm check         # svelte-kit sync && svelte-check
 pnpm test          # Vitest unit tests
+pnpm lint          # ESLint (scripts, extension) + oxlint (src, tests)
+pnpm format        # Prettier for all files (CI runs format:check)
+pnpm extension:sync # Regenerate extension/lib/url.js from src/lib/url.ts
+pnpm test:smoke    # HTTP + browser smoke tests (needs a build)
 pnpm build         # Production build into build/
 pnpm start         # node build (PORT default 3000; does NOT auto-load .env)
 pnpm a11y:static   # Static WCAG 2.2 check (pour check src --bp)
 pnpm a11y          # Browser a11y audit (scripts/a11y-audit.mjs)
 ```
 
-Before finishing code changes, run `pnpm check && pnpm test` (and `pnpm build` for routing, config, CSS, or dependency changes). Check `node --check extension/popup.js` when editing the extension.
+Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pnpm test` (and `pnpm build` for routing, config, CSS, or dependency changes). Check `node --check extension/popup.js` when editing the extension. For UI changes also run `pnpm test:smoke` and `pnpm a11y` after a build.
 
 ## Key Paths
 
-- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth, origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg` and `/api/auth/{status,setup,login}` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations, `withTransaction`, Argon2id password hashing + legacy `scrypt$` verification/rehash.
+- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints in its allowlist), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg` and `/api/auth/{status,setup,login}` are public).
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 3), backups before migrations and imports, `withTransaction`, Argon2id password hashing + legacy `scrypt$` verification/rehash.
 - `src/lib/server/auth.ts` — Single-user setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API bearer tokens.
+- `src/lib/server/boards.ts` — Boards, columns, entries, search, archive. `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
+- `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background and once per server start.
 - `src/lib/server/settings.ts` — App preferences stored in `app_meta` (`fontSize`, `cardLayout`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
+- `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, and `board-filter` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
+- `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
+- `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
-- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `settings`, `links/preview`).
-- `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`).
-- `tests/` — Vitest unit tests (`auth`, `boards`, `links`, `markdown`).
+- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `links/preview`).
+- `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
+- `tests/` — Vitest unit tests (`auth`, `boards`, `board-filter`, `extension`, `links`, `markdown`, `organize`, `preview`).
 
 ## Conventions & Gotchas
 
 - **Svelte 5 runes:** Use `$props`, `$state`, `$derived`, `$effect`. In modal `$effect`s, guard form/state initialization with a `wasOpen` flag so `invalidateAll()` refreshing props while the modal is open does not wipe one-time UI state (e.g. a newly generated bearer token or success message).
+- **Board data is shortened:** Board pages load entries with cut or empty `description` and a `summary`. Fetch `GET /api/entries/:id` before editing one. Send only changed fields plus `expectedRevision` (`409` if the entry changed elsewhere).
+- **Deleting:** Entries and columns go through `moveToTrash`, and the UI offers undo. Do not add hard deletes outside the trash.
+- **Browser bundle:** Client code imports only types from `types.ts`. A value import pulls in zod, whose `eval` probe violates the CSP (the smoke test checks this).
+- **Broken images:** Use `{@attach onImageError(…)}` from `src/lib/image-error.ts`. `onerror` attributes become inline handlers in server-rendered HTML, which the CSP blocks. A failed image must never change stored data.
 - **Typography & layout preferences:** Use standard Tailwind font-size classes (`text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl`), not arbitrary `text-[Npx]`/`text-[Nrem]` values. Root font size (`small` 100% / `medium` 110% / `large` 125%) and card density (`minimal` / `standard` / `detailed`) are driven by `html[data-font-size]` and `html[data-card-layout]` in `src/app.css` and bootstrapped in `src/app.html` from `localStorage`.
 - **Drag-and-drop & accessibility:**
   - Keep permanently visible `GripVertical` drag handles (`<button type="button">`) on cards, columns, and all sidebar tree rows (recursive `<Self>` calls in `SidebarTree.svelte` must forward keyboard-drag props).
@@ -58,14 +71,14 @@ Before finishing code changes, run `pnpm check && pnpm test` (and `pnpm build` f
   - Keep `POST` / `DELETE /api/auth/token` restricted to cookie sessions (not bearer tokens).
   - Do not send bookmarked URLs to third-party favicon proxies (`LinkFallbackPreview.svelte` loads `${origin}/favicon.ico` with `referrerpolicy="no-referrer"`).
 - **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files) and `uploads/` under `/app/data`. Never commit `data/` or `.env`.
-- **Known static a11y baseline:** `pnpm a11y:static` reports pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`) and one false-positive `aria-hidden-focus` warning on a `Search` icon region in `src/routes/(app)/+layout.svelte`. Do not introduce new findings.
+- **Known static a11y baseline:** `pnpm a11y:static` reports two pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`). Do not introduce new findings. It misreads self-closing icons with an explicit `aria-hidden` as open elements; Lucide icons set that attribute themselves.
 
 ## Release Workflow
 
 1. Bump versions together when applicable: `package.json` (`version`) and `extension/manifest.json` (`version` if extension changed). Use SemVer (`MAJOR.MINOR.PATCH`).
 2. Verify:
    ```bash
-   pnpm check && pnpm test && pnpm build
+   pnpm format:check && pnpm lint && pnpm check && pnpm test && pnpm build && pnpm test:smoke && pnpm a11y
    ```
 3. Commit, tag with leading `v`, and push:
    ```bash

@@ -67,7 +67,7 @@
   bind:this={dialogEl}
   aria-labelledby={headingId}
   onclose={handleDialogClose}
-  {...({ closedby: 'any' } as Record<string, string>)}
+  {...{ closedby: 'any' } as Record<string, string>}
 >
   <div class="flex flex-col">
     <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
@@ -96,14 +96,12 @@
     <div class="kanban-scroll max-h-[60vh] space-y-2.5 overflow-y-auto px-6 py-5">
       {#if templates.length === 0}
         <p class="py-6 text-center text-sm text-[var(--text-muted)]">
-          No templates saved yet. Open any board and click <strong>Save as template</strong> to
-          store its column structure.
+          No templates saved yet. Open any board and click <strong>Save as template</strong> to store
+          its column structure.
         </p>
       {:else}
         {#each templates as tpl (tpl.id)}
-          <div
-            class="rounded-xl border border-[var(--border)] bg-[var(--bg-app)] p-3.5"
-          >
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-app)] p-3.5">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-semibold text-[var(--text-primary)]">{tpl.name}</p>
@@ -140,7 +138,9 @@
               {/if}
             </div>
             {#if confirmingDeleteId === tpl.id}
-              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+              <div
+                class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5"
+              >
                 <p class="text-xs font-medium text-[var(--text-primary)]">
                   Delete template “{tpl.name}”? Existing boards are not affected.
                 </p>

@@ -94,10 +94,7 @@
       {/if}
 
       <div>
-        <label
-          for="username"
-          class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-        >
+        <label for="username" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
           Username
         </label>
         <input
@@ -119,10 +116,7 @@
       </div>
 
       <div>
-        <label
-          for="password"
-          class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-        >
+        <label for="password" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
           Password
         </label>
         <div class="relative">

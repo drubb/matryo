@@ -116,10 +116,7 @@
     onSetDropTarget?.(null);
   }
 
-  function computeBoardTarget(
-    node: BoardTreeNode,
-    e: DragEvent,
-  ): SidebarDropTarget | null {
+  function computeBoardTarget(node: BoardTreeNode, e: DragEvent): SidebarDropTarget | null {
     if (!e.dataTransfer?.types.includes('application/x-matryo-entry')) return null;
     const active = getActiveDrag();
     if (active?.kind === 'entry' && isSelfOrDescendantBoard(rootTree, active.id, node.id)) {
@@ -150,10 +147,7 @@
     };
   }
 
-  function computeColumnTarget(
-    col: BoardTreeColumn,
-    e: DragEvent,
-  ): SidebarDropTarget | null {
+  function computeColumnTarget(col: BoardTreeColumn, e: DragEvent): SidebarDropTarget | null {
     const isColDrag = e.dataTransfer?.types.includes('application/x-matryo-column');
     const isEntryDrag = e.dataTransfer?.types.includes('application/x-matryo-entry');
     const active = getActiveDrag();

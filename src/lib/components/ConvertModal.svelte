@@ -35,9 +35,7 @@
   let error = $state('');
   const headingId = `convert-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
-  let selectedTemplate = $derived(
-    templates.find((t) => t.id === selectedTemplateId) ?? null,
-  );
+  let selectedTemplate = $derived(templates.find((t) => t.id === selectedTemplateId) ?? null);
   let needsNonEmptyTemplate = $derived(targetType === 'board' && entryCount > 0);
 
   $effect(() => {
@@ -59,8 +57,7 @@
         error = '';
         converting = false;
         if (targetType === 'board') {
-          const preferred =
-            templates.find((t) => t.columns.length > 0) ?? templates[0] ?? null;
+          const preferred = templates.find((t) => t.columns.length > 0) ?? templates[0] ?? null;
           selectedTemplateId = preferred?.id ?? '';
         }
       }
@@ -108,7 +105,7 @@
   bind:this={dialogEl}
   aria-labelledby={headingId}
   onclose={handleDialogClose}
-  {...({ closedby: 'any' } as Record<string, string>)}
+  {...{ closedby: 'any' } as Record<string, string>}
 >
   <form onsubmit={handleSubmit} class="flex flex-col">
     <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
@@ -124,7 +121,9 @@
           {/if}
         </span>
         <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
-          {targetType === 'collection' ? 'Convert Board to Collection' : 'Convert Collection to Board'}
+          {targetType === 'collection'
+            ? 'Convert Board to Collection'
+            : 'Convert Collection to Board'}
         </h1>
       </div>
       <button
@@ -142,9 +141,11 @@
       {#if targetType === 'collection'}
         <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
           Convert <strong class="text-[var(--text-primary)]">{title}</strong> into a columnless grid
-          collection. All {entryCount} {entryCount === 1 ? 'entry' : 'entries'} across its
-          {columnCount} {columnCount === 1 ? 'column' : 'columns'} will be kept in order, and the
-          column structure will be removed.
+          collection. All {entryCount}
+          {entryCount === 1 ? 'entry' : 'entries'} across its
+          {columnCount}
+          {columnCount === 1 ? 'column' : 'columns'} will be kept in order, and the column structure will
+          be removed.
         </p>
       {:else}
         <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -170,11 +171,9 @@
               <option value="">Empty board (no columns)</option>
             {/if}
             {#each templates as tpl (tpl.id)}
-              <option
-                value={tpl.id}
-                disabled={needsNonEmptyTemplate && tpl.columns.length === 0}
-              >
-                {tpl.name} ({tpl.columns.length} {tpl.columns.length === 1 ? 'column' : 'columns'})
+              <option value={tpl.id} disabled={needsNonEmptyTemplate && tpl.columns.length === 0}>
+                {tpl.name} ({tpl.columns.length}
+                {tpl.columns.length === 1 ? 'column' : 'columns'})
               </option>
             {/each}
           </select>

@@ -23,12 +23,16 @@
 
   let {
     source = '',
+    onToggleTask,
   }: {
     source: string;
+    /** Makes checkboxes clickable. Receives the position of the task in the document
+     *  and returns false if it could not be changed. */
+    onToggleTask?: (index: number, checked: boolean) => boolean;
   } = $props();
 
   let containerEl = $state<HTMLDivElement | null>(null);
-  let html = $derived(renderMarkdown(source));
+  let html = $derived(renderMarkdown(source, { interactiveTasks: Boolean(onToggleTask) }));
   let themeVersion = $state(0);
 
   function detectDarkMode(): boolean {
@@ -161,7 +165,11 @@
     let oldEnd = oldNodes.length;
     let nextEnd = nextNodes.length;
 
-    while (start < oldEnd && start < nextEnd && nodesEquivalent(oldNodes[start], nextNodes[start])) {
+    while (
+      start < oldEnd &&
+      start < nextEnd &&
+      nodesEquivalent(oldNodes[start], nextNodes[start])
+    ) {
       start += 1;
     }
     while (
@@ -187,7 +195,8 @@
       collectMermaidBlocks(oldNode, blocks);
       for (const block of blocks) {
         if (block.dataset.mermaidState !== 'rendered') continue;
-        const encoded = block.dataset.mermaidRenderedSource || block.getAttribute('data-mermaid') || '';
+        const encoded =
+          block.dataset.mermaidRenderedSource || block.getAttribute('data-mermaid') || '';
         const list = mermaidPool.get(encoded);
         if (list) list.push(block);
         else mermaidPool.set(encoded, [block]);
@@ -196,7 +205,7 @@
 
     const anchor = oldEnd < oldNodes.length ? oldNodes[oldEnd] : null;
     const pairedCount = Math.min(oldMiddle.length, nextMiddle.length);
-    const finalMiddle: (Node | null)[] = new Array(nextMiddle.length).fill(null);
+    const finalMiddle: (Node | null)[] = nextMiddle.map(() => null);
 
     // First pass: claim exact mermaid matches and recurse into matching container shells
     for (let i = 0; i < pairedCount; i++) {
@@ -352,7 +361,14 @@
     if (!root) return;
 
     const activeTheme: 'dark' | 'light' = detectDarkMode() ? 'dark' : 'light';
+    const focusedTask = root.contains(document.activeElement)
+      ? document.activeElement?.getAttribute('data-task')
+      : null;
     const blocks = syncPreviewDom(root, nextHtml, activeTheme);
+    if (focusedTask) {
+      // Ticking a task replaces its checkbox, so hand the focus to the new one.
+      root.querySelector<HTMLElement>(`[data-task="${focusedTask}"]`)?.focus();
+    }
     if (blocks.length === 0) return;
 
     let cancelled = false;
@@ -432,6 +448,12 @@
     };
   });
 
+  function handleTaskChange(e: Event) {
+    const box = e.target;
+    if (!(box instanceof HTMLInputElement) || !box.dataset.task) return;
+    if (!onToggleTask?.(Number(box.dataset.task), box.checked)) box.checked = !box.checked;
+  }
+
   function handlePreviewClick(e: MouseEvent) {
     const target = e.target as HTMLElement | null;
     const btn = target?.closest<HTMLButtonElement>('button[data-action]');
@@ -466,7 +488,12 @@
 {#if source.trim()}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div bind:this={containerEl} class="md-prose" onclick={handlePreviewClick}></div>
+  <div
+    bind:this={containerEl}
+    class="md-prose"
+    onclick={handlePreviewClick}
+    onchange={handleTaskChange}
+  ></div>
 {:else}
   <p class="text-sm text-[var(--text-muted)] italic">Nothing to preview yet.</p>
 {/if}

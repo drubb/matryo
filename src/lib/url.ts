@@ -1,3 +1,5 @@
+// The browser extension uses a copy of this file. Run `pnpm extension:sync` after changing it.
+
 const TRACKING_PARAM_NAMES = new Set([
   'fbclid',
   'gclid',
@@ -27,12 +29,7 @@ const TRACKING_PARAM_NAMES = new Set([
   'rb_clickid',
 ]);
 
-const YOUTUBE_HOSTS = new Set([
-  'youtube.com',
-  'm.youtube.com',
-  'youtube-nocookie.com',
-  'youtu.be',
-]);
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'youtu.be']);
 const YOUTUBE_TRACKING_PARAMS = new Set(['si', 'feature']);
 
 function isTrackingParam(name: string, host: string): boolean {
@@ -125,4 +122,65 @@ export function deriveEmbedUrl(rawUrl: string): string | null {
   if (yt) return yt;
   const vimeoId = extractVimeoId(rawUrl);
   return vimeoId ? `https://player.vimeo.com/video/${vimeoId}` : null;
+}
+
+/** Host name without `www.`, or the input itself if it is not a URL. */
+export function hostnameOf(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function safeHttpUrl(value: unknown, base?: string): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const u = base ? new URL(value.trim(), base) : new URL(value.trim());
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return u.toString();
+    }
+  } catch {
+    // invalid URL
+  }
+  return null;
+}
+
+/** Some sites join repeated meta values with `||`. Only the first one is useful. */
+export function cleanMetaText(value: string): string {
+  if (!value.includes('||')) return value.trim();
+  const parts = value
+    .split('||')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts[0] ?? '';
+}
+
+export function pickFirstImageUrl(value: string | null, base: string): string | null {
+  if (!value) return null;
+  const candidates = value
+    .split('||')
+    .map((p) => safeHttpUrl(p, base))
+    .filter((u): u is string => Boolean(u));
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0];
+
+  // Prefer candidates with an explicit image extension, otherwise non-root path
+  const withExt = candidates.find((u) => {
+    try {
+      return /\.(jpe?g|png|webp|gif|avif|svg)$/i.test(new URL(u).pathname);
+    } catch {
+      return false;
+    }
+  });
+  if (withExt) return withExt;
+
+  const nonRoot = candidates.find((u) => {
+    try {
+      return new URL(u).pathname.length > 1;
+    } catch {
+      return false;
+    }
+  });
+  return nonRoot ?? candidates[0];
 }

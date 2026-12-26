@@ -1,6 +1,12 @@
 <script lang="ts">
   import { GripVertical, Star, Trash2 } from '@lucide/svelte';
-  import type { BoardTemplate, ColumnWithEntries, EntrySummary, EntryType } from '#lib/types.js';
+  import type {
+    BoardTemplate,
+    ColumnWithEntries,
+    CreateEntryPayload,
+    EntrySummary,
+    Label,
+  } from '#lib/types.js';
   import type { ColumnDropTarget, EntryDropMode, EntryDropTarget } from '#lib/dnd.js';
   import EntryCard from './EntryCard.svelte';
   import CreateEntryForm from './CreateEntryForm.svelte';
@@ -8,6 +14,8 @@
   let {
     column,
     templates = [],
+    labels,
+    isVisible,
     draggedEntryId = null,
     keyboardDraggedEntryId = null,
     entryDropTarget = null,
@@ -39,6 +47,9 @@
   }: {
     column: ColumnWithEntries;
     templates?: BoardTemplate[];
+    labels: Label[];
+    /** Set while the board is filtered. Hidden entries keep their place in the column. */
+    isVisible?: (entry: EntrySummary) => boolean;
     draggedEntryId: string | null;
     keyboardDraggedEntryId?: string | null;
     entryDropTarget: EntryDropTarget | null;
@@ -59,27 +70,17 @@
     onToggleEntryKeyboardDrag?: (entry: EntrySummary) => void;
     onColumnAreaDragOver: (columnId: string, e: DragEvent) => void;
     onColumnAreaDrop: (columnId: string, e: DragEvent) => void;
-    onRenameColumn: (columnId: string, title: string) => Promise<void>;
+    onRenameColumn: (columnId: string, title: string) => Promise<unknown>;
     onToggleFavoriteColumn?: (column: ColumnWithEntries) => void;
     onDeleteColumn: (column: ColumnWithEntries) => void;
-    onCreateEntry: (
-      columnId: string,
-      payload: {
-        type: EntryType;
-        title: string;
-        description: string;
-        templateId?: string | null;
-        url?: string | null;
-        previewImage?: string | null;
-        siteName?: string | null;
-        embedUrl?: string | null;
-      },
-    ) => Promise<void>;
+    onCreateEntry: (columnId: string, payload: CreateEntryPayload) => Promise<void>;
     onToggleFavoriteEntry?: (entry: EntrySummary) => void;
     onEditEntry: (entry: EntrySummary) => void;
     onDeleteEntry: (entry: EntrySummary) => void;
     onOpenBoard: (boardId: string) => void;
   } = $props();
+
+  let visibleEntries = $derived(isVisible ? column.entries.filter(isVisible) : column.entries);
 
   let editingTitle = $state(false);
   let draftTitle = $state('');
@@ -243,7 +244,7 @@
       <span
         class="shrink-0 rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-xs font-medium text-[var(--text-muted)] tabular-nums"
       >
-        {column.entries.length}
+        {isVisible ? `${visibleEntries.length}/` : ''}{column.entries.length}
       </span>
 
       {#if onToggleFavoriteColumn}
@@ -275,13 +276,11 @@
     </div>
 
     <!-- Entries list -->
-    <div
-      role="list"
-      class="kanban-scroll min-h-[2.5rem] flex-1 overflow-y-auto px-2.5 pt-1 pb-1"
-    >
-      {#each column.entries as entry (entry.id)}
+    <div role="list" class="kanban-scroll min-h-[2.5rem] flex-1 overflow-y-auto px-2.5 pt-1 pb-1">
+      {#each visibleEntries as entry (entry.id)}
         <EntryCard
           {entry}
+          {labels}
           isDragging={draggedEntryId === entry.id}
           isKeyboardDragging={keyboardDraggedEntryId === entry.id}
           highlighted={highlightedEntryId === entry.id}
@@ -297,7 +296,7 @@
           onToggleFavorite={onToggleFavoriteEntry}
           onEdit={onEditEntry}
           onDelete={onDeleteEntry}
-          onOpenBoard={onOpenBoard}
+          {onOpenBoard}
         />
       {/each}
 
