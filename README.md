@@ -45,6 +45,7 @@ docker run -d \
 - [User guide](docs/user-guide.md): boards, keyboard use, sharing, templates, and working together
 - [Security and privacy](docs/security.md): how data is protected, and the limits of that
 - [Browser extension](extension/README.md): installing, connecting, and updating it
+- [Roadmap](docs/roadmap.md): ideas for future versions, with their value, effort, and dependencies
 - [Contributing](CONTRIBUTING.md): development setup, scripts, and project structure
 
 ## Built with
