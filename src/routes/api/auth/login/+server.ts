@@ -4,33 +4,30 @@ import { loginSchema } from '#lib/types.js';
 import { getDb } from '#lib/server/db.js';
 import {
   authenticateUser,
-  clearFailedLogins,
   createSession,
-  isLoginRateLimited,
-  recordFailedLogin,
   setSessionCookie,
+  startLoginAttempt,
 } from '#lib/server/auth.js';
 import { handleError, parseBody } from '#lib/server/http.js';
 
 export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
   try {
-    const clientIp = getClientAddress();
-    if (isLoginRateLimited(clientIp)) {
+    const body = await parseBody(request, loginSchema);
+    const attempt = startLoginAttempt(getClientAddress(), body.username);
+    if (!attempt) {
       return json(
         { error: 'Too many failed login attempts. Please wait a few minutes.' },
         { status: 429 },
       );
     }
 
-    const body = await parseBody(request, loginSchema);
     const db = getDb();
-    const user = authenticateUser(db, body.username, body.password);
+    const user = await authenticateUser(db, body.username, body.password);
     if (!user) {
-      recordFailedLogin(clientIp);
       return json({ error: 'Invalid username or password' }, { status: 401 });
     }
 
-    clearFailedLogins(clientIp);
+    attempt.succeed();
     const rawToken = createSession(db, user.id);
     setSessionCookie(cookies, rawToken);
     return json({ username: user.username });

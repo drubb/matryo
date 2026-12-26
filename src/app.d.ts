@@ -1,10 +1,9 @@
+import type { SessionUser } from '#lib/server/auth.js';
+
 declare global {
   namespace App {
     interface Locals {
-      user: {
-        id: number;
-        username: string;
-      } | null;
+      user: SessionUser | null;
       sessionTokenHash: string | null;
     }
   }

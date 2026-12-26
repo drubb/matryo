@@ -14,13 +14,27 @@ import type {
   FavoriteItem,
   SearchResult,
 } from '#lib/types.js';
-import { DEFAULT_COLUMNS, ROOT_BOARD_ID, withTransaction } from './db.js';
+import {
+  entryPointIds,
+  ownBoardsParams,
+  ownerIdOf,
+  requireColumn,
+  requireEntry,
+  ROOT_BOARD_ID,
+  toApiId,
+  VISIBLE_BOARDS,
+  visibleBoardsParams,
+  type Actor,
+} from './access.js';
+import { withTransaction } from './db.js';
 import { isAllowedEmbedUrl } from '#lib/types.js';
 import { summarizeMarkdown } from '#lib/markdown-summary.js';
 import { stripQueryParams } from '#lib/url.js';
 import { DomainError } from './errors.js';
 import { setEntryLabels } from './labels.js';
 import { moveToTrash } from './trash.js';
+import { syncEntryUploads } from './upload-access.js';
+import { DEFAULT_COLUMNS } from './workspace.js';
 
 export { DomainError };
 
@@ -51,7 +65,7 @@ interface RawColumnRow {
   board_id: string;
   title: string;
   position: number;
-  is_favorite?: number;
+  is_favorite: number;
   created_at: string;
   updated_at: string;
 }
@@ -60,9 +74,9 @@ function isContainerType(type: EntryType): type is 'board' | 'collection' {
   return type === 'board' || type === 'collection';
 }
 
-function mapEntry(row: RawEntryRow): EntrySummary {
+function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
   const base: EntrySummary = {
-    id: row.id,
+    id: toApiId(actor, row.id),
     columnId: row.column_id,
     type: row.type,
     title: row.title,
@@ -89,9 +103,13 @@ function mapEntry(row: RawEntryRow): EntrySummary {
   return base;
 }
 
-/** Selects entries with labels and direct child counts. Append WHERE / ORDER BY clauses. */
+/**
+ * Selects entries with labels and direct child counts. Append WHERE / ORDER BY clauses, and bind
+ * the user ID first, since favorites are personal.
+ */
 const ENTRY_SELECT = `SELECT
   e.*,
+  EXISTS (SELECT 1 FROM favorite_entries f WHERE f.user_id = ? AND f.entry_id = e.id) AS is_favorite,
   (SELECT group_concat(el.label_id) FROM entry_labels el WHERE el.entry_id = e.id) AS label_ids,
   (SELECT COUNT(*) FROM entries child JOIN columns cc ON cc.id = child.column_id
    WHERE cc.board_id = e.id AND child.archived_at IS NULL
@@ -101,12 +119,44 @@ const ENTRY_SELECT = `SELECT
      AND child.type IN ('board', 'collection')) AS board_count
 FROM entries e`;
 
-export function getEntry(db: DatabaseSync, entryId: string): EntrySummary {
-  const row = db.prepare(`${ENTRY_SELECT} WHERE e.id = ?`).get(entryId) as RawEntryRow | undefined;
-  if (!row) {
-    throw new DomainError(404, 'Entry not found');
-  }
-  return mapEntry(row);
+const COLUMN_SELECT = `SELECT
+  c.*,
+  EXISTS (SELECT 1 FROM favorite_columns f WHERE f.user_id = ? AND f.column_id = c.id) AS is_favorite
+FROM columns c`;
+
+function mapColumn(
+  actor: Actor,
+  row: RawColumnRow,
+  entries: EntrySummary[] = [],
+): ColumnWithEntries {
+  return {
+    id: row.id,
+    boardId: toApiId(actor, row.board_id),
+    title: row.title,
+    position: row.position,
+    isFavorite: Boolean(row.is_favorite),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    entries,
+  };
+}
+
+function readEntry(db: DatabaseSync, actor: Actor, id: string): EntrySummary {
+  const row = db
+    .prepare(`${ENTRY_SELECT} WHERE e.id = ?`)
+    .get(actor.id, id) as unknown as RawEntryRow;
+  return mapEntry(actor, row);
+}
+
+function readColumn(db: DatabaseSync, actor: Actor, id: string): ColumnWithEntries {
+  const row = db
+    .prepare(`${COLUMN_SELECT} WHERE c.id = ?`)
+    .get(actor.id, id) as unknown as RawColumnRow;
+  return mapColumn(actor, row);
+}
+
+export function getEntry(db: DatabaseSync, actor: Actor, entryId: string): EntrySummary {
+  return readEntry(db, actor, requireEntry(db, actor, entryId, 'viewer'));
 }
 
 const COMPACT_TEXT_LENGTH = 400;
@@ -121,9 +171,10 @@ function compactEntry(entry: EntrySummary): EntrySummary {
   return { ...entry, description: entry.description.slice(0, COMPACT_TEXT_LENGTH) };
 }
 
-function getTemplateColumns(db: DatabaseSync, templateId: string): string[] {
-  const row = db.prepare('SELECT columns_json FROM templates WHERE id = ?').get(templateId) as
-    { columns_json: string } | undefined;
+function getTemplateColumns(db: DatabaseSync, actor: Actor, templateId: string): string[] {
+  const row = db
+    .prepare('SELECT columns_json FROM templates WHERE id = ? AND user_id = ?')
+    .get(templateId, actor.id) as { columns_json: string } | undefined;
   if (!row) {
     throw new DomainError(404, 'Template not found');
   }
@@ -142,14 +193,20 @@ export function parseTemplateColumns(json: string): string[] {
 /** Resolves the template option: null = no columns, undefined = default columns. */
 function resolveNewColumns(
   db: DatabaseSync,
+  actor: Actor,
   templateId: string | null | undefined,
 ): readonly string[] {
   if (templateId === null) return [];
-  return templateId === undefined ? DEFAULT_COLUMNS : getTemplateColumns(db, templateId);
+  return templateId === undefined ? DEFAULT_COLUMNS : getTemplateColumns(db, actor, templateId);
 }
 
-function locationOf(db: DatabaseSync, boardId: string, columnTitle: string | null): string {
-  const crumbs = getBreadcrumbs(db, boardId);
+function locationOf(
+  db: DatabaseSync,
+  actor: Actor,
+  boardId: string,
+  columnTitle: string | null,
+): string {
+  const crumbs = getBreadcrumbs(db, actor, boardId);
   const parts = crumbs.map((c) => c.title);
   // Collections hide their internal column
   if (columnTitle && crumbs.at(-1)?.kind !== 'collection') {
@@ -201,7 +258,8 @@ export function isDescendantOrSelf(
   return Boolean(row);
 }
 
-export function getBreadcrumbs(db: DatabaseSync, boardId: string): BreadcrumbItem[] {
+/** Lists the boards around a board (database ID), starting at the highest one the user can see. */
+export function getBreadcrumbs(db: DatabaseSync, actor: Actor, boardId: string): BreadcrumbItem[] {
   const rows = db
     .prepare(
       `WITH RECURSIVE ancestors(id, type, column_id, title, col_id, col_title, col_board_id, col_board_type, depth) AS (
@@ -238,19 +296,29 @@ export function getBreadcrumbs(db: DatabaseSync, boardId: string): BreadcrumbIte
     col_board_type: 'board' | 'collection' | null;
   }>;
 
+  const entryPoints = entryPointIds(db, actor);
+  const start = rows.findIndex((r) => entryPoints.has(r.id));
+  if (start === -1) return [];
+
   const items: BreadcrumbItem[] = [];
-  for (const r of rows) {
+  for (const [index, r] of rows.slice(start).entries()) {
     // Only show column breadcrumb when its owner is a board (collections hide their internal column)
-    if (r.col_id && r.col_title && r.col_board_id && r.col_board_type !== 'collection') {
+    if (
+      index > 0 &&
+      r.col_id &&
+      r.col_title &&
+      r.col_board_id &&
+      r.col_board_type !== 'collection'
+    ) {
       items.push({
         id: r.col_id,
         title: r.col_title,
         kind: 'column',
-        boardId: r.col_board_id,
+        boardId: toApiId(actor, r.col_board_id),
       });
     }
     items.push({
-      id: r.id,
+      id: toApiId(actor, r.id),
       title: r.title,
       kind: r.type === 'collection' ? 'collection' : 'board',
     });
@@ -260,20 +328,22 @@ export function getBreadcrumbs(db: DatabaseSync, boardId: string): BreadcrumbIte
 
 export function getBoardDetail(
   db: DatabaseSync,
-  boardId: string,
+  actor: Actor,
+  apiBoardId: string,
   options: { compact?: boolean } = {},
 ): BoardDetail {
+  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
   const boardRow = db
     .prepare(`${ENTRY_SELECT} WHERE e.id = ? AND e.type IN ('board', 'collection')`)
-    .get(boardId) as unknown as RawEntryRow | undefined;
+    .get(actor.id, boardId) as unknown as RawEntryRow | undefined;
 
   if (!boardRow) {
     throw new DomainError(404, 'Board not found');
   }
 
   const colRows = db
-    .prepare(`SELECT * FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC`)
-    .all(boardId) as unknown as RawColumnRow[];
+    .prepare(`${COLUMN_SELECT} WHERE c.board_id = ? ORDER BY c.position ASC, c.created_at ASC`)
+    .all(actor.id, boardId) as unknown as RawColumnRow[];
 
   const entryRows = db
     .prepare(
@@ -282,7 +352,7 @@ export function getBoardDetail(
        WHERE c.board_id = ? AND e.archived_at IS NULL
        ORDER BY e.position ASC, e.created_at ASC`,
     )
-    .all(boardId) as unknown as RawEntryRow[];
+    .all(actor.id, boardId) as unknown as RawEntryRow[];
   const archived = db
     .prepare(
       `SELECT COUNT(*) AS n FROM entries e JOIN columns c ON c.id = e.column_id
@@ -294,34 +364,30 @@ export function getBoardDetail(
   for (const row of entryRows) {
     if (!row.column_id) continue;
     const list = byColumn.get(row.column_id) ?? [];
-    const entry = mapEntry(row);
+    const entry = mapEntry(actor, row);
     list.push(options.compact ? compactEntry(entry) : entry);
     byColumn.set(row.column_id, list);
   }
 
-  const columns: ColumnWithEntries[] = colRows.map((c) => ({
-    id: c.id,
-    boardId: c.board_id,
-    title: c.title,
-    position: c.position,
-    isFavorite: Boolean(c.is_favorite),
-    createdAt: c.created_at,
-    updatedAt: c.updated_at,
-    entries: byColumn.get(c.id) ?? [],
-  }));
+  const columns = colRows.map((c) => mapColumn(actor, c, byColumn.get(c.id)));
 
   return {
-    board: { ...mapEntry(boardRow), type: boardRow.type === 'collection' ? 'collection' : 'board' },
-    breadcrumbs: getBreadcrumbs(db, boardId),
+    board: {
+      ...mapEntry(actor, boardRow),
+      type: boardRow.type === 'collection' ? 'collection' : 'board',
+    },
+    breadcrumbs: getBreadcrumbs(db, actor, boardId),
     columns,
     archivedCount: Number(archived.n),
   };
 }
 
-export function getBoardTree(db: DatabaseSync): BoardTreeNode[] {
+/** Returns the user's own boards, starting at Home. */
+export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
   const boardRows = db
     .prepare(
-      `SELECT
+      `${VISIBLE_BOARDS}
+       SELECT
          e.id,
          e.type,
          e.column_id AS parent_column_id,
@@ -331,10 +397,11 @@ export function getBoardTree(db: DatabaseSync): BoardTreeNode[] {
          e.position
        FROM entries e
        LEFT JOIN columns c ON c.id = e.column_id
-       WHERE e.type IN ('board', 'collection') AND e.archived_at IS NULL
+       WHERE e.id IN (SELECT id FROM visible_boards)
+         AND e.type IN ('board', 'collection') AND e.archived_at IS NULL
        ORDER BY col_pos ASC, e.position ASC, e.created_at ASC`,
     )
-    .all() as Array<{
+    .all(...ownBoardsParams(actor)) as Array<{
     id: string;
     type: 'board' | 'collection';
     parent_column_id: string | null;
@@ -346,13 +413,14 @@ export function getBoardTree(db: DatabaseSync): BoardTreeNode[] {
 
   const colRows = db
     .prepare(
-      `SELECT c.id, c.board_id, c.title, c.position
+      `${VISIBLE_BOARDS}
+       SELECT c.id, c.board_id, c.title, c.position
        FROM columns c
        JOIN entries b ON b.id = c.board_id
-       WHERE b.type = 'board'
+       WHERE b.id IN (SELECT id FROM visible_boards) AND b.type = 'board'
        ORDER BY c.position ASC, c.created_at ASC`,
     )
-    .all() as Array<{
+    .all(...ownBoardsParams(actor)) as Array<{
     id: string;
     board_id: string;
     title: string;
@@ -361,10 +429,10 @@ export function getBoardTree(db: DatabaseSync): BoardTreeNode[] {
 
   const boardNodes = new Map<string, BoardTreeNode>();
   for (const r of boardRows) {
-    boardNodes.set(r.id, {
-      id: r.id,
+    boardNodes.set(toApiId(actor, r.id), {
+      id: toApiId(actor, r.id),
       type: r.type,
-      parentBoardId: r.parent_board_id,
+      parentBoardId: r.parent_board_id && toApiId(actor, r.parent_board_id),
       parentColumnId: r.parent_column_id,
       title: r.title,
       position: r.position,
@@ -377,13 +445,13 @@ export function getBoardTree(db: DatabaseSync): BoardTreeNode[] {
   for (const c of colRows) {
     const colNode: BoardTreeColumn = {
       id: c.id,
-      boardId: c.board_id,
+      boardId: toApiId(actor, c.board_id),
       title: c.title,
       position: c.position,
       boards: [],
     };
     colNodes.set(c.id, colNode);
-    const parentBoard = boardNodes.get(c.board_id);
+    const parentBoard = boardNodes.get(colNode.boardId);
     if (parentBoard) {
       parentBoard.columns.push(colNode);
     }
@@ -404,8 +472,14 @@ export function getBoardTree(db: DatabaseSync): BoardTreeNode[] {
   return roots;
 }
 
-export function createColumn(db: DatabaseSync, boardId: string, title: string): ColumnWithEntries {
+export function createColumn(
+  db: DatabaseSync,
+  actor: Actor,
+  apiBoardId: string,
+  title: string,
+): ColumnWithEntries {
   return withTransaction(db, () => {
+    const boardId = requireEntry(db, actor, apiBoardId, 'editor', 'Board not found');
     const board = db
       .prepare(`SELECT id, type FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
       .get(boardId) as { id: string; type: 'board' | 'collection' } | undefined;
@@ -429,30 +503,18 @@ export function createColumn(db: DatabaseSync, boardId: string, title: string): 
       pos,
     );
 
-    const row = db.prepare('SELECT * FROM columns WHERE id = ?').get(id) as unknown as RawColumnRow;
-    return {
-      id: row.id,
-      boardId: row.board_id,
-      title: row.title,
-      position: row.position,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      entries: [],
-    };
+    return readColumn(db, actor, id);
   });
 }
 
 export function updateColumn(
   db: DatabaseSync,
+  actor: Actor,
   columnId: string,
   input: { title?: string; position?: number; isFavorite?: boolean },
 ): ColumnWithEntries {
   return withTransaction(db, () => {
-    const col = db.prepare('SELECT * FROM columns WHERE id = ?').get(columnId) as
-      RawColumnRow | undefined;
-    if (!col) {
-      throw new DomainError(404, 'Column not found');
-    }
+    const boardId = requireColumn(db, actor, columnId, 'editor');
 
     if (input.title !== undefined) {
       db.prepare(`UPDATE columns SET title = ?, updated_at = datetime('now') WHERE id = ?`).run(
@@ -463,14 +525,16 @@ export function updateColumn(
 
     if (input.isFavorite !== undefined) {
       db.prepare(
-        `UPDATE columns SET is_favorite = ?, updated_at = datetime('now') WHERE id = ?`,
-      ).run(input.isFavorite ? 1 : 0, columnId);
+        input.isFavorite
+          ? 'INSERT OR IGNORE INTO favorite_columns (user_id, column_id) VALUES (?, ?)'
+          : 'DELETE FROM favorite_columns WHERE user_id = ? AND column_id = ?',
+      ).run(actor.id, columnId);
     }
 
     if (input.position !== undefined) {
       const siblings = db
         .prepare('SELECT id FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC')
-        .all(col.board_id) as Array<{ id: string }>;
+        .all(boardId) as Array<{ id: string }>;
       const filtered = siblings.filter((s) => s.id !== columnId);
       const targetIndex = Math.max(0, Math.min(input.position, filtered.length));
       filtered.splice(targetIndex, 0, { id: columnId });
@@ -481,28 +545,16 @@ export function updateColumn(
       filtered.forEach((s, idx) => updatePos.run(idx, s.id, idx));
     }
 
-    const updated = db
-      .prepare('SELECT * FROM columns WHERE id = ?')
-      .get(columnId) as unknown as RawColumnRow;
-    return {
-      id: updated.id,
-      boardId: updated.board_id,
-      title: updated.title,
-      position: updated.position,
-      isFavorite: Boolean(updated.is_favorite),
-      createdAt: updated.created_at,
-      updatedAt: updated.updated_at,
-      entries: [],
-    };
+    return readColumn(db, actor, columnId);
   });
 }
 
-export function getColumnCascadeStats(db: DatabaseSync, columnId: string): CascadeStats {
-  const exists = db.prepare('SELECT id FROM columns WHERE id = ?').get(columnId) as
-    { id: string } | undefined;
-  if (!exists) {
-    throw new DomainError(404, 'Column not found');
-  }
+export function getColumnCascadeStats(
+  db: DatabaseSync,
+  actor: Actor,
+  columnId: string,
+): CascadeStats {
+  requireColumn(db, actor, columnId, 'viewer');
 
   const row = db
     .prepare(
@@ -525,8 +577,9 @@ export function getColumnCascadeStats(db: DatabaseSync, columnId: string): Casca
 }
 
 /** Moves a column and everything in it to the trash. Returns the trash item ID. */
-export function deleteColumn(db: DatabaseSync, columnId: string): string {
+export function deleteColumn(db: DatabaseSync, actor: Actor, columnId: string): string {
   return withTransaction(db, () => {
+    requireColumn(db, actor, columnId, 'editor');
     const col = db
       .prepare(
         `SELECT c.title, c.position, c.board_id, b.type AS board_type
@@ -534,20 +587,21 @@ export function deleteColumn(db: DatabaseSync, columnId: string): string {
          JOIN entries b ON b.id = c.board_id
          WHERE c.id = ?`,
       )
-      .get(columnId) as
-      { title: string; position: number; board_id: string; board_type: EntryType } | undefined;
-    if (!col) {
-      throw new DomainError(404, 'Column not found');
-    }
+      .get(columnId) as {
+      title: string;
+      position: number;
+      board_id: string;
+      board_type: EntryType;
+    };
     if (col.board_type === 'collection') {
       throw new DomainError(400, 'Cannot delete a collection column');
     }
-    const trashId = moveToTrash(db, {
+    const trashId = moveToTrash(db, ownerIdOf(db, col.board_id), {
       kind: 'column',
       id: columnId,
       type: 'column',
       title: col.title,
-      location: locationOf(db, col.board_id, null),
+      location: locationOf(db, actor, col.board_id, null),
       boardId: col.board_id,
       columnId: null,
       position: col.position,
@@ -560,6 +614,7 @@ export function deleteColumn(db: DatabaseSync, columnId: string): string {
 
 export function createEntry(
   db: DatabaseSync,
+  actor: Actor,
   columnId: string,
   input: {
     type: EntryType;
@@ -573,11 +628,7 @@ export function createEntry(
   },
 ): EntrySummary {
   return withTransaction(db, () => {
-    const col = db.prepare('SELECT id FROM columns WHERE id = ?').get(columnId) as
-      { id: string } | undefined;
-    if (!col) {
-      throw new DomainError(404, 'Column not found');
-    }
+    requireColumn(db, actor, columnId, 'editor');
 
     if (input.type === 'link' && !input.url) {
       throw new DomainError(400, 'URL is required for link entries');
@@ -618,7 +669,7 @@ export function createEntry(
         `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, 'Items', 0)`,
       ).run(crypto.randomUUID(), id);
     } else if (input.type === 'board') {
-      const columnsToCreate = resolveNewColumns(db, input.templateId);
+      const columnsToCreate = resolveNewColumns(db, actor, input.templateId);
       if (columnsToCreate.length > 0) {
         const insertCol = db.prepare(
           `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`,
@@ -629,13 +680,15 @@ export function createEntry(
       }
     }
 
-    return getEntry(db, id);
+    syncEntryUploads(db, actor, id);
+    return readEntry(db, actor, id);
   });
 }
 
 export function updateEntry(
   db: DatabaseSync,
-  entryId: string,
+  actor: Actor,
+  apiEntryId: string,
   input: {
     title?: string;
     description?: string;
@@ -654,11 +707,10 @@ export function updateEntry(
   },
 ): EntrySummary {
   return withTransaction(db, () => {
-    const entry = db.prepare('SELECT * FROM entries WHERE id = ?').get(entryId) as
-      RawEntryRow | undefined;
-    if (!entry) {
-      throw new DomainError(404, 'Entry not found');
-    }
+    const entryId = requireEntry(db, actor, apiEntryId, 'editor');
+    const entry = db
+      .prepare('SELECT * FROM entries WHERE id = ?')
+      .get(entryId) as unknown as RawEntryRow;
 
     if (input.expectedRevision !== undefined && input.expectedRevision !== entry.revision) {
       throw new DomainError(
@@ -690,7 +742,8 @@ export function updateEntry(
       (c): c is [keyof RawEntryRow, string | null] => c[1] !== undefined && c[1] !== entry[c[0]],
     );
     const labelsChanged =
-      input.labelIds !== undefined && setEntryLabels(db, entryId, input.labelIds);
+      input.labelIds !== undefined &&
+      setEntryLabels(db, ownerIdOf(db, entryId), entryId, input.labelIds);
     if (changes.length > 0 || labelsChanged) {
       const assignments = changes.map(([column]) => `${column} = ?, `).join('');
       db.prepare(
@@ -698,17 +751,21 @@ export function updateEntry(
          WHERE id = ?`,
       ).run(...changes.map(([, value]) => value), entryId);
     }
+    if (changes.some(([column]) => column === 'description' || column === 'preview_image')) {
+      syncEntryUploads(db, actor, entryId);
+    }
 
     // Favorites and the archive are organization, not content, so they leave the revision alone.
     if (input.isFavorite !== undefined) {
-      db.prepare('UPDATE entries SET is_favorite = ? WHERE id = ?').run(
-        input.isFavorite ? 1 : 0,
-        entryId,
-      );
+      db.prepare(
+        input.isFavorite
+          ? 'INSERT OR IGNORE INTO favorite_entries (user_id, entry_id) VALUES (?, ?)'
+          : 'DELETE FROM favorite_entries WHERE user_id = ? AND entry_id = ?',
+      ).run(actor.id, entryId);
     }
 
     if (input.archived !== undefined && input.archived !== Boolean(entry.archived_at)) {
-      if (entryId === ROOT_BOARD_ID) {
+      if (!entry.column_id) {
         throw new DomainError(400, 'The root board cannot be archived');
       }
       if (input.archived) {
@@ -734,20 +791,27 @@ export function updateEntry(
       input.targetBoardId !== undefined;
 
     if (isMoving) {
-      if (entryId === ROOT_BOARD_ID) {
+      if (!entry.column_id) {
         throw new DomainError(400, 'The root board cannot be moved');
       }
       if (input.archived ?? Boolean(entry.archived_at)) {
         throw new DomainError(400, 'Restore this entry from the archive before moving it');
       }
 
-      let destColumnId = entry.column_id!;
+      let destColumnId = entry.column_id;
       let destBoardId: string;
 
       if (input.targetBoardId !== undefined) {
+        const targetId = requireEntry(
+          db,
+          actor,
+          input.targetBoardId,
+          'editor',
+          'Target board not found',
+        );
         const targetBoard = db
           .prepare(`SELECT id FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
-          .get(input.targetBoardId) as { id: string } | undefined;
+          .get(targetId) as { id: string } | undefined;
         if (!targetBoard) {
           throw new DomainError(404, 'Target board not found');
         }
@@ -762,14 +826,8 @@ export function updateEntry(
         destColumnId = firstCol.id;
         destBoardId = targetBoard.id;
       } else if (input.columnId !== undefined) {
-        const targetCol = db
-          .prepare('SELECT id, board_id FROM columns WHERE id = ?')
-          .get(input.columnId) as { id: string; board_id: string } | undefined;
-        if (!targetCol) {
-          throw new DomainError(404, 'Target column not found');
-        }
-        destColumnId = targetCol.id;
-        destBoardId = targetCol.board_id;
+        destColumnId = input.columnId;
+        destBoardId = requireColumn(db, actor, input.columnId, 'editor', 'Target column not found');
       } else {
         const currentCol = db
           .prepare('SELECT board_id FROM columns WHERE id = ?')
@@ -785,7 +843,11 @@ export function updateEntry(
         );
       }
 
-      const oldColumnId = entry.column_id!;
+      const oldColumnId = entry.column_id;
+      // Labels, trash and access all depend on the owner, so a change needs more than a new column.
+      if (ownerIdOf(db, destBoardId) !== ownerIdOf(db, entryId)) {
+        throw new DomainError(403, 'Items cannot be moved to boards of another user');
+      }
       if (oldColumnId !== destColumnId) {
         db.prepare(`UPDATE entries SET column_id = ? WHERE id = ?`).run(destColumnId, entryId);
       }
@@ -816,17 +878,20 @@ export function updateEntry(
       }
     }
 
-    return getEntry(db, entryId);
+    return readEntry(db, actor, entryId);
   });
 }
 
-export function getEntryCascadeStats(db: DatabaseSync, entryId: string): CascadeStats {
-  const exists = db.prepare('SELECT id, type FROM entries WHERE id = ?').get(entryId) as
-    { id: string; type: EntryType } | undefined;
-  if (!exists) {
-    throw new DomainError(404, 'Entry not found');
-  }
-  if (!isContainerType(exists.type)) {
+export function getEntryCascadeStats(
+  db: DatabaseSync,
+  actor: Actor,
+  apiEntryId: string,
+): CascadeStats {
+  const entryId = requireEntry(db, actor, apiEntryId, 'viewer');
+  const entry = db.prepare('SELECT type FROM entries WHERE id = ?').get(entryId) as {
+    type: EntryType;
+  };
+  if (!isContainerType(entry.type)) {
     return { cards: 0, boards: 0 };
   }
 
@@ -855,18 +920,18 @@ export function getEntryCascadeStats(db: DatabaseSync, entryId: string): Cascade
 
 export function convertContainer(
   db: DatabaseSync,
-  entryId: string,
+  actor: Actor,
+  apiEntryId: string,
   input: { targetType: 'board' | 'collection'; templateId?: string | null },
 ): BoardDetail {
   return withTransaction(db, () => {
-    if (entryId === ROOT_BOARD_ID) {
+    const entryId = requireEntry(db, actor, apiEntryId, 'editor', 'Board or collection not found');
+    const entry = db.prepare('SELECT type, column_id FROM entries WHERE id = ?').get(entryId) as {
+      type: EntryType;
+      column_id: string | null;
+    };
+    if (!entry.column_id) {
       throw new DomainError(400, 'The root workspace board cannot be converted');
-    }
-
-    const entry = db.prepare('SELECT id, type FROM entries WHERE id = ?').get(entryId) as
-      { id: string; type: EntryType } | undefined;
-    if (!entry) {
-      throw new DomainError(404, 'Board or collection not found');
     }
     if (!isContainerType(entry.type)) {
       throw new DomainError(400, 'Only boards and collections can be converted');
@@ -913,7 +978,7 @@ export function convertContainer(
       ).run(entryId);
     } else {
       // Converting collection -> board
-      const columnsToCreate = resolveNewColumns(db, input.templateId);
+      const columnsToCreate = resolveNewColumns(db, actor, input.templateId);
 
       if (columnsToCreate.length === 0 && existingEntries.length > 0) {
         throw new DomainError(
@@ -951,7 +1016,7 @@ export function convertContainer(
       ).run(entryId);
     }
 
-    return getBoardDetail(db, entryId);
+    return getBoardDetail(db, actor, entryId);
   });
 }
 
@@ -969,16 +1034,22 @@ function normalizeUrlForLookup(rawUrl: string): string {
   }
 }
 
-export function findLinksByUrl(db: DatabaseSync, rawUrl: string): DuplicateLinkMatch[] {
+export function findLinksByUrl(
+  db: DatabaseSync,
+  actor: Actor,
+  rawUrl: string,
+): DuplicateLinkMatch[] {
   const targetNorm = normalizeUrlForLookup(rawUrl);
   const rows = db
     .prepare(
-      `SELECT e.id, e.title, e.url, c.board_id, c.title AS col_title
+      `${VISIBLE_BOARDS}
+       SELECT e.id, e.title, e.url, c.board_id, c.title AS col_title
        FROM entries e
        JOIN columns c ON c.id = e.column_id
-       WHERE e.type = 'link' AND e.url IS NOT NULL`,
+       WHERE c.board_id IN (SELECT id FROM visible_boards)
+         AND e.type = 'link' AND e.url IS NOT NULL`,
     )
-    .all() as Array<{
+    .all(...visibleBoardsParams(actor)) as Array<{
     id: string;
     title: string;
     url: string;
@@ -993,13 +1064,17 @@ export function findLinksByUrl(db: DatabaseSync, rawUrl: string): DuplicateLinkM
         id: r.id,
         title: r.title,
         url: r.url,
-        boardId: r.board_id,
-        location: locationOf(db, r.board_id, r.col_title),
+        boardId: toApiId(actor, r.board_id),
+        location: locationOf(db, actor, r.board_id, r.col_title),
       });
     }
   }
   return matches;
 }
+
+/** Condition for `entries e LEFT JOIN columns c`, for use with `VISIBLE_BOARDS`. */
+const VISIBLE_ENTRY = `(e.id IN (SELECT id FROM visible_boards)
+  OR c.board_id IN (SELECT id FROM visible_boards))`;
 
 /** True if the entry or any board or collection around it is archived. */
 function isArchived(db: DatabaseSync, entryId: string): boolean {
@@ -1017,7 +1092,12 @@ function isArchived(db: DatabaseSync, entryId: string): boolean {
   return row !== undefined;
 }
 
-export function listArchivedEntries(db: DatabaseSync, boardId: string): ArchivedEntry[] {
+export function listArchivedEntries(
+  db: DatabaseSync,
+  actor: Actor,
+  apiBoardId: string,
+): ArchivedEntry[] {
+  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
   const rows = db
     .prepare(
       `SELECT e.id, e.type, e.title, e.archived_at
@@ -1029,16 +1109,18 @@ export function listArchivedEntries(db: DatabaseSync, boardId: string): Archived
   return rows.map((r) => ({ id: r.id, type: r.type, title: r.title, archivedAt: r.archived_at }));
 }
 
-export function listFavorites(db: DatabaseSync): FavoriteItem[] {
+export function listFavorites(db: DatabaseSync, actor: Actor): FavoriteItem[] {
   const entryRows = db
     .prepare(
-      `SELECT e.id, e.type, e.title, e.url, c.board_id AS parent_board_id, c.title AS parent_col_title
-       FROM entries e
+      `${VISIBLE_BOARDS}
+       SELECT e.id, e.type, e.title, e.url, c.board_id AS parent_board_id, c.title AS parent_col_title
+       FROM favorite_entries f
+       JOIN entries e ON e.id = f.entry_id
        LEFT JOIN columns c ON c.id = e.column_id
-       WHERE e.is_favorite = 1
+       WHERE f.user_id = ? AND ${VISIBLE_ENTRY}
        ORDER BY e.title COLLATE NOCASE ASC`,
     )
-    .all() as Array<{
+    .all(...visibleBoardsParams(actor), actor.id) as Array<{
     id: string;
     type: EntryType;
     title: string;
@@ -1049,13 +1131,15 @@ export function listFavorites(db: DatabaseSync): FavoriteItem[] {
 
   const colRows = db
     .prepare(
-      `SELECT c.id, c.title, c.board_id
-       FROM columns c
+      `${VISIBLE_BOARDS}
+       SELECT c.id, c.title, c.board_id
+       FROM favorite_columns f
+       JOIN columns c ON c.id = f.column_id
        JOIN entries b ON b.id = c.board_id
-       WHERE c.is_favorite = 1 AND b.type = 'board'
+       WHERE f.user_id = ? AND b.type = 'board' AND b.id IN (SELECT id FROM visible_boards)
        ORDER BY c.title COLLATE NOCASE ASC`,
     )
-    .all() as Array<{
+    .all(...visibleBoardsParams(actor), actor.id) as Array<{
     id: string;
     title: string;
     board_id: string;
@@ -1068,19 +1152,19 @@ export function listFavorites(db: DatabaseSync): FavoriteItem[] {
     if (isContainerType(r.type)) {
       items.push({
         kind: r.type,
-        id: r.id,
+        id: toApiId(actor, r.id),
         title: r.title,
-        boardId: r.id,
-        location: locationOf(db, r.id, null),
+        boardId: toApiId(actor, r.id),
+        location: locationOf(db, actor, r.id, null),
       });
     } else if (r.parent_board_id) {
       items.push({
         kind: r.type,
         id: r.id,
         title: r.title,
-        boardId: r.parent_board_id,
+        boardId: toApiId(actor, r.parent_board_id),
         url: r.url,
-        location: locationOf(db, r.parent_board_id, r.parent_col_title),
+        location: locationOf(db, actor, r.parent_board_id, r.parent_col_title),
       });
     }
   }
@@ -1091,8 +1175,8 @@ export function listFavorites(db: DatabaseSync): FavoriteItem[] {
       kind: 'column',
       id: c.id,
       title: c.title,
-      boardId: c.board_id,
-      location: locationOf(db, c.board_id, c.title),
+      boardId: toApiId(actor, c.board_id),
+      location: locationOf(db, actor, c.board_id, c.title),
     });
   }
 
@@ -1107,7 +1191,12 @@ export function listFavorites(db: DatabaseSync): FavoriteItem[] {
   return items;
 }
 
-export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): SearchResult[] {
+export function searchEntries(
+  db: DatabaseSync,
+  actor: Actor,
+  rawQuery: string,
+  limit = 30,
+): SearchResult[] {
   const tokens = (rawQuery.match(/[\p{L}\p{N}_]+/gu) ?? []).slice(0, 8);
   if (tokens.length === 0) return [];
   const ftsQuery = tokens.map((t) => `"${t}"*`).join(' ');
@@ -1115,7 +1204,8 @@ export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): S
 
   const rows = db
     .prepare(
-      `SELECT
+      `${VISIBLE_BOARDS}
+       SELECT
          e.id,
          e.type,
          e.title,
@@ -1129,11 +1219,11 @@ export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): S
        JOIN entry_search_docs d ON d.docid = entries_fts.rowid
        JOIN entries e ON e.id = d.entry_id
        LEFT JOIN columns c ON c.id = e.column_id
-       WHERE entries_fts MATCH ?
+       WHERE entries_fts MATCH ? AND ${VISIBLE_ENTRY}
        ORDER BY rank ASC, e.title COLLATE NOCASE ASC
        LIMIT ?`,
     )
-    .all(ftsQuery, clampedLimit) as Array<{
+    .all(...visibleBoardsParams(actor), ftsQuery, clampedLimit) as Array<{
     id: string;
     type: EntryType;
     title: string;
@@ -1165,12 +1255,12 @@ export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): S
   for (const r of rows) {
     if (isContainerType(r.type)) {
       results.push({
-        id: r.id,
+        id: toApiId(actor, r.id),
         type: r.type,
         title: r.title,
         snippet: buildSnippet(r),
-        boardId: r.id,
-        location: locationOf(db, r.id, null),
+        boardId: toApiId(actor, r.id),
+        location: locationOf(db, actor, r.id, null),
         archived: isArchived(db, r.id),
       });
     } else if (r.parent_board_id) {
@@ -1179,9 +1269,9 @@ export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): S
         type: r.type,
         title: r.title,
         snippet: buildSnippet(r),
-        boardId: r.parent_board_id,
+        boardId: toApiId(actor, r.parent_board_id),
         url: r.url,
-        location: locationOf(db, r.parent_board_id, r.parent_col_title),
+        location: locationOf(db, actor, r.parent_board_id, r.parent_col_title),
         archived: isArchived(db, r.id),
       });
     }
@@ -1190,9 +1280,10 @@ export function searchEntries(db: DatabaseSync, rawQuery: string, limit = 30): S
 }
 
 /** Moves an entry and everything nested in it to the trash. Returns the trash item ID. */
-export function deleteEntry(db: DatabaseSync, entryId: string): string {
+export function deleteEntry(db: DatabaseSync, actor: Actor, apiEntryId: string): string {
   return withTransaction(db, () => {
-    if (entryId === ROOT_BOARD_ID) {
+    const entryId = requireEntry(db, actor, apiEntryId, 'editor');
+    if (entryId === actor.rootBoardId) {
       throw new DomainError(400, 'The root board cannot be deleted');
     }
     const entry = db
@@ -1214,12 +1305,12 @@ export function deleteEntry(db: DatabaseSync, entryId: string): string {
     if (!entry) {
       throw new DomainError(404, 'Entry not found');
     }
-    const trashId = moveToTrash(db, {
+    const trashId = moveToTrash(db, ownerIdOf(db, entryId), {
       kind: 'entry',
       id: entryId,
       type: entry.type,
       title: entry.title,
-      location: locationOf(db, entry.board_id, entry.column_title),
+      location: locationOf(db, actor, entry.board_id, entry.column_title),
       boardId: entry.board_id,
       columnId: entry.column_id,
       position: entry.position,

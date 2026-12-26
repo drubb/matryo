@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  LATEST_SCHEMA_VERSION,
-  migrateAndSeed,
-  openDatabase,
-  ROOT_BOARD_ID,
-} from '../src/lib/server/db.js';
+import { LATEST_SCHEMA_VERSION, migrateAndSeed } from '../src/lib/server/db.js';
+import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
+import { openTestDb } from './helpers.js';
 import {
   convertContainer,
   createColumn,
@@ -31,21 +28,21 @@ import {
 
 describe('nested kanban boards', () => {
   it('seeds the root board with default columns and auto-seeds sub-boards', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
 
     expect(root.board.id).toBe('root');
     expect(root.board.title).toBe('Home');
     expect(root.columns.map((c) => c.title)).toEqual(['To Do', 'In Progress', 'Done']);
     expect(root.breadcrumbs).toEqual([{ id: 'root', title: 'Home', kind: 'board' }]);
 
-    const project = createEntry(db, root.columns[0].id, {
+    const project = createEntry(db, me, root.columns[0].id, {
       type: 'board',
       title: 'Project Alpha',
       description: 'Nested workspace',
     });
 
-    const projectDetail = getBoardDetail(db, project.id);
+    const projectDetail = getBoardDetail(db, me, project.id);
     expect(projectDetail.columns.map((c) => c.title)).toEqual(['To Do', 'In Progress', 'Done']);
     expect(projectDetail.breadcrumbs).toEqual([
       { id: 'root', title: 'Home', kind: 'board' },
@@ -53,7 +50,7 @@ describe('nested kanban boards', () => {
       { id: project.id, title: 'Project Alpha', kind: 'board' },
     ]);
 
-    const tree = getBoardTree(db);
+    const tree = getBoardTree(db, me);
     expect(tree).toHaveLength(1);
     expect(tree[0].columns.map((c) => c.title)).toEqual(['To Do', 'In Progress', 'Done']);
     expect(tree[0].columns[0].boards.map((n) => n.title)).toEqual(['Project Alpha']);
@@ -65,18 +62,18 @@ describe('nested kanban boards', () => {
   });
 
   it('tracks child summary counts, reorders entries, and moves entries across boards', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
     const todoCol = root.columns[0].id;
     const doingCol = root.columns[1].id;
 
-    const boardEntry = createEntry(db, todoCol, { type: 'board', title: 'Sprint 1' });
-    const cardA = createEntry(db, todoCol, { type: 'card', title: 'Card A' });
-    const cardB = createEntry(db, todoCol, { type: 'card', title: 'Card B' });
+    const boardEntry = createEntry(db, me, todoCol, { type: 'board', title: 'Sprint 1' });
+    const cardA = createEntry(db, me, todoCol, { type: 'card', title: 'Card A' });
+    const cardB = createEntry(db, me, todoCol, { type: 'card', title: 'Card B' });
 
     // Reorder Card B to index 0
-    updateEntry(db, cardB.id, { columnId: todoCol, position: 0 });
-    let refreshed = getBoardDetail(db, ROOT_BOARD_ID);
+    updateEntry(db, me, cardB.id, { columnId: todoCol, position: 0 });
+    let refreshed = getBoardDetail(db, me, ROOT_BOARD_ID);
     expect(refreshed.columns[0].entries.map((e) => e.id)).toEqual([
       cardB.id,
       boardEntry.id,
@@ -84,56 +81,63 @@ describe('nested kanban boards', () => {
     ]);
 
     // Move Card A into Doing column
-    updateEntry(db, cardA.id, { columnId: doingCol, position: 0 });
-    refreshed = getBoardDetail(db, ROOT_BOARD_ID);
+    updateEntry(db, me, cardA.id, { columnId: doingCol, position: 0 });
+    refreshed = getBoardDetail(db, me, ROOT_BOARD_ID);
     expect(refreshed.columns[1].entries.map((e) => e.id)).toEqual([cardA.id]);
 
     // Drop Card B directly into Sprint 1 sub-board
-    updateEntry(db, cardB.id, { targetBoardId: boardEntry.id });
-    refreshed = getBoardDetail(db, ROOT_BOARD_ID);
+    updateEntry(db, me, cardB.id, { targetBoardId: boardEntry.id });
+    refreshed = getBoardDetail(db, me, ROOT_BOARD_ID);
     const updatedBoardTile = refreshed.columns[0].entries.find((e) => e.id === boardEntry.id)!;
     expect(updatedBoardTile.cardCount).toBe(1);
     expect(updatedBoardTile.boardCount).toBe(0);
 
-    const sprintDetail = getBoardDetail(db, boardEntry.id);
+    const sprintDetail = getBoardDetail(db, me, boardEntry.id);
     expect(sprintDetail.columns[0].entries.map((e) => e.id)).toEqual([cardB.id]);
   });
 
   it('prevents cycles when moving a board into itself or its descendants', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
 
-    const parent = createEntry(db, root.columns[0].id, { type: 'board', title: 'Parent' });
-    const parentDetail = getBoardDetail(db, parent.id);
-    const child = createEntry(db, parentDetail.columns[0].id, { type: 'board', title: 'Child' });
-    const childDetail = getBoardDetail(db, child.id);
-    const grandchild = createEntry(db, childDetail.columns[0].id, {
+    const parent = createEntry(db, me, root.columns[0].id, { type: 'board', title: 'Parent' });
+    const parentDetail = getBoardDetail(db, me, parent.id);
+    const child = createEntry(db, me, parentDetail.columns[0].id, {
+      type: 'board',
+      title: 'Child',
+    });
+    const childDetail = getBoardDetail(db, me, child.id);
+    const grandchild = createEntry(db, me, childDetail.columns[0].id, {
       type: 'board',
       title: 'Grandchild',
     });
 
     // Moving parent into itself
-    expect(() => updateEntry(db, parent.id, { targetBoardId: parent.id })).toThrow(DomainError);
+    expect(() => updateEntry(db, me, parent.id, { targetBoardId: parent.id })).toThrow(DomainError);
 
     // Moving parent into grandchild
-    expect(() => updateEntry(db, parent.id, { targetBoardId: grandchild.id })).toThrow(DomainError);
+    expect(() => updateEntry(db, me, parent.id, { targetBoardId: grandchild.id })).toThrow(
+      DomainError,
+    );
 
     // Moving parent into child's column directly
-    expect(() => updateEntry(db, parent.id, { columnId: childDetail.columns[0].id })).toThrow(
+    expect(() => updateEntry(db, me, parent.id, { columnId: childDetail.columns[0].id })).toThrow(
       DomainError,
     );
 
     // Root board cannot be moved or deleted
-    expect(() => updateEntry(db, ROOT_BOARD_ID, { targetBoardId: child.id })).toThrow(DomainError);
-    expect(() => deleteEntry(db, ROOT_BOARD_ID)).toThrow(DomainError);
+    expect(() => updateEntry(db, me, ROOT_BOARD_ID, { targetBoardId: child.id })).toThrow(
+      DomainError,
+    );
+    expect(() => deleteEntry(db, me, ROOT_BOARD_ID)).toThrow(DomainError);
   });
 
   it('handles column CRUD, reordering, cascade stats, and cascade deletion', () => {
-    const db = openDatabase(':memory:');
+    const { db, me } = openTestDb();
 
-    const backlog = createColumn(db, ROOT_BOARD_ID, 'Backlog');
-    updateColumn(db, backlog.id, { title: 'Icebox', position: 0 });
-    let refreshed = getBoardDetail(db, ROOT_BOARD_ID);
+    const backlog = createColumn(db, me, ROOT_BOARD_ID, 'Backlog');
+    updateColumn(db, me, backlog.id, { title: 'Icebox', position: 0 });
+    let refreshed = getBoardDetail(db, me, ROOT_BOARD_ID);
     expect(refreshed.columns.map((c) => c.title)).toEqual([
       'Icebox',
       'To Do',
@@ -141,46 +145,46 @@ describe('nested kanban boards', () => {
       'Done',
     ]);
 
-    const sub = createEntry(db, backlog.id, { type: 'board', title: 'Sub' });
-    const subDetail = getBoardDetail(db, sub.id);
-    createEntry(db, subDetail.columns[0].id, { type: 'card', title: 'Nested Card 1' });
-    createEntry(db, subDetail.columns[1].id, { type: 'card', title: 'Nested Card 2' });
-    createEntry(db, backlog.id, { type: 'card', title: 'Direct Card' });
+    const sub = createEntry(db, me, backlog.id, { type: 'board', title: 'Sub' });
+    const subDetail = getBoardDetail(db, me, sub.id);
+    createEntry(db, me, subDetail.columns[0].id, { type: 'card', title: 'Nested Card 1' });
+    createEntry(db, me, subDetail.columns[1].id, { type: 'card', title: 'Nested Card 2' });
+    createEntry(db, me, backlog.id, { type: 'card', title: 'Direct Card' });
 
-    expect(getEntryCascadeStats(db, sub.id)).toEqual({ cards: 2, boards: 0 });
-    expect(getColumnCascadeStats(db, backlog.id)).toEqual({ cards: 3, boards: 1 });
+    expect(getEntryCascadeStats(db, me, sub.id)).toEqual({ cards: 2, boards: 0 });
+    expect(getColumnCascadeStats(db, me, backlog.id)).toEqual({ cards: 3, boards: 1 });
 
-    deleteColumn(db, backlog.id);
-    refreshed = getBoardDetail(db, ROOT_BOARD_ID);
+    deleteColumn(db, me, backlog.id);
+    refreshed = getBoardDetail(db, me, ROOT_BOARD_ID);
     expect(refreshed.columns.map((c) => c.position)).toEqual([0, 1, 2]);
-    expect(() => getBoardDetail(db, sub.id)).toThrow(DomainError);
+    expect(() => getBoardDetail(db, me, sub.id)).toThrow(DomainError);
   });
 
   it('rejects dropping an entry into a board with zero columns', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    const sub = createEntry(db, root.columns[0].id, { type: 'board', title: 'Empty Board' });
-    const card = createEntry(db, root.columns[0].id, { type: 'card', title: 'Mover' });
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    const sub = createEntry(db, me, root.columns[0].id, { type: 'board', title: 'Empty Board' });
+    const card = createEntry(db, me, root.columns[0].id, { type: 'card', title: 'Mover' });
 
-    const subDetail = getBoardDetail(db, sub.id);
+    const subDetail = getBoardDetail(db, me, sub.id);
     for (const col of subDetail.columns) {
-      deleteColumn(db, col.id);
+      deleteColumn(db, me, col.id);
     }
 
-    expect(() => updateEntry(db, card.id, { targetBoardId: sub.id })).toThrow(DomainError);
+    expect(() => updateEntry(db, me, card.id, { targetBoardId: sub.id })).toThrow(DomainError);
   });
 
   it('filters sidebar tree while preserving ancestor boards and columns', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    const drupalCol = createColumn(db, ROOT_BOARD_ID, 'Drupal');
-    const canvas = createEntry(db, drupalCol.id, { type: 'board', title: 'Canvas' });
-    const canvasDetail = getBoardDetail(db, canvas.id);
-    const docsCol = createColumn(db, canvasDetail.board.id, 'Guides');
-    createEntry(db, docsCol.id, { type: 'board', title: 'Drush Tips' });
-    createEntry(db, root.columns[0].id, { type: 'board', title: 'Unrelated' });
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    const drupalCol = createColumn(db, me, ROOT_BOARD_ID, 'Drupal');
+    const canvas = createEntry(db, me, drupalCol.id, { type: 'board', title: 'Canvas' });
+    const canvasDetail = getBoardDetail(db, me, canvas.id);
+    const docsCol = createColumn(db, me, canvasDetail.board.id, 'Guides');
+    createEntry(db, me, docsCol.id, { type: 'board', title: 'Drush Tips' });
+    createEntry(db, me, root.columns[0].id, { type: 'board', title: 'Unrelated' });
 
-    const tree = getBoardTree(db);
+    const tree = getBoardTree(db, me);
 
     // Empty query returns tree unchanged
     expect(filterBoardTree(tree, '   ')).toBe(tree);
@@ -206,47 +210,47 @@ describe('nested kanban boards', () => {
   });
 
   it('saves board column structure as templates and creates boards from them or empty', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
 
     // Starter Kanban template seeded once
-    const initial = listTemplates(db);
+    const initial = listTemplates(db, me);
     expect(initial).toHaveLength(1);
     expect(initial[0].name).toBe('Kanban');
     expect(initial[0].columns).toEqual(['To Do', 'In Progress', 'Done']);
 
     // Build a custom board with cards and columns
-    const source = createEntry(db, root.columns[0].id, {
+    const source = createEntry(db, me, root.columns[0].id, {
       type: 'board',
       title: 'Content Pipeline',
       templateId: null,
     });
-    expect(getBoardDetail(db, source.id).columns).toEqual([]);
+    expect(getBoardDetail(db, me, source.id).columns).toEqual([]);
 
-    const c1 = createColumn(db, source.id, 'Ideas');
-    createColumn(db, source.id, 'Drafting');
-    createColumn(db, source.id, 'Published');
-    createEntry(db, c1.id, { type: 'card', title: 'Do not copy this card' });
+    const c1 = createColumn(db, me, source.id, 'Ideas');
+    createColumn(db, me, source.id, 'Drafting');
+    createColumn(db, me, source.id, 'Published');
+    createEntry(db, me, c1.id, { type: 'card', title: 'Do not copy this card' });
 
-    const tpl = createTemplateFromBoard(db, source.id, {
+    const tpl = createTemplateFromBoard(db, me, source.id, {
       name: 'Editorial',
       description: 'Three-stage publishing flow',
     });
     expect(tpl.columns).toEqual(['Ideas', 'Drafting', 'Published']);
 
     // Create a new board from the template — structure copied, zero entries copied
-    const createdFromTpl = createEntry(db, root.columns[0].id, {
+    const createdFromTpl = createEntry(db, me, root.columns[0].id, {
       type: 'board',
       title: 'Blog Q1',
       templateId: tpl.id,
     });
-    const detail = getBoardDetail(db, createdFromTpl.id);
+    const detail = getBoardDetail(db, me, createdFromTpl.id);
     expect(detail.columns.map((c) => c.title)).toEqual(['Ideas', 'Drafting', 'Published']);
     expect(detail.columns.every((c) => c.entries.length === 0)).toBe(true);
 
     // Unknown template ID rejected
     expect(() =>
-      createEntry(db, root.columns[0].id, {
+      createEntry(db, me, root.columns[0].id, {
         type: 'board',
         title: 'Bad',
         templateId: 'does-not-exist',
@@ -254,35 +258,35 @@ describe('nested kanban boards', () => {
     ).toThrow(DomainError);
 
     // Delete template
-    deleteTemplate(db, tpl.id);
-    expect(listTemplates(db).map((t) => t.name)).toEqual(['Kanban']);
+    deleteTemplate(db, me, tpl.id);
+    expect(listTemplates(db, me).map((t) => t.name)).toEqual(['Kanban']);
   });
 
   it('supports collections as columnless grid containers with proper breadcrumbs and nesting', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
 
-    const colEntry = createEntry(db, root.columns[0].id, {
+    const colEntry = createEntry(db, me, root.columns[0].id, {
       type: 'collection',
       title: 'Reading List',
       description: 'Articles & bookmarks',
     });
 
-    const colDetail = getBoardDetail(db, colEntry.id);
+    const colDetail = getBoardDetail(db, me, colEntry.id);
     expect(colDetail.board.type).toBe('collection');
     // Collections have 1 internal hidden column backing their grid
     expect(colDetail.columns).toHaveLength(1);
     const internalColId = colDetail.columns[0].id;
 
     // Cannot manually add extra columns to a collection
-    expect(() => createColumn(db, colEntry.id, 'Extra')).toThrow(DomainError);
+    expect(() => createColumn(db, me, colEntry.id, 'Extra')).toThrow(DomainError);
 
     // Can add cards and nested boards inside the collection
-    createEntry(db, internalColId, { type: 'card', title: 'Article 1' });
-    const nestedBoard = createEntry(db, internalColId, { type: 'board', title: 'Deep Dive' });
+    createEntry(db, me, internalColId, { type: 'card', title: 'Article 1' });
+    const nestedBoard = createEntry(db, me, internalColId, { type: 'board', title: 'Deep Dive' });
 
     // Breadcrumb skips the collection's hidden internal column
-    const deepDetail = getBoardDetail(db, nestedBoard.id);
+    const deepDetail = getBoardDetail(db, me, nestedBoard.id);
     expect(deepDetail.breadcrumbs).toEqual([
       { id: 'root', title: 'Home', kind: 'board' },
       { id: root.columns[0].id, title: 'To Do', kind: 'column', boardId: 'root' },
@@ -291,14 +295,14 @@ describe('nested kanban boards', () => {
     ]);
 
     // Sidebar tree places nested board directly under collection.children (no hidden column)
-    const tree = getBoardTree(db);
+    const tree = getBoardTree(db, me);
     const colNode = tree[0].columns[0].boards.find((b) => b.id === colEntry.id)!;
     expect(colNode.type).toBe('collection');
     expect(colNode.columns).toEqual([]);
     expect(colNode.children.map((c) => c.title)).toEqual(['Deep Dive']);
 
     // Cycle prevention works for collections too
-    expect(() => updateEntry(db, colEntry.id, { targetBoardId: nestedBoard.id })).toThrow(
+    expect(() => updateEntry(db, me, colEntry.id, { targetBoardId: nestedBoard.id })).toThrow(
       DomainError,
     );
 
@@ -309,26 +313,28 @@ describe('nested kanban boards', () => {
   });
 
   it('converts boards to collections and collections back to boards using a template', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
 
     // Create a board with items in multiple columns
-    const board = createEntry(db, root.columns[0].id, { type: 'board', title: 'Workspace' });
-    const bDetail = getBoardDetail(db, board.id);
-    const card1 = createEntry(db, bDetail.columns[0].id, { type: 'card', title: 'First' });
-    const card2 = createEntry(db, bDetail.columns[1].id, { type: 'card', title: 'Second' });
-    const card3 = createEntry(db, bDetail.columns[2].id, { type: 'card', title: 'Third' });
+    const board = createEntry(db, me, root.columns[0].id, { type: 'board', title: 'Workspace' });
+    const bDetail = getBoardDetail(db, me, board.id);
+    const card1 = createEntry(db, me, bDetail.columns[0].id, { type: 'card', title: 'First' });
+    const card2 = createEntry(db, me, bDetail.columns[1].id, { type: 'card', title: 'Second' });
+    const card3 = createEntry(db, me, bDetail.columns[2].id, { type: 'card', title: 'Third' });
 
     // Root cannot be converted
-    expect(() => convertContainer(db, ROOT_BOARD_ID, { targetType: 'collection' })).toThrow(
+    expect(() => convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' })).toThrow(
       DomainError,
     );
 
     // Plain card cannot be converted
-    expect(() => convertContainer(db, card1.id, { targetType: 'collection' })).toThrow(DomainError);
+    expect(() => convertContainer(db, me, card1.id, { targetType: 'collection' })).toThrow(
+      DomainError,
+    );
 
     // Convert board -> collection: keeps all entries in reading order inside 1 hidden column
-    const asCollection = convertContainer(db, board.id, { targetType: 'collection' });
+    const asCollection = convertContainer(db, me, board.id, { targetType: 'collection' });
     expect(asCollection.board.type).toBe('collection');
     expect(asCollection.columns).toHaveLength(1);
     expect(asCollection.columns[0].entries.map((e) => e.id)).toEqual([
@@ -338,22 +344,22 @@ describe('nested kanban boards', () => {
     ]);
 
     // Reject converting non-empty collection to an empty (0-column) board
-    expect(() => convertContainer(db, board.id, { targetType: 'board', templateId: null })).toThrow(
-      DomainError,
-    );
+    expect(() =>
+      convertContainer(db, me, board.id, { targetType: 'board', templateId: null }),
+    ).toThrow(DomainError);
 
     // Save a custom template and convert collection -> board
-    const tplSource = createEntry(db, root.columns[0].id, {
+    const tplSource = createEntry(db, me, root.columns[0].id, {
       type: 'board',
       title: 'Tpl Source',
       templateId: null,
     });
-    createColumn(db, tplSource.id, 'Inbox');
-    createColumn(db, tplSource.id, 'Review');
-    createColumn(db, tplSource.id, 'Done');
-    const tpl = createTemplateFromBoard(db, tplSource.id, { name: 'Custom Flow' });
+    createColumn(db, me, tplSource.id, 'Inbox');
+    createColumn(db, me, tplSource.id, 'Review');
+    createColumn(db, me, tplSource.id, 'Done');
+    const tpl = createTemplateFromBoard(db, me, tplSource.id, { name: 'Custom Flow' });
 
-    const backToBoard = convertContainer(db, board.id, {
+    const backToBoard = convertContainer(db, me, board.id, {
       targetType: 'board',
       templateId: tpl.id,
     });
@@ -366,26 +372,26 @@ describe('nested kanban boards', () => {
   });
 
   it('favorites boards, columns, collections, cards, and links', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
     const colId = root.columns[0].id;
 
-    const subBoard = createEntry(db, colId, { type: 'board', title: 'Fav Board' });
-    const collection = createEntry(db, colId, { type: 'collection', title: 'Fav Collection' });
-    const card = createEntry(db, colId, { type: 'card', title: 'Fav Card' });
-    const link = createEntry(db, colId, {
+    const subBoard = createEntry(db, me, colId, { type: 'board', title: 'Fav Board' });
+    const collection = createEntry(db, me, colId, { type: 'collection', title: 'Fav Collection' });
+    const card = createEntry(db, me, colId, { type: 'card', title: 'Fav Card' });
+    const link = createEntry(db, me, colId, {
       type: 'link',
       title: 'Fav Link',
       url: 'https://example.com',
     });
 
-    updateEntry(db, subBoard.id, { isFavorite: true });
-    updateEntry(db, collection.id, { isFavorite: true });
-    updateColumn(db, colId, { isFavorite: true });
-    updateEntry(db, card.id, { isFavorite: true });
-    updateEntry(db, link.id, { isFavorite: true });
+    updateEntry(db, me, subBoard.id, { isFavorite: true });
+    updateEntry(db, me, collection.id, { isFavorite: true });
+    updateColumn(db, me, colId, { isFavorite: true });
+    updateEntry(db, me, card.id, { isFavorite: true });
+    updateEntry(db, me, link.id, { isFavorite: true });
 
-    const favs = listFavorites(db);
+    const favs = listFavorites(db, me);
     expect(favs.map((f) => `${f.kind}:${f.title}`)).toEqual([
       'board:Fav Board',
       'collection:Fav Collection',
@@ -395,54 +401,54 @@ describe('nested kanban boards', () => {
     ]);
 
     // Hidden internal collection column must never appear in favorites even if flagged
-    const colDetail = getBoardDetail(db, collection.id);
-    updateColumn(db, colDetail.columns[0].id, { isFavorite: true });
-    expect(listFavorites(db)).toHaveLength(5);
+    const colDetail = getBoardDetail(db, me, collection.id);
+    updateColumn(db, me, colDetail.columns[0].id, { isFavorite: true });
+    expect(listFavorites(db, me)).toHaveLength(5);
 
     // Unstarring removes the entry
-    updateEntry(db, card.id, { isFavorite: false });
-    expect(listFavorites(db).some((f) => f.id === card.id)).toBe(false);
+    updateEntry(db, me, card.id, { isFavorite: false });
+    expect(listFavorites(db, me).some((f) => f.id === card.id)).toBe(false);
   });
 
   it('rejects invalid link URL clearing, collection column deletion, and disallowed embed hosts', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    const link = createEntry(db, root.columns[0].id, {
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    const link = createEntry(db, me, root.columns[0].id, {
       type: 'link',
       title: 'Docs',
       url: 'https://example.com',
     });
 
-    expect(() => updateEntry(db, link.id, { url: null })).toThrow(/URL is required/);
+    expect(() => updateEntry(db, me, link.id, { url: null })).toThrow(/URL is required/);
     expect(() =>
-      updateEntry(db, link.id, { embedUrl: 'https://evil.example.com/embed/123456' }),
+      updateEntry(db, me, link.id, { embedUrl: 'https://evil.example.com/embed/123456' }),
     ).toThrow(/YouTube and Vimeo/);
 
-    const col = createEntry(db, root.columns[0].id, { type: 'collection', title: 'Bookmarks' });
-    const colDetail = getBoardDetail(db, col.id);
-    expect(() => deleteColumn(db, colDetail.columns[0].id)).toThrow(/collection column/);
+    const col = createEntry(db, me, root.columns[0].id, { type: 'collection', title: 'Bookmarks' });
+    const colDetail = getBoardDetail(db, me, col.id);
+    expect(() => deleteColumn(db, me, colDetail.columns[0].id)).toThrow(/collection column/);
   });
 
   it('does not bump updated_at on unrelated sibling entries when reordering', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
     const colId = root.columns[0].id;
-    const a = createEntry(db, colId, { type: 'card', title: 'A' });
-    const b = createEntry(db, colId, { type: 'card', title: 'B' });
+    const a = createEntry(db, me, colId, { type: 'card', title: 'A' });
+    const b = createEntry(db, me, colId, { type: 'card', title: 'B' });
     db.prepare(`UPDATE entries SET updated_at = '2020-01-01 00:00:00' WHERE id IN (?, ?)`).run(
       a.id,
       b.id,
     );
 
-    const moved = updateEntry(db, b.id, { position: 0 });
+    const moved = updateEntry(db, me, b.id, { position: 0 });
     expect(moved.position).toBe(0);
     const bRow = db.prepare('SELECT updated_at FROM entries WHERE id = ?').get(b.id) as {
       updated_at: string;
     };
-    const c = createEntry(db, colId, { type: 'card', title: 'C' });
+    const c = createEntry(db, me, colId, { type: 'card', title: 'C' });
     db.prepare(`UPDATE entries SET updated_at = '2020-01-01 00:00:00' WHERE id = ?`).run(c.id);
     // Reordering A to index 1 leaves C at index 2 untouched
-    updateEntry(db, a.id, { position: 1 });
+    updateEntry(db, me, a.id, { position: 1 });
     const cRow = db.prepare('SELECT updated_at FROM entries WHERE id = ?').get(c.id) as {
       updated_at: string;
     };
@@ -451,81 +457,78 @@ describe('nested kanban boards', () => {
   });
 
   it('sets PRAGMA user_version and indexes entries via FTS5 triggers for search', () => {
-    const db = openDatabase(':memory:');
+    const { db, me } = openTestDb();
     const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
     expect(version.user_version).toBe(LATEST_SCHEMA_VERSION);
 
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    const sub = createEntry(db, root.columns[0].id, { type: 'board', title: 'Research Lab' });
-    const subDetail = getBoardDetail(db, sub.id);
-    const card = createEntry(db, subDetail.columns[0].id, {
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    const sub = createEntry(db, me, root.columns[0].id, { type: 'board', title: 'Research Lab' });
+    const subDetail = getBoardDetail(db, me, sub.id);
+    const card = createEntry(db, me, subDetail.columns[0].id, {
       type: 'card',
       title: 'Quantum Notes',
       description: 'Entanglement experiments and C++ simulation tips.',
     });
-    createEntry(db, subDetail.columns[0].id, {
+    createEntry(db, me, subDetail.columns[0].id, {
       type: 'link',
       title: 'Svelte Docs',
       url: 'https://svelte.dev/docs/kit',
       siteName: 'svelte.dev',
     });
 
-    const hitDesc = searchEntries(db, 'entanglement');
+    const hitDesc = searchEntries(db, me, 'entanglement');
     expect(hitDesc).toHaveLength(1);
     expect(hitDesc[0].id).toBe(card.id);
     expect(hitDesc[0].boardId).toBe(sub.id);
     expect(hitDesc[0].location).toBe('Home › To Do › Research Lab › To Do');
 
     // Punctuation-heavy queries must not throw FTS5 syntax errors
-    expect(() => searchEntries(db, 'c++ https://foo')).not.toThrow();
+    expect(() => searchEntries(db, me, 'c++ https://foo')).not.toThrow();
 
     // Update syncs trigger
-    updateEntry(db, card.id, { description: 'Updated photon notes' });
-    expect(searchEntries(db, 'entanglement')).toEqual([]);
-    expect(searchEntries(db, 'photon')).toHaveLength(1);
+    updateEntry(db, me, card.id, { description: 'Updated photon notes' });
+    expect(searchEntries(db, me, 'entanglement')).toEqual([]);
+    expect(searchEntries(db, me, 'photon')).toHaveLength(1);
 
     // Delete syncs trigger
-    deleteEntry(db, card.id);
-    expect(searchEntries(db, 'photon')).toEqual([]);
+    deleteEntry(db, me, card.id);
+    expect(searchEntries(db, me, 'photon')).toEqual([]);
   });
 
   it('exports and imports workspace JSON safely without touching credentials', () => {
-    const db = openDatabase(':memory:');
-    db.prepare('INSERT INTO users (id, username, password_hash) VALUES (1, ?, ?)').run(
-      'owner',
-      'hash-placeholder',
-    );
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    const card = createEntry(db, root.columns[0].id, {
+    const { db, me } = openTestDb();
+    db.prepare('UPDATE users SET password_hash = ?').run('hash-placeholder');
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    const card = createEntry(db, me, root.columns[0].id, {
       type: 'card',
       title: 'Portable Card',
       description: 'Round-trip body',
     });
 
-    const exported = exportWorkspace(db);
+    const exported = exportWorkspace(db, me);
     expect(exported.version).toBe(1);
     expect(JSON.stringify(exported)).not.toContain('hash-placeholder');
 
     // Mutate workspace and re-import
-    deleteEntry(db, card.id);
-    expect(searchEntries(db, 'Portable')).toEqual([]);
+    deleteEntry(db, me, card.id);
+    expect(searchEntries(db, me, 'Portable')).toEqual([]);
 
-    const summary = importWorkspace(db, exported);
+    const summary = importWorkspace(db, me, exported);
     expect(summary.entries).toBe(exported.entries.length);
-    expect(searchEntries(db, 'Portable')).toHaveLength(1);
+    expect(searchEntries(db, me, 'Portable')).toHaveLength(1);
 
     // Credentials remain untouched
     const userRow = db.prepare('SELECT username FROM users WHERE id = 1').get() as {
       username: string;
     };
-    expect(userRow.username).toBe('owner');
+    expect(userRow.username).toBe('me');
 
     // Rejects invalid export payloads
-    expect(() => importWorkspace(db, { version: 2, entries: [], columns: [] })).toThrow(
+    expect(() => importWorkspace(db, me, { version: 2, entries: [], columns: [] })).toThrow(
       /Invalid export file/,
     );
     expect(() =>
-      importWorkspace(db, {
+      importWorkspace(db, me, {
         version: 1,
         entries: [{ ...exported.entries[0], id: 'not-root' }],
         columns: [],
@@ -536,7 +539,7 @@ describe('nested kanban boards', () => {
     // Rejects javascript: link URLs
     const colId = root.columns[0].id;
     expect(() =>
-      importWorkspace(db, {
+      importWorkspace(db, me, {
         ...exported,
         entries: [
           ...exported.entries,
@@ -558,7 +561,7 @@ describe('nested kanban boards', () => {
 
     // Rejects columns owned by non-container entries
     expect(() =>
-      importWorkspace(db, {
+      importWorkspace(db, me, {
         ...exported,
         entries: [
           ...exported.entries,
@@ -591,7 +594,7 @@ describe('nested kanban boards', () => {
 
     // Rejects collections without their internal column
     expect(() =>
-      importWorkspace(db, {
+      importWorkspace(db, me, {
         ...exported,
         entries: [
           ...exported.entries,
@@ -612,7 +615,7 @@ describe('nested kanban boards', () => {
 
     // Rejects cyclic boards disconnected from root
     expect(() =>
-      importWorkspace(db, {
+      importWorkspace(db, me, {
         ...exported,
         entries: [
           ...exported.entries,
@@ -665,49 +668,49 @@ describe('nested kanban boards', () => {
   });
 
   it('ranks title matches above description-only matches in FTS5 search', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
     const colId = root.columns[0].id;
-    createEntry(db, colId, {
+    createEntry(db, me, colId, {
       type: 'card',
       title: 'Misc Notes',
       description: 'alpha alpha alpha alpha mentioned in body only',
     });
-    const titleCard = createEntry(db, colId, {
+    const titleCard = createEntry(db, me, colId, {
       type: 'card',
       title: 'Alpha Handbook',
       description: 'short guide',
     });
 
-    const results = searchEntries(db, 'alpha');
+    const results = searchEntries(db, me, 'alpha');
     expect(results.length).toBe(2);
     expect(results[0].id).toBe(titleCard.id);
   });
 
   it('refuses to open a database from a newer schema version', () => {
-    const db = openDatabase(':memory:');
+    const { db } = openTestDb();
     db.exec(`PRAGMA user_version = ${LATEST_SCHEMA_VERSION + 1};`);
     expect(() => migrateAndSeed(db)).toThrow(/newer than this Matryo build supports/);
   });
 
   it('prevents cycles, counts all descendants, and preserves full breadcrumbs at 70 levels', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
     let currentColId = root.columns[0].id;
     let firstBoardId = '';
     let lastBoardId = '';
     for (let i = 0; i < 70; i++) {
-      const b = createEntry(db, currentColId, { type: 'board', title: `L${i}` });
+      const b = createEntry(db, me, currentColId, { type: 'board', title: `L${i}` });
       if (i === 0) firstBoardId = b.id;
       lastBoardId = b.id;
-      currentColId = getBoardDetail(db, b.id).columns[0].id;
+      currentColId = getBoardDetail(db, me, b.id).columns[0].id;
     }
 
-    expect(() => updateEntry(db, firstBoardId, { targetBoardId: lastBoardId })).toThrow(
+    expect(() => updateEntry(db, me, firstBoardId, { targetBoardId: lastBoardId })).toThrow(
       /into itself or one of its nested items/,
     );
-    expect(getEntryCascadeStats(db, firstBoardId)).toEqual({ cards: 0, boards: 69 });
-    expect(getColumnCascadeStats(db, root.columns[0].id)).toEqual({ cards: 0, boards: 70 });
-    expect(getBoardDetail(db, lastBoardId).breadcrumbs[0].id).toBe(ROOT_BOARD_ID);
+    expect(getEntryCascadeStats(db, me, firstBoardId)).toEqual({ cards: 0, boards: 69 });
+    expect(getColumnCascadeStats(db, me, root.columns[0].id)).toEqual({ cards: 0, boards: 70 });
+    expect(getBoardDetail(db, me, lastBoardId).breadcrumbs[0].id).toBe(ROOT_BOARD_ID);
   });
 });

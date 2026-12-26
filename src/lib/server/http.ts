@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { ZodType } from 'zod';
+import type { SessionUser } from './auth.js';
 import { DomainError } from './errors.js';
 
 const DEFAULT_MAX_JSON_BYTES = 1024 * 1024; // 1 MB
@@ -58,6 +59,21 @@ export async function parseBody<T>(
     throw new DomainError(400, firstIssue?.message || 'Validation failed');
   }
   return result.data;
+}
+
+/** Returns the signed-in user. `hooks.server.ts` already turns away everyone else. */
+export function requireUser(locals: App.Locals): SessionUser {
+  if (!locals.user) throw new DomainError(401, 'Authentication required');
+  return locals.user;
+}
+
+/** Account management needs an admin who signed in with a password, not an API token. */
+export function requireAdmin(locals: App.Locals): SessionUser {
+  const user = requireUser(locals);
+  if (user.role !== 'admin' || !locals.sessionTokenHash) {
+    throw new DomainError(403, 'Only admins can manage accounts');
+  }
+  return user;
 }
 
 export function handleError(err: unknown): Response {

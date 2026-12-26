@@ -5,7 +5,7 @@ import { getDb } from '#lib/server/db.js';
 import {
   clearFailedLogins,
   createSession,
-  createSingleUser,
+  createFirstUser,
   ensureSetupCode,
   hasAnyUser,
   isLoginRateLimited,
@@ -39,7 +39,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
       return json({ error: 'Invalid setup code' }, { status: 403 });
     }
 
-    const user = createSingleUser(db, body.username, body.password);
+    const user = await createFirstUser(db, body.username, body.password);
     clearFailedLogins(rateKey);
     const rawToken = createSession(db, user.id);
     setSessionCookie(cookies, rawToken);

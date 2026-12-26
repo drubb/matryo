@@ -1,6 +1,6 @@
 # Matryo
 
-A self-hosted, single-user **nested Kanban** workspace. Like Matryoshka dolls, any board can contain cards, links, collections, and more boards — nested as deeply as you need.
+A self-hosted **nested Kanban** workspace for one person or several, each with their own private boards. Like Matryoshka dolls, any board can contain cards, links, collections, and more boards — nested as deeply as you need.
 
 ![Matryo workspace in dark mode showing nested boards, collections, cards, link previews, favorites, and the sidebar tree](docs/screenshot.png)
 
@@ -21,7 +21,8 @@ A self-hosted, single-user **nested Kanban** workspace. Like Matryoshka dolls, a
 - **Safe editing** — If an entry was changed elsewhere while you were editing it, Matryo asks before anything is overwritten.
 - **Sidebar tree & filter** — Browse the full hierarchy with instant filtering across boards, columns, and favorites.
 - **Customizable appearance** — Switch between **System / Light / Dark** themes, **Small (100%) / Medium (110%) / Large (125%)** root font sizes, and **Minimal / Standard / Detailed** card layout densities, persisted server-side and in `localStorage` for flash-free loading.
-- **Single-user auth & API tokens** — Passwords hashed with Node's built-in **Argon2id** (`m=65536, t=3, p=1`), account username/password management in Settings, and revocable SHA-256-hashed **Auth Bearer Tokens** (`mtr_…`) for the companion browser extension. Tokens can only read boards, look up saved links, and create or update entries.
+- **Several accounts** — Admins invite people with one-time links. Everyone gets their own Home, labels, templates, trash, and settings. Boards cannot be shared between accounts yet.
+- **Auth & API tokens** — Passwords hashed with Node's built-in **Argon2id** (`m=65536, t=3, p=1`), account management in Settings, and one revocable SHA-256-hashed **Auth Bearer Token** (`mtr_…`) per user for the companion browser extension. Tokens can only read boards, look up saved links, and create or update entries.
 - **Chrome Companion Extension** — Save the active tab straight from your browser DOM or batch-refresh missing link previews using your browser session. See [extension/README.md](extension/README.md).
 
 ## Tech Stack
@@ -67,8 +68,8 @@ Copy [.env.example](.env.example) to `.env` for production configuration:
 | `BODY_SIZE_LIMIT`   | `512K` (`256M` in Docker) | Max request body size for `@sveltejs/adapter-node`. Set to `256M` when running `node build` directly so JSON imports (which contain all images) and 10 MB image uploads succeed.                                           |
 | `DATABASE_PATH`     | `./data/matryo.db`        | Path to the SQLite database file (uploads and site icons are stored next to it in `uploads/` and `site-icons/`).                                                                                                           |
 | `COOKIE_SECURE`     | `false`                   | Set to `true` when serving over HTTPS.                                                                                                                                                                                     |
-| `MATRYO_USERNAME`   | _(unset)_                 | Optional: pre-seed the single account username on first startup (recommended for public deployments).                                                                                                                      |
-| `MATRYO_PASSWORD`   | _(unset)_                 | Optional: pre-seed the single account password on first startup (recommended for public deployments).                                                                                                                      |
+| `MATRYO_USERNAME`   | _(unset)_                 | Optional: pre-seed the username of the first account, an admin, on first startup (recommended for public deployments).                                                                                                     |
+| `MATRYO_PASSWORD`   | _(unset)_                 | Optional: pre-seed the password of the first account on first startup (recommended for public deployments).                                                                                                                |
 | `MATRYO_SETUP_CODE` | _(auto-generated)_        | Optional: specify the one-time setup code for `/login` when no user exists. If unset, a random code is printed to the server logs on the first request (such as the Docker health check or opening `/login`).              |
 | `ADDRESS_HEADER`    | _(unset)_                 | Optional: e.g. `x-forwarded-for` behind a reverse proxy so rate limiting sees real client IPs.                                                                                                                             |
 | `PROTOCOL_HEADER`   | _(unset)_                 | Optional: e.g. `x-forwarded-proto` behind a reverse proxy.                                                                                                                                                                 |
@@ -102,6 +103,29 @@ docker run -d \
 >
 > Matryo also saves copies on its own: before a schema migration (`matryo.db.bak-v…` next to the database) and before a JSON import (`backups/pre-import-….db`, the newest five are kept).
 
+## Accounts
+
+The first account is an admin. Under **Users** in the sidebar, admins can invite people, change roles, create password reset links, and disable or delete accounts. At least one active admin always remains.
+
+Matryo does not send email. Invite and reset links are shown once, and you pass them on yourself. Each link works a single time. Invites expire after 7 days and reset links after 24 hours. A new reset link replaces the earlier one.
+
+If no admin can sign in anymore, create a reset link on the server:
+
+```bash
+node scripts/reset-password.mjs <username>                      # or: pnpm reset-password <username>
+docker exec matryo node scripts/reset-password.mjs <username>   # in Docker
+```
+
+**Limits of privacy:** the app shows nobody the boards of other accounts, not even admins. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
+
+An export or import covers only your own boards. `pnpm backup` and the automatic copies contain the data of all accounts.
+
+### Upgrading to schema version 4
+
+- The database is migrated on the first start, after a backup copy has been saved. All existing boards stay with your account, which becomes an admin. Sign-ins, API token, and links to boards keep working.
+- Older Matryo versions cannot open the migrated database, so keep the backup if you might go back.
+- Imports no longer overwrite IDs that other accounts use. Such entries get new IDs.
+
 ### Upgrading to schema version 3
 
 - The database is migrated on the first start, after a backup copy has been saved. Older Matryo versions cannot open the migrated database, so keep the backup if you might go back.
@@ -130,6 +154,7 @@ The Manifest V3 Chrome extension lives in [`extension/`](extension/).
 | `pnpm format`         | Format all files with Prettier                                       |
 | `pnpm extension:sync` | Copy the shared URL helpers from `src/lib/url.ts` into the extension |
 | `pnpm test:smoke`     | Run HTTP & browser smoke tests against the production build          |
+| `pnpm reset-password` | Print a password reset link for a username                           |
 | `pnpm backup`         | Create a consistent SQLite + `uploads/` backup under `./backups`     |
 | `pnpm a11y:static`    | Run static WCAG 2.2 checks (`pour check src --bp`)                   |
 | `pnpm a11y`           | Run browser-based accessibility audit (`scripts/a11y-audit.mjs`)     |
@@ -139,9 +164,11 @@ The Manifest V3 Chrome extension lives in [`extension/`](extension/).
 - Passwords are stored as salted **Argon2id** hashes (`$argon2id$v=19$m=65536,t=3,p=1$…`) and verified with `crypto.timingSafeEqual`. Legacy `scrypt` hashes are transparently upgraded on login.
 - Session tokens and API bearer tokens are stored only as SHA-256 hashes in SQLite; bearer tokens are displayed once on creation and cannot mint or revoke tokens.
 - API tokens work only for `GET /api/boards/tree`, `GET /api/boards/:id`, `GET /api/entries/find-link`, `POST /api/columns/:id/entries`, and `PATCH /api/entries/:id`. All other endpoints need a browser session.
+- Each request checks access on the server. Boards, images, and other items of another account look the same as ones that do not exist (`404`).
+- Invite and reset links are stored only as SHA-256 hashes, and a password reset signs the account out everywhere.
 - First-run account creation requires a one-time setup code (logged on startup or set via `MATRYO_SETUP_CODE`) unless pre-seeded via `MATRYO_USERNAME` / `MATRYO_PASSWORD`.
 - Changing the password revokes all other active sessions and (by default) the API bearer token.
-- Login, setup, and password-change endpoints are rate-limited (10 failed attempts / 15 min per IP, in memory).
+- Login, setup, and password-change endpoints are rate-limited in memory (10 failed attempts per 15 min; for logins per IP and username, plus 50 per IP).
 - Built-in link preview fetching blocks private/reserved IPv4/IPv6 addresses, validates every redirect hop, pins resolved IPs, and caps the size of downloaded pages and images. Site icons of bookmarks in a private network are therefore loaded by your browser directly.
 
 ## Project Structure

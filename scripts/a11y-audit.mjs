@@ -93,6 +93,14 @@ async function seedSampleData() {
     });
   }
 
+  const invite = await (
+    await fetch(`${ORIGIN}/api/admin/invites`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ note: 'Audit' }),
+    })
+  ).json();
+
   const card = await (
     await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
       method: 'POST',
@@ -163,7 +171,13 @@ async function seedSampleData() {
     }),
   });
 
-  return { cookie, cardTitle: card.title, subBoardId: subBoard.id, collectionId: collection.id };
+  return {
+    invitePath: invite.path,
+    cookie,
+    cardTitle: card.title,
+    subBoardId: subBoard.id,
+    collectionId: collection.id,
+  };
 }
 
 async function runAuditOnPage(page, pourBundle, label) {
@@ -259,6 +273,19 @@ async function main() {
       await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/login (${theme})`);
 
+      for (const [name, path] of [
+        ['invite', seed.invitePath],
+        ['expired reset link', '/reset/expired'],
+      ]) {
+        await page.goto(`${ORIGIN}${path}`, { waitUntil: 'networkidle0' });
+        await page.evaluate((t) => {
+          document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+        }, theme);
+        await new Promise((r) => setTimeout(r, 250));
+        totalViolations += await runAuditOnPage(page, pourBundle, `/${name} (${theme})`);
+      }
+      await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle0' });
+
       // Sign in via real form submit to match browser cookie flow
       await page.type('#username', USER);
       await page.type('#password', PASS);
@@ -306,6 +333,7 @@ async function main() {
         ['labels modal', 'Manage labels'],
         ['templates modal', 'Manage board templates'],
         ['trash modal', 'Restore deleted items'],
+        ['users modal', 'Manage users'],
         ['archive modal', 'Show 1 archived entry'],
       ]) {
         await page.click(`button[title="${title}"]`);

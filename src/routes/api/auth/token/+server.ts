@@ -10,7 +10,7 @@ export const GET: RequestHandler = ({ locals }) => {
       return json({ error: 'Unauthorized' }, { status: 401 });
     }
     const db = getDb();
-    return json(getApiTokenStatus(db));
+    return json(getApiTokenStatus(db, locals.user.id));
   } catch (err) {
     return handleError(err);
   }
@@ -22,7 +22,7 @@ export const POST: RequestHandler = ({ locals }) => {
       return json({ error: 'Session sign-in required to manage API tokens' }, { status: 403 });
     }
     const db = getDb();
-    return json(generateApiToken(db));
+    return json(generateApiToken(db, locals.user.id));
   } catch (err) {
     return handleError(err);
   }
@@ -34,7 +34,7 @@ export const DELETE: RequestHandler = ({ locals }) => {
       return json({ error: 'Session sign-in required to manage API tokens' }, { status: 403 });
     }
     const db = getDb();
-    revokeApiToken(db);
+    revokeApiToken(db, locals.user.id);
     return json({ ok: true });
   } catch (err) {
     return handleError(err);

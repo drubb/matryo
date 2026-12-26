@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -10,9 +12,12 @@ import {
   previewImageSchema,
 } from '#lib/types.js';
 import { DomainError } from './errors.js';
-import { ROOT_BOARD_ID, withTransaction } from './db.js';
+import { ownBoardsParams, ROOT_BOARD_ID, toApiId, VISIBLE_BOARDS, type Actor } from './access.js';
+import { withTransaction } from './db.js';
 import { getPublicSettings, updateSettings } from './settings.js';
-import { collectReferencedUploads, getUploadsDir, UPLOAD_FILENAME_RE } from './uploads.js';
+import { canReadUpload, registerUpload, syncEntryUploads } from './upload-access.js';
+import { renameUploadRefs, UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
+import { getUploadsDir } from './uploads.js';
 
 const exportColumnSchema = z.object({
   id: z.string().min(1),
@@ -84,29 +89,51 @@ export const workspaceExportSchema = z.object({
 type ParsedWorkspace = z.infer<typeof workspaceExportSchema>;
 export type WorkspaceExport = Omit<ParsedWorkspace, 'uploads'>;
 
-export function exportWorkspace(db: DatabaseSync): WorkspaceExport {
+/** Reads everything below the user's Home. Boards that others share with them are left out. */
+export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport {
+  const own = ownBoardsParams(actor);
+  const OWN_ENTRIES = `SELECT e.id FROM entries e LEFT JOIN columns c ON c.id = e.column_id
+    WHERE e.id IN (SELECT id FROM visible_boards) OR c.board_id IN (SELECT id FROM visible_boards)`;
   const entries = db
-    .prepare('SELECT * FROM entries ORDER BY created_at ASC, id ASC')
-    .all() as unknown as WorkspaceExport['entries'];
+    .prepare(
+      `${VISIBLE_BOARDS}
+       SELECT e.*, EXISTS (
+         SELECT 1 FROM favorite_entries f WHERE f.user_id = ? AND f.entry_id = e.id) AS is_favorite
+       FROM entries e WHERE e.id IN (${OWN_ENTRIES})
+       ORDER BY e.created_at ASC, e.id ASC`,
+    )
+    .all(...own, actor.id) as unknown as WorkspaceExport['entries'];
   const columns = db
-    .prepare('SELECT * FROM columns ORDER BY board_id ASC, position ASC, id ASC')
-    .all() as unknown as WorkspaceExport['columns'];
+    .prepare(
+      `${VISIBLE_BOARDS}
+       SELECT c.*, EXISTS (
+         SELECT 1 FROM favorite_columns f WHERE f.user_id = ? AND f.column_id = c.id) AS is_favorite
+       FROM columns c WHERE c.board_id IN (SELECT id FROM visible_boards)
+       ORDER BY c.board_id ASC, c.position ASC, c.id ASC`,
+    )
+    .all(...own, actor.id) as unknown as WorkspaceExport['columns'];
   const templates = db
-    .prepare('SELECT * FROM templates ORDER BY created_at ASC, id ASC')
-    .all() as unknown as WorkspaceExport['templates'];
+    .prepare(
+      `SELECT id, name, description, columns_json, created_at, updated_at FROM templates
+       WHERE user_id = ? ORDER BY created_at ASC, id ASC`,
+    )
+    .all(actor.id) as unknown as WorkspaceExport['templates'];
   const labels = db
-    .prepare('SELECT id, name, color, created_at FROM labels ORDER BY name ASC')
-    .all() as unknown as WorkspaceExport['labels'];
+    .prepare('SELECT id, name, color, created_at FROM labels WHERE user_id = ? ORDER BY name ASC')
+    .all(actor.id) as unknown as WorkspaceExport['labels'];
   const entryLabels = db
-    .prepare('SELECT entry_id, label_id FROM entry_labels')
-    .all() as unknown as WorkspaceExport['entry_labels'];
+    .prepare(
+      `SELECT el.entry_id, el.label_id
+       FROM entry_labels el JOIN labels l ON l.id = el.label_id WHERE l.user_id = ?`,
+    )
+    .all(actor.id) as unknown as WorkspaceExport['entry_labels'];
 
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
-    settings: getPublicSettings(db),
-    entries,
-    columns,
+    settings: getPublicSettings(db, actor),
+    entries: entries.map((e) => ({ ...e, id: toApiId(actor, e.id) })),
+    columns: columns.map((c) => ({ ...c, board_id: toApiId(actor, c.board_id) })),
     templates,
     labels,
     entry_labels: entryLabels,
@@ -116,12 +143,20 @@ export function exportWorkspace(db: DatabaseSync): WorkspaceExport {
 /** Yields the export as JSON text, adding one image at a time so memory use stays low. */
 export async function* streamWorkspaceExport(
   db: DatabaseSync,
+  actor: Actor,
   dir = getUploadsDir(),
 ): AsyncGenerator<string> {
-  const json = JSON.stringify(exportWorkspace(db));
+  const workspace = exportWorkspace(db, actor);
+  const names = new Set<string>();
+  for (const e of workspace.entries) {
+    for (const name of uploadNamesIn(e.description, e.preview_image)) {
+      if (canReadUpload(db, actor, name)) names.add(name);
+    }
+  }
+  const json = JSON.stringify(workspace);
   yield `${json.slice(0, -1)},"uploads":[`;
   let separator = '';
-  for (const name of [...collectReferencedUploads(db, { includeTrash: false })].sort()) {
+  for (const name of [...names].sort()) {
     let data: string;
     try {
       data = await fs.readFile(path.join(dir, name), 'base64');
@@ -134,9 +169,32 @@ export async function* streamWorkspaceExport(
   yield ']}';
 }
 
-/** Writes images from an export. Existing files are kept, since names are unique IDs. */
+/**
+ * Picks the file names for images from an export. A name keeps its file if the user can read it
+ * already or if it is free. Otherwise the image gets a new name, since an import must neither
+ * unlock nor replace files of other users.
+ */
+export function planImportedUploads(
+  db: DatabaseSync,
+  actor: Actor,
+  uploads: ParsedWorkspace['uploads'],
+  dir = getUploadsDir(),
+): Map<string, string> {
+  const known = db.prepare('SELECT 1 AS hit FROM uploads WHERE filename = ?');
+  const names = new Map<string, string>();
+  for (const upload of uploads) {
+    const name = upload.name.toLowerCase();
+    const isFree = !known.get(name) && !existsSync(path.join(dir, name));
+    const keep = isFree || canReadUpload(db, actor, name);
+    names.set(name, keep ? name : `${crypto.randomUUID()}${path.extname(name)}`);
+  }
+  return names;
+}
+
+/** Writes images from an export under the planned names. Existing files are kept. */
 export async function writeImportedUploads(
   uploads: ParsedWorkspace['uploads'],
+  names: ReadonlyMap<string, string>,
   dir = getUploadsDir(),
 ): Promise<number> {
   if (uploads.length === 0) return 0;
@@ -144,11 +202,8 @@ export async function writeImportedUploads(
   let written = 0;
   for (const upload of uploads) {
     try {
-      await fs.writeFile(
-        path.join(dir, upload.name.toLowerCase()),
-        Buffer.from(upload.data, 'base64'),
-        { flag: 'wx' },
-      );
+      const name = names.get(upload.name.toLowerCase())!;
+      await fs.writeFile(path.join(dir, name), Buffer.from(upload.data, 'base64'), { flag: 'wx' });
       written++;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
@@ -275,105 +330,174 @@ export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
   return data;
 }
 
-/** Replaces the workspace. Account, API token and trash are left alone. */
+export interface ImportSummary {
+  entries: number;
+  columns: number;
+  templates: number;
+}
+
+/** Replaces the user's boards, labels and templates. Account, API token and trash stay. */
 export function importWorkspace(
   db: DatabaseSync,
+  actor: Actor,
   rawPayload: unknown,
-): { entries: number; columns: number; templates: number } {
-  return applyWorkspaceImport(db, parseWorkspaceExport(rawPayload));
+): ImportSummary {
+  const data = parseWorkspaceExport(rawPayload);
+  return applyWorkspaceImport(db, actor, data, planImportedUploads(db, actor, data.uploads));
+}
+
+/** Keeps IDs from the export unless they are in use, for example by the user who exported it. */
+function assignIds(db: DatabaseSync, table: string, ids: string[]): (id: string) => string {
+  const taken = db.prepare(`SELECT 1 AS hit FROM ${table} WHERE id = ?`);
+  const map = new Map(ids.map((id) => [id, taken.get(id) ? crypto.randomUUID() : id]));
+  return (id) => map.get(id)!;
 }
 
 export function applyWorkspaceImport(
   db: DatabaseSync,
+  actor: Actor,
   data: ParsedWorkspace,
-): { entries: number; columns: number; templates: number } {
-  db.exec('PRAGMA foreign_keys = OFF;');
-  try {
-    withTransaction(db, () => {
-      db.exec('DELETE FROM entry_labels;');
-      db.exec('DELETE FROM labels;');
-      db.exec('DELETE FROM entries;');
-      db.exec('DELETE FROM columns;');
-      db.exec('DELETE FROM templates;');
+  uploadNames: ReadonlyMap<string, string>,
+): ImportSummary {
+  return withTransaction(db, () => {
+    // Entries and columns reference each other, so check foreign keys at commit instead.
+    db.exec('PRAGMA defer_foreign_keys = ON;');
+    db.prepare('DELETE FROM labels WHERE user_id = ?').run(actor.id);
+    db.prepare('DELETE FROM templates WHERE user_id = ?').run(actor.id);
+    db.prepare('DELETE FROM favorite_entries WHERE entry_id = ?').run(actor.rootBoardId);
+    // Takes everything inside the columns along.
+    db.prepare('DELETE FROM columns WHERE board_id = ?').run(actor.rootBoardId);
 
-      const insertEntry = db.prepare(
-        `INSERT INTO entries (
-           id, column_id, type, title, description, position,
-           url, preview_image, site_name, embed_url, is_favorite,
-           due_date, archived_at, revision, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    const nested = data.entries.filter((e) => e.id !== ROOT_BOARD_ID);
+    const nestedId = assignIds(
+      db,
+      'entries',
+      nested.map((e) => e.id),
+    );
+    const entryId = (id: string) => (id === ROOT_BOARD_ID ? actor.rootBoardId : nestedId(id));
+    const columnId = assignIds(
+      db,
+      'columns',
+      data.columns.map((c) => c.id),
+    );
+    const labelId = assignIds(
+      db,
+      'labels',
+      data.labels.map((l) => l.id),
+    );
+    const templateId = assignIds(
+      db,
+      'templates',
+      data.templates.map((t) => t.id),
+    );
+
+    const home = data.entries.find((e) => e.id === ROOT_BOARD_ID)!;
+    db.prepare(
+      `UPDATE entries SET title = ?, description = ?, due_date = ?, revision = revision + 1,
+         created_at = ?, updated_at = ? WHERE id = ?`,
+    ).run(
+      home.title,
+      renameUploadRefs(home.description, uploadNames),
+      home.due_date ?? null,
+      home.created_at,
+      home.updated_at,
+      actor.rootBoardId,
+    );
+
+    const insertEntry = db.prepare(
+      `INSERT INTO entries (
+         id, column_id, type, title, description, position,
+         url, preview_image, site_name, embed_url,
+         due_date, archived_at, revision, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const e of nested) {
+      const isLink = e.type === 'link';
+      insertEntry.run(
+        entryId(e.id),
+        columnId(e.column_id!),
+        e.type,
+        e.title,
+        renameUploadRefs(e.description, uploadNames),
+        e.position,
+        isLink ? (e.url ?? null) : null,
+        isLink && e.preview_image ? renameUploadRefs(e.preview_image, uploadNames) : null,
+        isLink ? (e.site_name ?? null) : null,
+        isLink ? (e.embed_url ?? null) : null,
+        e.due_date ?? null,
+        e.archived_at ?? null,
+        e.revision ?? 1,
+        e.created_at,
+        e.updated_at,
       );
-      for (const e of data.entries) {
-        insertEntry.run(
-          e.id,
-          e.column_id,
-          e.type,
-          e.title,
-          e.description,
-          e.position,
-          e.type === 'link' ? (e.url ?? null) : null,
-          e.type === 'link' ? (e.preview_image ?? null) : null,
-          e.type === 'link' ? (e.site_name ?? null) : null,
-          e.type === 'link' ? (e.embed_url ?? null) : null,
-          e.is_favorite ? 1 : 0,
-          e.due_date ?? null,
-          e.id === ROOT_BOARD_ID ? null : (e.archived_at ?? null),
-          e.revision ?? 1,
-          e.created_at,
-          e.updated_at,
-        );
+    }
+
+    const insertColumn = db.prepare(
+      `INSERT INTO columns (id, board_id, title, position, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+    for (const c of data.columns) {
+      insertColumn.run(
+        columnId(c.id),
+        entryId(c.board_id),
+        c.title,
+        c.position,
+        c.created_at,
+        c.updated_at,
+      );
+    }
+
+    const favoriteEntry = db.prepare(
+      'INSERT INTO favorite_entries (user_id, entry_id) VALUES (?, ?)',
+    );
+    for (const e of data.entries) if (e.is_favorite) favoriteEntry.run(actor.id, entryId(e.id));
+    const favoriteColumn = db.prepare(
+      'INSERT INTO favorite_columns (user_id, column_id) VALUES (?, ?)',
+    );
+    for (const c of data.columns) if (c.is_favorite) favoriteColumn.run(actor.id, columnId(c.id));
+
+    const insertLabel = db.prepare(
+      'INSERT INTO labels (id, user_id, name, color, created_at) VALUES (?, ?, ?, ?, ?)',
+    );
+    for (const l of data.labels) {
+      insertLabel.run(labelId(l.id), actor.id, l.name, l.color, l.created_at);
+    }
+    const insertEntryLabel = db.prepare(
+      'INSERT OR IGNORE INTO entry_labels (entry_id, label_id) VALUES (?, ?)',
+    );
+    for (const l of data.entry_labels) {
+      insertEntryLabel.run(entryId(l.entry_id), labelId(l.label_id));
+    }
+
+    const insertTemplate = db.prepare(
+      `INSERT INTO templates (id, user_id, name, description, columns_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const t of data.templates) {
+      insertTemplate.run(
+        templateId(t.id),
+        actor.id,
+        t.name,
+        t.description,
+        t.columns_json,
+        t.created_at,
+        t.updated_at,
+      );
+    }
+
+    for (const name of uploadNames.values()) registerUpload(db, name, actor.id);
+    for (const e of data.entries) {
+      if (uploadNamesIn(e.description, e.preview_image).size > 0) {
+        syncEntryUploads(db, actor, entryId(e.id));
       }
+    }
 
-      const insertColumn = db.prepare(
-        `INSERT INTO columns (id, board_id, title, position, is_favorite, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      );
-      for (const c of data.columns) {
-        insertColumn.run(
-          c.id,
-          c.board_id,
-          c.title,
-          c.position,
-          c.is_favorite ? 1 : 0,
-          c.created_at,
-          c.updated_at,
-        );
-      }
+    if (data.settings) updateSettings(db, actor, data.settings);
 
-      const insertLabel = db.prepare(
-        'INSERT INTO labels (id, name, color, created_at) VALUES (?, ?, ?, ?)',
-      );
-      for (const l of data.labels) insertLabel.run(l.id, l.name, l.color, l.created_at);
-      const insertEntryLabel = db.prepare(
-        'INSERT OR IGNORE INTO entry_labels (entry_id, label_id) VALUES (?, ?)',
-      );
-      for (const l of data.entry_labels) insertEntryLabel.run(l.entry_id, l.label_id);
-
-      const insertTemplate = db.prepare(
-        `INSERT INTO templates (id, name, description, columns_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      );
-      for (const t of data.templates) {
-        insertTemplate.run(t.id, t.name, t.description, t.columns_json, t.created_at, t.updated_at);
-      }
-
-      if (data.settings) {
-        updateSettings(db, data.settings);
-      }
-
-      // Mark starter template flag so restart won't re-seed defaults over imported empty templates
-      db.prepare(
-        `INSERT INTO app_meta (key, value) VALUES ('seeded_default_template', '1')
-         ON CONFLICT(key) DO UPDATE SET value = '1'`,
-      ).run();
-    });
-  } finally {
-    db.exec('PRAGMA foreign_keys = ON;');
-  }
-
-  return {
-    entries: data.entries.length,
-    columns: data.columns.length,
-    templates: data.templates.length,
-  };
+    return {
+      entries: data.entries.length,
+      columns: data.columns.length,
+      templates: data.templates.length,
+    };
+  });
 }

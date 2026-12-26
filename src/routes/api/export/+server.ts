@@ -1,12 +1,13 @@
 import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
 import { streamWorkspaceExport } from '#lib/server/export.js';
-import { handleError } from '#lib/server/http.js';
+import { handleError, requireUser } from '#lib/server/http.js';
 
-export const GET: RequestHandler = () => {
+export const GET: RequestHandler = ({ locals }) => {
   try {
+    const user = requireUser(locals);
     const db = getDb();
-    const chunks = streamWorkspaceExport(db);
+    const chunks = streamWorkspaceExport(db, user);
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {

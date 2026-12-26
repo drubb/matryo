@@ -1,19 +1,46 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Cookies } from '@sveltejs/kit';
-import { hashPassword, needsPasswordRehash, verifyPassword, withTransaction } from './db.js';
-import { DomainError } from './boards.js';
-
-const DUMMY_ARGON2_HASH =
-  '$argon2id$v=19$m=65536,t=3,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+import type { UserRole } from '#lib/types.js';
+import type { Actor } from './access.js';
+import { withTransaction } from './db.js';
+import { DomainError } from './errors.js';
+import {
+  hashPassword,
+  needsPasswordRehash,
+  verifyDummyPassword,
+  verifyPassword,
+} from './password.js';
+import { insertUser, usernameKey } from './workspace.js';
 
 export const SESSION_COOKIE_NAME = 'matryo_session';
 const SESSION_TTL_DAYS = 30;
 const SESSION_TTL_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60;
 
-export interface SessionUser {
+export interface SessionUser extends Actor {
+  username: string;
+  displayName: string;
+  role: UserRole;
+}
+
+interface UserRow {
   id: number;
   username: string;
+  display_name: string;
+  role: UserRole;
+  root_board_id: string;
+}
+
+const USER_COLUMNS = 'u.id, u.username, u.display_name, u.role, u.root_board_id';
+
+function mapSessionUser(row: UserRow): SessionUser {
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    role: row.role,
+    rootBoardId: row.root_board_id,
+  };
 }
 
 export function hashToken(token: string): string {
@@ -122,112 +149,121 @@ export function verifySetupCode(db: DatabaseSync, rawCode: string | undefined): 
   return crypto.timingSafeEqual(incoming, stored);
 }
 
-export function createSingleUser(
+/** Creates the first account during setup. It becomes admin. */
+export async function createFirstUser(
   db: DatabaseSync,
   username: string,
   password: string,
-): SessionUser {
-  return withTransaction(db, () => {
-    const existing = db.prepare('SELECT id FROM users WHERE id = 1').get() as
-      { id: number } | undefined;
-    if (existing) {
-      throw new SetupAlreadyCompletedError();
-    }
-    const cleanUsername = username.trim();
-    const passwordHash = hashPassword(password);
-    db.prepare('INSERT INTO users (id, username, password_hash) VALUES (1, ?, ?)').run(
-      cleanUsername,
-      passwordHash,
-    );
+): Promise<SessionUser> {
+  if (hasAnyUser(db)) throw new SetupAlreadyCompletedError();
+  const passwordHash = await hashPassword(password);
+  const id = withTransaction(db, () => {
+    if (hasAnyUser(db)) throw new SetupAlreadyCompletedError();
     db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_SETUP_CODE_HASH);
-    return { id: 1, username: cleanUsername };
+    return insertUser(db, { username, passwordHash, role: 'admin' });
   });
+  return getActiveUser(db, id)!;
 }
 
-export function authenticateUser(
+function getActiveUser(db: DatabaseSync, id: number): SessionUser | null {
+  const row = db
+    .prepare(`SELECT ${USER_COLUMNS} FROM users u WHERE u.id = ? AND u.disabled_at IS NULL`)
+    .get(id) as UserRow | undefined;
+  return row ? mapSessionUser(row) : null;
+}
+
+export async function authenticateUser(
   db: DatabaseSync,
   username: string,
   password: string,
-): SessionUser | null {
+): Promise<SessionUser | null> {
   const row = db
-    .prepare('SELECT id, username, password_hash FROM users WHERE username = ? COLLATE NOCASE')
-    .get(username.trim()) as { id: number; username: string; password_hash: string } | undefined;
-
+    .prepare('SELECT id, password_hash FROM users WHERE username_key = ? AND disabled_at IS NULL')
+    .get(usernameKey(username)) as { id: number; password_hash: string } | undefined;
   if (!row) {
-    // Perform a dummy argon2id comparison to equalize timing
-    verifyPassword(password, DUMMY_ARGON2_HASH);
+    await verifyDummyPassword(password);
     return null;
   }
-
-  if (!verifyPassword(password, row.password_hash)) {
-    return null;
-  }
+  if (!(await verifyPassword(password, row.password_hash))) return null;
 
   if (needsPasswordRehash(row.password_hash)) {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
-      hashPassword(password),
-      row.id,
-    );
+    replacePasswordHash(db, row.id, row.password_hash, await hashPassword(password));
   }
-
-  return { id: row.id, username: row.username };
+  // The account may have been disabled or deleted while the password was checked.
+  return getActiveUser(db, row.id);
 }
 
-export function updateUserAccount(
+/** Replaces a password hash unless it was changed in the meantime. */
+function replacePasswordHash(db: DatabaseSync, id: number, from: string, to: string): boolean {
+  const res = db
+    .prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
+    .run(to, id, from);
+  return Number(res.changes) > 0;
+}
+
+export async function updateUserAccount(
   db: DatabaseSync,
   userId: number,
   currentPassword: string,
-  patch: { username?: string; newPassword?: string; revokeApiToken?: boolean },
+  patch: {
+    username?: string;
+    displayName?: string;
+    newPassword?: string;
+    revokeApiToken?: boolean;
+  },
   keepSessionTokenHash: string | null = null,
-): SessionUser {
+): Promise<SessionUser> {
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as
+    { password_hash: string } | undefined;
+  if (!row) {
+    throw new DomainError(404, 'Account not found');
+  }
+  if (!(await verifyPassword(currentPassword, row.password_hash))) {
+    throw new DomainError(403, 'Current password is incorrect');
+  }
+  const nextPassword =
+    patch.newPassword ?? (needsPasswordRehash(row.password_hash) ? currentPassword : undefined);
+  const nextHash = nextPassword === undefined ? undefined : await hashPassword(nextPassword);
+
   return withTransaction(db, () => {
-    const row = db
-      .prepare('SELECT id, username, password_hash FROM users WHERE id = ?')
-      .get(userId) as { id: number; username: string; password_hash: string } | undefined;
-
-    if (!row) {
-      throw new DomainError(404, 'Account not found');
+    if (nextHash && !replacePasswordHash(db, userId, row.password_hash, nextHash)) {
+      throw new DomainError(409, 'The password was changed in the meantime. Try again.');
     }
 
-    if (!verifyPassword(currentPassword, row.password_hash)) {
-      throw new DomainError(403, 'Current password is incorrect');
-    }
-
-    let nextUsername = row.username;
     if (patch.username !== undefined) {
-      nextUsername = patch.username.trim();
-      if (nextUsername !== row.username) {
-        db.prepare('UPDATE users SET username = ? WHERE id = ?').run(nextUsername, userId);
-      }
+      const username = patch.username.trim();
+      const key = usernameKey(username);
+      const taken = db
+        .prepare('SELECT 1 AS hit FROM users WHERE username_key = ? AND id != ?')
+        .get(key, userId);
+      if (taken) throw new DomainError(409, 'This username is already taken');
+      db.prepare('UPDATE users SET username = ?, username_key = ? WHERE id = ?').run(
+        username,
+        key,
+        userId,
+      );
     }
-
-    if (patch.newPassword !== undefined) {
-      const nextHash = hashPassword(patch.newPassword);
-      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(nextHash, userId);
-
-      // Invalidate all other active sessions on password change
-      if (keepSessionTokenHash) {
-        db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(
-          userId,
-          keepSessionTokenHash,
-        );
-      } else {
-        db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
-      }
-
-      // Revoke the API bearer token on password change unless explicitly opted out
-      if (patch.revokeApiToken !== false) {
-        db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_API_TOKEN_HASH);
-        db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_API_TOKEN_CREATED_AT);
-      }
-    } else if (needsPasswordRehash(row.password_hash)) {
-      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
-        hashPassword(currentPassword),
+    if (patch.displayName !== undefined) {
+      db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(
+        patch.displayName.trim(),
         userId,
       );
     }
 
-    return { id: userId, username: nextUsername };
+    if (patch.newPassword !== undefined) {
+      // Invalidate all other active sessions and open reset links on password change
+      db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?').run(
+        userId,
+        keepSessionTokenHash,
+      );
+      db.prepare('DELETE FROM account_links WHERE user_id = ?').run(userId);
+      // Revoke the API bearer token on password change unless explicitly opted out
+      if (patch.revokeApiToken !== false) revokeApiToken(db, userId);
+    }
+
+    const user = getActiveUser(db, userId);
+    if (!user) throw new DomainError(404, 'Account not found');
+    return user;
   });
 }
 
@@ -256,15 +292,16 @@ export function getSessionUser(
   const tokenHash = hashToken(rawToken);
   const row = db
     .prepare(
-      `SELECT u.id, u.username
+      `SELECT ${USER_COLUMNS}
        FROM sessions s
        JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ? AND datetime(s.expires_at) > datetime('now')`,
+       WHERE s.token_hash = ? AND datetime(s.expires_at) > datetime('now')
+         AND u.disabled_at IS NULL`,
     )
-    .get(tokenHash) as { id: number; username: string } | undefined;
+    .get(tokenHash) as UserRow | undefined;
 
   if (!row) return null;
-  return { user: { id: row.id, username: row.username }, tokenHash };
+  return { user: mapSessionUser(row), tokenHash };
 }
 
 export function deleteSessionByHash(db: DatabaseSync, tokenHash: string | null): void {
@@ -272,9 +309,7 @@ export function deleteSessionByHash(db: DatabaseSync, tokenHash: string | null):
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
 }
 
-// --- API Bearer Token (single-user, stored hashed in app_meta) ---
-const META_API_TOKEN_HASH = 'api_token_hash';
-const META_API_TOKEN_CREATED_AT = 'api_token_created_at';
+// --- API bearer tokens (one per user, stored hashed) ---
 const API_TOKEN_PREFIX = 'mtr_';
 
 export interface ApiTokenStatus {
@@ -282,46 +317,29 @@ export interface ApiTokenStatus {
   createdAt: string | null;
 }
 
-export function getApiTokenStatus(db: DatabaseSync): ApiTokenStatus {
-  const hashRow = db
-    .prepare('SELECT value FROM app_meta WHERE key = ?')
-    .get(META_API_TOKEN_HASH) as { value: string } | undefined;
-  if (!hashRow?.value) {
-    return { hasToken: false, createdAt: null };
-  }
-  const createdRow = db
-    .prepare('SELECT value FROM app_meta WHERE key = ?')
-    .get(META_API_TOKEN_CREATED_AT) as { value: string } | undefined;
-  return {
-    hasToken: true,
-    createdAt: createdRow?.value ?? null,
-  };
+export function getApiTokenStatus(db: DatabaseSync, userId: number): ApiTokenStatus {
+  const row = db.prepare('SELECT created_at FROM api_tokens WHERE user_id = ?').get(userId) as
+    { created_at: string } | undefined;
+  return { hasToken: row !== undefined, createdAt: row?.created_at ?? null };
 }
 
-export function generateApiToken(db: DatabaseSync): { token: string; createdAt: string } {
+/** Creates the user's API token. An earlier one stops working. */
+export function generateApiToken(
+  db: DatabaseSync,
+  userId: number,
+): { token: string; createdAt: string } {
   const token = `${API_TOKEN_PREFIX}${crypto.randomBytes(32).toString('base64url')}`;
-  const tokenHash = hashToken(token);
   const createdAt = new Date().toISOString();
-
-  withTransaction(db, () => {
-    db.prepare(
-      `INSERT INTO app_meta (key, value) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    ).run(META_API_TOKEN_HASH, tokenHash);
-    db.prepare(
-      `INSERT INTO app_meta (key, value) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    ).run(META_API_TOKEN_CREATED_AT, createdAt);
-  });
-
+  db.prepare(
+    `INSERT INTO api_tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE
+       SET token_hash = excluded.token_hash, created_at = excluded.created_at`,
+  ).run(hashToken(token), userId, createdAt);
   return { token, createdAt };
 }
 
-export function revokeApiToken(db: DatabaseSync): void {
-  withTransaction(db, () => {
-    db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_API_TOKEN_HASH);
-    db.prepare('DELETE FROM app_meta WHERE key = ?').run(META_API_TOKEN_CREATED_AT);
-  });
+export function revokeApiToken(db: DatabaseSync, userId: number): void {
+  db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(userId);
 }
 
 export function getUserByApiToken(
@@ -329,19 +347,14 @@ export function getUserByApiToken(
   rawToken: string | undefined,
 ): SessionUser | null {
   if (!rawToken || !rawToken.startsWith(API_TOKEN_PREFIX)) return null;
-  const hashRow = db
-    .prepare('SELECT value FROM app_meta WHERE key = ?')
-    .get(META_API_TOKEN_HASH) as { value: string } | undefined;
-  if (!hashRow?.value || hashRow.value.length !== 64) return null;
-
-  const incomingHash = Buffer.from(hashToken(rawToken), 'hex');
-  const storedHash = Buffer.from(hashRow.value, 'hex');
-  if (incomingHash.length !== storedHash.length) return null;
-  if (!crypto.timingSafeEqual(incomingHash, storedHash)) return null;
-
-  const user = db.prepare('SELECT id, username FROM users WHERE id = 1').get() as
-    { id: number; username: string } | undefined;
-  return user ?? null;
+  // Only a hash is looked up, so the time this takes says nothing about valid tokens.
+  const row = db
+    .prepare(
+      `SELECT ${USER_COLUMNS} FROM api_tokens t JOIN users u ON u.id = t.user_id
+       WHERE t.token_hash = ? AND u.disabled_at IS NULL`,
+    )
+    .get(hashToken(rawToken)) as UserRow | undefined;
+  return row ? mapSessionUser(row) : null;
 }
 
 function shouldUseSecureCookie(): boolean {
@@ -367,7 +380,7 @@ export function clearSessionCookie(cookies: Cookies): void {
   });
 }
 
-// Simple in-memory login rate limiter (10 failed attempts per IP per 15 min)
+// Simple in-memory login rate limiter (by default 10 failed attempts per key per 15 min)
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 10;
 const RATE_MAX_KEYS = 10_000;
@@ -389,14 +402,18 @@ function pruneFailedAttempts(now: number): void {
   }
 }
 
-export function isLoginRateLimited(key: string, now = Date.now()): boolean {
+export function isLoginRateLimited(
+  key: string,
+  now = Date.now(),
+  maxAttempts = RATE_MAX_ATTEMPTS,
+): boolean {
   const recent = (failedAttempts.get(key) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
   if (recent.length === 0) {
     failedAttempts.delete(key);
     return false;
   }
   failedAttempts.set(key, recent);
-  return recent.length >= RATE_MAX_ATTEMPTS;
+  return recent.length >= maxAttempts;
 }
 
 export function recordFailedLogin(key: string, now = Date.now()): void {
@@ -411,4 +428,30 @@ export function recordFailedLogin(key: string, now = Date.now()): void {
 
 export function clearFailedLogins(key: string): void {
   failedAttempts.delete(key);
+}
+
+/** Allows several people behind one address, but not trying passwords for many accounts. */
+const RATE_MAX_ATTEMPTS_PER_IP = 50;
+
+/**
+ * Counts a login attempt, or returns null if there were too many. Attempts count before the password
+ * is checked, since checks run in parallel. A successful login only clears attempts for that
+ * account. Otherwise, logging in to one account would allow unlimited guesses for others.
+ */
+export function startLoginAttempt(ip: string, username: string): { succeed: () => void } | null {
+  const ipKey = `login:${ip}`;
+  const userKey = `login:${ip}:${usernameKey(username)}`;
+  const now = Date.now();
+  if (isLoginRateLimited(ipKey, now, RATE_MAX_ATTEMPTS_PER_IP)) return null;
+  if (isLoginRateLimited(userKey, now)) return null;
+  recordFailedLogin(ipKey, now);
+  recordFailedLogin(userKey, now);
+  return {
+    succeed: () => {
+      clearFailedLogins(userKey);
+      const attempts = failedAttempts.get(ipKey);
+      const index = attempts?.indexOf(now) ?? -1;
+      if (attempts && index !== -1) attempts.splice(index, 1);
+    },
+  };
 }

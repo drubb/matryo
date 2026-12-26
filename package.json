@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:smoke": "node scripts/smoke-test.mjs",
     "backup": "node scripts/backup.mjs",
+    "reset-password": "node scripts/reset-password.mjs",
     "extension:sync": "node scripts/sync-extension.mjs",
     "a11y:static": "pour check src --bp",
     "a11y": "node scripts/a11y-audit.mjs"

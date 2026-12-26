@@ -4,6 +4,7 @@ import { backupBeforeImport, getDb } from '#lib/server/db.js';
 import {
   applyWorkspaceImport,
   parseWorkspaceExport,
+  planImportedUploads,
   writeImportedUploads,
 } from '#lib/server/export.js';
 import { handleError, isPayloadTooLargeError } from '#lib/server/http.js';
@@ -37,8 +38,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const db = getDb();
     const data = parseWorkspaceExport(raw);
     backupBeforeImport(db);
-    const importedUploads = await writeImportedUploads(data.uploads);
-    const summary = applyWorkspaceImport(db, data);
+    const names = planImportedUploads(db, locals.user, data.uploads);
+    const importedUploads = await writeImportedUploads(data.uploads, names);
+    const summary = applyWorkspaceImport(db, locals.user, data, names);
     const restoredUploads = await restoreReferencedUploadsFromTrash(db).catch(() => 0);
     void queueRemotePreviewImages(db);
     return json({ ok: true, ...summary, importedUploads, restoredUploads });

@@ -23,7 +23,7 @@ ENV NODE_ENV=production \
 COPY --from=builder --chown=node:node /app/build ./build
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/package.json ./package.json
-COPY --from=builder --chown=node:node /app/scripts/backup.mjs ./scripts/backup.mjs
+COPY --from=builder --chown=node:node /app/scripts/backup.mjs /app/scripts/reset-password.mjs ./scripts/
 
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
     && mkdir -p /app/data/uploads && chown -R node:node /app/data

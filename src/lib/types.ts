@@ -11,6 +11,31 @@ export interface AuthStatus {
   username: string | null;
 }
 
+export const USER_ROLES = ['admin', 'user'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** The signed-in user as shown in the app. */
+export interface CurrentUser {
+  username: string;
+  displayName: string;
+  role: UserRole;
+}
+
+/** An account in the user management for admins. */
+export interface UserAccount extends CurrentUser {
+  id: number;
+  disabled: boolean;
+  createdAt: string;
+}
+
+export interface AccountInvite {
+  id: string;
+  role: UserRole;
+  note: string;
+  /** UTC time as YYYY-MM-DD HH:MM:SS. */
+  expiresAt: string;
+}
+
 export interface EntrySummary {
   id: string;
   columnId: string | null;
@@ -174,9 +199,52 @@ export interface SearchResult {
   archived: boolean;
 }
 
+/** Control and invisible characters would allow names that look like another user's. */
+const withoutHiddenCharacters = (val: string) => !/\p{C}/u.test(val);
+
+const newUsernameSchema = z
+  .string()
+  .trim()
+  .min(2, 'Username must be at least 2 characters')
+  .max(64)
+  .refine(withoutHiddenCharacters, 'Username contains characters that are not allowed');
+
+const displayNameSchema = z
+  .string()
+  .trim()
+  .max(80, 'Display name must be at most 80 characters')
+  .refine(withoutHiddenCharacters, 'Display name contains characters that are not allowed');
+
+const newPasswordSchema = z.string().min(8, 'Password must be at least 8 characters').max(256);
+
+const linkTokenSchema = z.string().min(1).max(128);
+
+export const acceptInviteSchema = z.object({
+  token: linkTokenSchema,
+  username: newUsernameSchema,
+  displayName: displayNameSchema.default(''),
+  password: newPasswordSchema,
+});
+
+export const resetPasswordSchema = z.object({
+  token: linkTokenSchema,
+  password: newPasswordSchema,
+});
+
+export const createInviteSchema = z.object({
+  role: z.enum(USER_ROLES).default('user'),
+  note: z.string().trim().max(80).default(''),
+});
+
+export const updateUserSchema = z
+  .object({ role: z.enum(USER_ROLES).optional(), disabled: z.boolean().optional() })
+  .refine((val) => val.role !== undefined || val.disabled !== undefined, {
+    message: 'Nothing to update',
+  });
+
 export const setupSchema = z.object({
-  username: z.string().trim().min(2, 'Username must be at least 2 characters').max(64),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(256),
+  username: newUsernameSchema,
+  password: newPasswordSchema,
   setupCode: z.string().trim().min(1, 'Setup code is required').max(64),
 });
 
@@ -188,7 +256,8 @@ export const loginSchema = z.object({
 export const updateAccountSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current password is required').max(256),
-    username: z.string().trim().min(2, 'Username must be at least 2 characters').max(64).optional(),
+    username: newUsernameSchema.optional(),
+    displayName: displayNameSchema.optional(),
     newPassword: z
       .string()
       .min(8, 'New password must be at least 8 characters')
@@ -196,9 +265,11 @@ export const updateAccountSchema = z
       .optional(),
     revokeApiToken: z.boolean().optional(),
   })
-  .refine((val) => val.username !== undefined || val.newPassword !== undefined, {
-    message: 'Enter a new username or password',
-  });
+  .refine(
+    (val) =>
+      val.username !== undefined || val.displayName !== undefined || val.newPassword !== undefined,
+    { message: 'Enter a new username, display name or password' },
+  );
 
 export const createColumnSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(120),

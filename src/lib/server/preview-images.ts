@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { ownerIdOf } from './access.js';
 import { fetchRemoteImage } from './link-preview.js';
+import { linkUpload, registerUpload } from './upload-access.js';
 import { getUploadsDir, saveUpload, sniffImageExtension } from './uploads.js';
 
 interface CacheOptions {
@@ -37,6 +39,8 @@ export async function cachePreviewImage(
     await fs.rm(path.join(dir, filename), { force: true });
     return false;
   }
+  registerUpload(db, filename, ownerIdOf(db, entryId));
+  linkUpload(db, entryId, filename);
   return true;
 }
 

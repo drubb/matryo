@@ -4,7 +4,7 @@ Guidelines and project context for coding agents working on **Matryo**.
 
 ## Overview
 
-Matryo is a self-hosted, single-user **nested Kanban** web app (`src/`) with a Manifest V3 Chrome companion extension (`extension/`). Boards contain columns; columns contain cards, links, collections, and nested boards.
+Matryo is a self-hosted **nested Kanban** web app with private accounts (`src/`) with a Manifest V3 Chrome companion extension (`extension/`). Boards contain columns; columns contain cards, links, collections, and nested boards.
 
 ## Tech Stack & Runtime
 
@@ -35,26 +35,31 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 
 ## Key Paths
 
-- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints in its allowlist), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg` and `/api/auth/{status,setup,login}` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 3), backups before migrations and imports, `withTransaction`, Argon2id password hashing + legacy `scrypt$` verification/rehash.
-- `src/lib/server/auth.ts` — Single-user setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API bearer tokens.
+- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints in its allowlist), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, and `/api/auth/{status,setup,login,invite,reset}` are public).
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 4), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
+- `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
+- `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API bearer tokens.
 - `src/lib/server/boards.ts` — Boards, columns, entries, search, archive. `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
 - `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background when a link is saved, after an import, and once per server start.
 - `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
-- `src/lib/server/settings.ts` — App preferences stored in `app_meta` (`fontSize`, `cardLayout`).
+- `src/lib/server/settings.ts` — Preferences per user, stored in `user_settings` (`fontSize`, `cardLayout`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
 - `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, and `board-filter` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
 - `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
 - `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
-- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `links/preview`, `site-icon`).
+- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
-- `tests/` — Vitest unit tests (`auth`, `boards`, `board-filter`, `extension`, `links`, `markdown`, `organize`, `preview`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `extension`, `links`, `markdown`, `organize`, `preview`).
 
 ## Conventions & Gotchas
 
 - **Svelte 5 runes:** Use `$props`, `$state`, `$derived`, `$effect`. In modal `$effect`s, guard form/state initialization with a `wasOpen` flag so `invalidateAll()` refreshing props while the modal is open does not wipe one-time UI state (e.g. a newly generated bearer token or success message).
+- **Access:** Server functions take the signed-in user (`Actor`) right after `db`. Check IDs from requests with `requireEntry`/`requireColumn`, and filter lists with `VISIBLE_BOARDS` or `user_id`. Answer `404` for items of other users. `tests/access.test.ts` lists every endpoint with its access scope and fails for new ones that are missing.
+- **Home board:** Clients call it `root`, but every user's Home has its own ID in the database. Convert with `toDbId`/`toApiId`, and recognize Home by `column_id IS NULL`.
+- **Images:** Register files with `registerUpload` and call `syncEntryUploads` whenever entry text changes. A file's address alone must never give access to it.
 - **Board data is shortened:** Board pages load entries with cut or empty `description` and a `summary`. Fetch `GET /api/entries/:id` before editing one. Send only changed fields plus `expectedRevision` (`409` if the entry changed elsewhere).
 - **Deleting:** Entries and columns go through `moveToTrash`, and the UI offers undo. Do not add hard deletes outside the trash.
 - **Browser bundle:** Client code imports only types from `types.ts`. A value import pulls in zod, whose `eval` probe violates the CSP (the smoke test checks this).

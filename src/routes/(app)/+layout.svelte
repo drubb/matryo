@@ -17,6 +17,7 @@
     BoardTreeNode,
     BreadcrumbItem,
     CardLayoutPreference,
+    CurrentUser,
     FavoriteItem,
     FontSizePreference,
     Label,
@@ -31,9 +32,10 @@
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import Toast from '#lib/components/Toast.svelte';
   import TrashModal from '#lib/components/TrashModal.svelte';
+  import UsersModal from '#lib/components/UsersModal.svelte';
 
   type AppLayoutData = {
-    user: { id: number; username: string };
+    user: CurrentUser;
     boardTree: BoardTreeNode[];
     favorites: FavoriteItem[];
     templates: BoardTemplate[];
@@ -200,6 +202,7 @@
       templates: data.templates.length,
       trash: data.trashCount,
     }}
+    showUsers={data.user.role === 'admin'}
     {drag}
     onUnfavorite={unfavorite}
     onOpenPanel={(panel) => (openPanel = panel)}
@@ -312,7 +315,7 @@
           aria-label={`Open settings (${data.user.username})`}
           class="hidden h-8 cursor-pointer items-center rounded-lg bg-[var(--bg-muted)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:inline-flex"
         >
-          {data.user.username}
+          <span class="max-w-40 truncate">{data.user.displayName || data.user.username}</span>
         </button>
         <button
           type="button"
@@ -360,10 +363,19 @@
   onClose={() => (openPanel = null)}
 />
 
+{#if data.user.role === 'admin'}
+  <UsersModal
+    open={openPanel === 'users'}
+    currentUsername={data.user.username}
+    onClose={() => (openPanel = null)}
+  />
+{/if}
+
 <SettingsModal
   open={openPanel === 'settings'}
   settings={data.settings}
   username={data.user.username}
+  displayName={data.user.displayName}
   apiTokenStatus={data.apiTokenStatus}
   onSave={saveSettings}
   onAccountUpdated={async () => {

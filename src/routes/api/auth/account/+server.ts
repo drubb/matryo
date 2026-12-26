@@ -8,17 +8,13 @@ import {
   recordFailedLogin,
   updateUserAccount,
 } from '#lib/server/auth.js';
-import { DomainError } from '#lib/server/boards.js';
-import { handleError, parseBody } from '#lib/server/http.js';
+import { DomainError } from '#lib/server/errors.js';
+import { handleError, parseBody, requireUser } from '#lib/server/http.js';
 
-export const PATCH: RequestHandler = async ({ request, locals, getClientAddress }) => {
+export const PATCH: RequestHandler = async ({ request, locals }) => {
   try {
-    if (!locals.user) {
-      return json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const clientIp = getClientAddress();
-    const rateKey = `account:${clientIp}`;
+    const user = requireUser(locals);
+    const rateKey = `account:${user.id}`;
     if (isLoginRateLimited(rateKey)) {
       return json(
         { error: 'Too many failed password attempts. Please wait a few minutes.' },
@@ -29,24 +25,26 @@ export const PATCH: RequestHandler = async ({ request, locals, getClientAddress 
     const body = await parseBody(request, updateAccountSchema);
     const db = getDb();
 
+    // Counts before the password is checked, since checks of parallel requests overlap.
+    recordFailedLogin(rateKey);
     try {
-      const updated = updateUserAccount(
+      const updated = await updateUserAccount(
         db,
-        locals.user.id,
+        user.id,
         body.currentPassword,
         {
           username: body.username,
+          displayName: body.displayName,
           newPassword: body.newPassword,
           revokeApiToken: body.revokeApiToken,
         },
         locals.sessionTokenHash,
       );
       clearFailedLogins(rateKey);
-      return json({ username: updated.username });
+      return json({ username: updated.username, displayName: updated.displayName });
     } catch (err) {
-      if (err instanceof DomainError && err.status === 403) {
-        recordFailedLogin(rateKey);
-      }
+      // Any other error means that the password was right.
+      if (!(err instanceof DomainError && err.status === 403)) clearFailedLogins(rateKey);
       throw err;
     }
   } catch (err) {

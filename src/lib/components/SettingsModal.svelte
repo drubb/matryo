@@ -22,6 +22,7 @@
     open = false,
     settings,
     username: currentUsername,
+    displayName: currentDisplayName,
     apiTokenStatus = { hasToken: false, createdAt: null },
     onSave,
     onAccountUpdated,
@@ -31,6 +32,7 @@
     open: boolean;
     settings: AppSettings;
     username: string;
+    displayName: string;
     apiTokenStatus?: { hasToken: boolean; createdAt: string | null };
     onSave: (payload: {
       fontSize?: FontSizePreference;
@@ -50,6 +52,7 @@
 
   // Account credentials form
   let usernameInput = $state('');
+  let displayNameInput = $state('');
   let newPassword = $state('');
   let confirmPassword = $state('');
   let currentPassword = $state('');
@@ -77,7 +80,8 @@
   const headingId = `settings-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
   let usernameChanged = $derived(usernameInput.trim() !== currentUsername);
-  let hasAccountChange = $derived(usernameChanged || newPassword.length > 0);
+  let displayNameChanged = $derived(displayNameInput.trim() !== currentDisplayName);
+  let hasAccountChange = $derived(usernameChanged || displayNameChanged || newPassword.length > 0);
 
   $effect(() => {
     const el = dialogEl;
@@ -101,6 +105,7 @@
         error = '';
         saving = false;
         usernameInput = currentUsername;
+        displayNameInput = currentDisplayName;
         newPassword = '';
         confirmPassword = '';
         currentPassword = '';
@@ -313,23 +318,26 @@
       const payload: {
         currentPassword: string;
         username?: string;
+        displayName?: string;
         newPassword?: string;
         revokeApiToken?: boolean;
       } = {
         currentPassword,
       };
       if (usernameChanged) payload.username = cleanUsername;
+      if (displayNameChanged) payload.displayName = displayNameInput.trim();
       if (newPassword.length > 0) {
         payload.newPassword = newPassword;
         payload.revokeApiToken = revokeTokenOnPasswordChange;
       }
 
-      const res = await apiRequest<{ username: string }>('/api/auth/account', {
+      const res = await apiRequest<{ username: string; displayName: string }>('/api/auth/account', {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
 
       usernameInput = res.username;
+      displayNameInput = res.displayName;
       newPassword = '';
       confirmPassword = '';
       currentPassword = '';
@@ -340,11 +348,11 @@
             ? ' Other sessions have been signed out.'
             : '';
       accountSuccess =
-        payload.username && payload.newPassword
-          ? `Username and password updated.${revokedTokenNote}`
+        payload.newPassword && (payload.username || payload.displayName !== undefined)
+          ? `Name and password updated.${revokedTokenNote}`
           : payload.newPassword
             ? `Password updated.${revokedTokenNote}`
-            : 'Username updated.';
+            : 'Name updated.';
       if (payload.newPassword && revokeTokenOnPasswordChange) {
         generatedToken = null;
       }
@@ -484,7 +492,7 @@
         <div>
           <h2 class="text-sm font-semibold text-[var(--text-primary)]">Account</h2>
           <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Update your username or password. Your current password is required to confirm changes.
+            Update your names or password. Your current password is required to confirm changes.
           </p>
         </div>
 
@@ -506,6 +514,24 @@
             minlength="2"
             maxlength="64"
             required
+            class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+          />
+        </div>
+
+        <div>
+          <label
+            for="settings-display-name"
+            class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+          >
+            Display name (optional)
+          </label>
+          <input
+            id="settings-display-name"
+            type="text"
+            bind:value={displayNameInput}
+            autocomplete="name"
+            maxlength="80"
+            placeholder="Shown instead of your username"
             class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
           />
         </div>
@@ -592,7 +618,7 @@
               bind:value={currentPassword}
               autocomplete="current-password"
               maxlength="256"
-              placeholder="Required to update username or password"
+              placeholder="Required to update your account"
               class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] py-2 pr-10 pl-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
             />
             <button
@@ -743,7 +769,7 @@
         <div>
           <h2 class="text-sm font-semibold text-[var(--text-primary)]">Data &amp; Backup</h2>
           <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Export everything as one JSON file, including images. Before an import replaces your
+            Export your boards as one JSON file, including images. Before an import replaces your
             workspace, the server saves a copy of the database under <code
               class="rounded bg-[var(--bg-muted)] px-1 font-mono"
             >
@@ -785,7 +811,7 @@
             class="space-y-2.5 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3"
           >
             <p class="text-xs leading-relaxed text-[var(--text-primary)]">
-              Replace all current boards, cards, links, labels, templates, and the trash with
+              Replace all your boards, cards, links, labels, and templates with
               <strong>{pendingImport.filename}</strong> ({pendingImport.counts})? Your account
               credentials and API token will not be changed.
             </p>

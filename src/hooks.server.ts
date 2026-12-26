@@ -11,7 +11,14 @@ import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
 
-const PUBLIC_API_PATHS = new Set(['/api/auth/status', '/api/auth/setup', '/api/auth/login']);
+const PUBLIC_API_PATHS = new Set([
+  '/api/auth/status',
+  '/api/auth/setup',
+  '/api/auth/login',
+  '/api/auth/invite',
+  '/api/auth/reset',
+]);
+const PUBLIC_PAGES = /^\/(?:login|favicon\.svg|(?:invite|reset)\/[^/]+)$/;
 // API tokens live in the browser extension, so they only reach what the extension needs.
 const API_TOKEN_ROUTES: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/api\/boards\/[^/]+$/], // board details and /api/boards/tree
@@ -109,9 +116,15 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
+  // Account management, on top of the check in each handler
+  if (pathname.startsWith('/api/admin/') && event.locals.user?.role !== 'admin') {
+    return applySecurityHeaders(
+      json({ error: 'Only admins can manage accounts' }, { status: 403 }),
+    );
+  }
+
   // Redirect unauthenticated page requests to /login
-  const isPublicPage = pathname === '/login' || pathname === '/favicon.svg';
-  if (!pathname.startsWith('/api/') && !isPublicPage && !event.locals.user) {
+  if (!pathname.startsWith('/api/') && !PUBLIC_PAGES.test(pathname) && !event.locals.user) {
     throw redirect(303, '/login');
   }
 

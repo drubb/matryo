@@ -57,7 +57,7 @@
       </h1>
       <p class="mt-1 text-sm text-[var(--text-secondary)]">
         {needsSetup
-          ? 'Create your single local account to get started.'
+          ? 'Create the first account. It manages this server and can invite others.'
           : 'Nested Kanban boards for your workspace.'}
       </p>
     </div>
@@ -148,6 +148,12 @@
           </button>
         </div>
       </div>
+
+      {#if !needsSetup}
+        <p class="text-xs text-[var(--text-secondary)]">
+          Forgot your password? An admin of this server can give you a reset link.
+        </p>
+      {/if}
 
       {#if error}
         <p

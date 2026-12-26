@@ -1,0 +1,136 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { DomainError } from './errors.js';
+
+/** The signed-in user on whose behalf boards are read or changed. */
+export interface Actor {
+  id: number;
+  /** ID of the user's own Home board. Clients know it as `root`. */
+  rootBoardId: string;
+}
+
+export type AccessLevel = 'viewer' | 'editor' | 'owner';
+
+const RANK: Record<AccessLevel, number> = { viewer: 1, editor: 2, owner: 3 };
+
+/** Clients address their own Home board as `root`, whatever its real ID is. */
+export const ROOT_BOARD_ID = 'root';
+
+export function toDbId(actor: Actor, id: string): string {
+  return id === ROOT_BOARD_ID ? actor.rootBoardId : id;
+}
+
+export function toApiId(actor: Actor, id: string): string {
+  return id === actor.rootBoardId ? ROOT_BOARD_ID : id;
+}
+
+/** Walks from an entry up to the Home board that contains it. */
+const ANCESTORS = `WITH RECURSIVE ancestors(id, column_id) AS (
+  SELECT id, column_id FROM entries WHERE id = ?
+  UNION
+  SELECT e.id, e.column_id
+  FROM ancestors a
+  JOIN columns c ON c.id = a.column_id
+  JOIN entries e ON e.id = c.board_id
+)`;
+
+/**
+ * Everything below a user's Home belongs to them. A board membership applies to the board and
+ * everything inside it, and the highest role on the way up counts.
+ */
+function accessRank(db: DatabaseSync, actor: Actor, entryId: string): number {
+  const row = db
+    .prepare(
+      `${ANCESTORS}
+       SELECT MAX(CASE
+         WHEN a.id = ? THEN ${RANK.owner}
+         WHEN m.role = 'editor' THEN ${RANK.editor}
+         WHEN m.role = 'viewer' THEN ${RANK.viewer}
+         ELSE 0 END) AS rank
+       FROM ancestors a
+       LEFT JOIN board_members m ON m.board_id = a.id AND m.user_id = ?`,
+    )
+    .get(entryId, actor.rootBoardId, actor.id) as { rank: number | null };
+  return Number(row.rank ?? 0);
+}
+
+export function canAccess(
+  db: DatabaseSync,
+  actor: Actor,
+  entryId: string,
+  level: AccessLevel,
+): boolean {
+  return accessRank(db, actor, entryId) >= RANK[level];
+}
+
+/**
+ * Checks access to an entry or board and returns its database ID. Entries the user cannot see
+ * look exactly like entries that do not exist.
+ */
+export function requireEntry(
+  db: DatabaseSync,
+  actor: Actor,
+  apiId: string,
+  level: AccessLevel,
+  notFound = 'Entry not found',
+): string {
+  const id = toDbId(actor, apiId);
+  const rank = accessRank(db, actor, id);
+  if (rank === 0) throw new DomainError(404, notFound);
+  if (rank < RANK[level]) throw new DomainError(403, 'You can only view this board');
+  return id;
+}
+
+/** Checks access to the board around a column and returns that board's database ID. */
+export function requireColumn(
+  db: DatabaseSync,
+  actor: Actor,
+  columnId: string,
+  level: AccessLevel,
+  notFound = 'Column not found',
+): string {
+  const row = db.prepare('SELECT board_id FROM columns WHERE id = ?').get(columnId) as
+    { board_id: string } | undefined;
+  if (!row) throw new DomainError(404, notFound);
+  return requireEntry(db, actor, row.board_id, level, notFound);
+}
+
+/** Returns the user whose Home contains the entry. */
+export function ownerIdOf(db: DatabaseSync, entryId: string): number | null {
+  const row = db
+    .prepare(`${ANCESTORS} SELECT u.id FROM ancestors a JOIN users u ON u.root_board_id = a.id`)
+    .get(entryId) as { id: number } | undefined;
+  return row?.id ?? null;
+}
+
+/**
+ * Common table expression `visible_boards(id)` with every board and collection a user can see.
+ * Bind `visibleBoardsParams(actor)` first.
+ */
+export const VISIBLE_BOARDS = `WITH RECURSIVE visible_boards(id) AS (
+  SELECT ?
+  UNION
+  SELECT board_id FROM board_members WHERE user_id = ?
+  UNION
+  SELECT e.id
+  FROM visible_boards b
+  JOIN columns c ON c.board_id = b.id
+  JOIN entries e ON e.column_id = c.id
+  WHERE e.type IN ('board', 'collection')
+)`;
+
+export function visibleBoardsParams(actor: Actor): [string, number] {
+  return [actor.rootBoardId, actor.id];
+}
+
+/** Limits `VISIBLE_BOARDS` to the user's own boards. No account has the ID 0. */
+export function ownBoardsParams(actor: Actor): [string, number] {
+  return [actor.rootBoardId, 0];
+}
+
+/** Boards at which a user's view of the tree starts: their Home and boards shared with them. */
+export function entryPointIds(db: DatabaseSync, actor: Actor): Set<string> {
+  const rows = db
+    .prepare('SELECT board_id FROM board_members WHERE user_id = ?')
+    .all(actor.id) as Array<{ board_id: string }>;
+  return new Set([actor.rootBoardId, ...rows.map((r) => r.board_id)]);
+}

@@ -3,8 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
-import { migrateAndSeed, openDatabase, ROOT_BOARD_ID } from '../src/lib/server/db.js';
-import { createEntry, findLinksByUrl, getBoardDetail } from '../src/lib/server/boards.js';
+import { migrateAndSeed } from '../src/lib/server/db.js';
+import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
+import { actorOf, openTestDb } from './helpers.js';
+import {
+  createEntry,
+  findLinksByUrl,
+  getBoardDetail,
+  listFavorites,
+} from '../src/lib/server/boards.js';
 import { getPublicSettings, updateSettings } from '../src/lib/server/settings.js';
 import {
   extractYouTubeEmbedUrl,
@@ -53,17 +60,17 @@ describe('link entries, settings, and previews', () => {
   });
 
   it('persists font size and card layout settings and fetches built-in YouTube oEmbed previews', async () => {
-    const db = openDatabase(':memory:');
-    expect(getPublicSettings(db)).toEqual({ fontSize: 'large', cardLayout: 'standard' });
+    const { db, me } = openTestDb();
+    expect(getPublicSettings(db, me)).toEqual({ fontSize: 'large', cardLayout: 'standard' });
 
-    expect(updateSettings(db, { fontSize: 'medium', cardLayout: 'detailed' })).toEqual({
+    expect(updateSettings(db, me, { fontSize: 'medium', cardLayout: 'detailed' })).toEqual({
       fontSize: 'medium',
       cardLayout: 'detailed',
     });
-    expect(getPublicSettings(db)).toEqual({ fontSize: 'medium', cardLayout: 'detailed' });
+    expect(getPublicSettings(db, me)).toEqual({ fontSize: 'medium', cardLayout: 'detailed' });
 
-    updateSettings(db, { fontSize: 'small', cardLayout: 'minimal' });
-    expect(getPublicSettings(db)).toEqual({ fontSize: 'small', cardLayout: 'minimal' });
+    updateSettings(db, me, { fontSize: 'small', cardLayout: 'minimal' });
+    expect(getPublicSettings(db, me)).toEqual({ fontSize: 'small', cardLayout: 'minimal' });
 
     const ytFetch = vi.fn().mockResolvedValue(
       new Response(
@@ -86,12 +93,15 @@ describe('link entries, settings, and previews', () => {
   });
 
   it('stores link entries in SQLite and counts them in board summaries', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    const boardEntry = createEntry(db, root.columns[0].id, { type: 'board', title: 'Watchlist' });
-    const subDetail = getBoardDetail(db, boardEntry.id);
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    const boardEntry = createEntry(db, me, root.columns[0].id, {
+      type: 'board',
+      title: 'Watchlist',
+    });
+    const subDetail = getBoardDetail(db, me, boardEntry.id);
 
-    const link = createEntry(db, subDetail.columns[0].id, {
+    const link = createEntry(db, me, subDetail.columns[0].id, {
       type: 'link',
       title: 'Svelte 5 Runes',
       description: 'Video overview',
@@ -104,7 +114,7 @@ describe('link entries, settings, and previews', () => {
     expect(link.type).toBe('link');
     expect(link.embedUrl).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0');
 
-    const refreshedRoot = getBoardDetail(db, ROOT_BOARD_ID);
+    const refreshedRoot = getBoardDetail(db, me, ROOT_BOARD_ID);
     const tile = refreshedRoot.columns[0].entries.find((e) => e.id === boardEntry.id)!;
     expect(tile.cardCount).toBe(1);
   });
@@ -148,18 +158,18 @@ describe('link entries, settings, and previews', () => {
   });
 
   it('distinguishes links with different functional query parameters in duplicate lookup', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    createEntry(db, root.columns[0].id, {
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    createEntry(db, me, root.columns[0].id, {
       type: 'link',
       title: 'HN Post 1',
       url: 'https://news.ycombinator.com/item?id=1',
     });
 
     expect(
-      findLinksByUrl(db, 'https://news.ycombinator.com/item?id=1&utm_source=rss'),
+      findLinksByUrl(db, me, 'https://news.ycombinator.com/item?id=1&utm_source=rss'),
     ).toHaveLength(1);
-    expect(findLinksByUrl(db, 'https://news.ycombinator.com/item?id=2')).toEqual([]);
+    expect(findLinksByUrl(db, me, 'https://news.ycombinator.com/item?id=2')).toEqual([]);
   });
 
   it('preserves apostrophes in double-quoted Open Graph values and ignores out-of-range HTML entities', () => {
@@ -214,8 +224,8 @@ describe('link entries, settings, and previews', () => {
   it('skips cleanup on empty DB, trashes orphans with filename timestamps, restores referenced files, and purges after 30 days', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'matryo-uploads-'));
     try {
-      const db = openDatabase(':memory:');
-      const root = getBoardDetail(db, ROOT_BOARD_ID);
+      const { db, me } = openTestDb();
+      const root = getBoardDetail(db, me, ROOT_BOARD_ID);
       const keepName = '11111111-1111-1111-1111-111111111111.png';
       const oldOrphan = '22222222-2222-2222-2222-222222222222.png';
       const freshOrphan = '33333333-3333-3333-3333-333333333333.png';
@@ -235,7 +245,7 @@ describe('link entries, settings, and previews', () => {
       });
       expect((await fs.readdir(tmpDir)).sort()).toEqual([keepName, oldOrphan, freshOrphan].sort());
 
-      createEntry(db, root.columns[0].id, {
+      createEntry(db, me, root.columns[0].id, {
         type: 'card',
         title: 'Has image',
         description: `![pic](/api/uploads/${keepName})`,
@@ -262,7 +272,7 @@ describe('link entries, settings, and previews', () => {
       });
 
       // Re-referencing a trashed file restores it back to uploads/
-      const reRefCard = createEntry(db, root.columns[0].id, {
+      const reRefCard = createEntry(db, me, root.columns[0].id, {
         type: 'card',
         title: 'Restored image',
         description: `![back](/api/uploads/${oldOrphan})`,
@@ -320,41 +330,41 @@ describe('link entries, settings, and previews', () => {
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO users (id, username, password_hash) VALUES (1, 'me', 'x');
       INSERT INTO entries (id, column_id, type, title, is_favorite) VALUES ('root', NULL, 'board', 'Home', 1);
       INSERT INTO columns (id, board_id, title, position) VALUES ('c1', 'root', 'To Do', 0);
       INSERT INTO entries (id, column_id, type, title, is_favorite) VALUES ('card1', 'c1', 'card', 'Starred', 1);
     `);
 
     migrateAndSeed(db);
-    const favs = db.prepare('SELECT id, is_favorite FROM entries ORDER BY id').all() as Array<{
-      id: string;
-      is_favorite: number;
-    }>;
-    expect(favs).toEqual([
-      { id: 'card1', is_favorite: 1 },
-      { id: 'root', is_favorite: 1 },
-    ]);
+    expect(listFavorites(db, actorOf(db)).map((f) => f.id)).toEqual(['root', 'card1']);
   });
 
   it('finds duplicate links ignoring tracking params and trailing slashes with location breadcrumb', () => {
-    const db = openDatabase(':memory:');
-    const root = getBoardDetail(db, ROOT_BOARD_ID);
-    const col = createEntry(db, root.columns[0].id, {
+    const { db, me } = openTestDb();
+    const root = getBoardDetail(db, me, ROOT_BOARD_ID);
+    const col = createEntry(db, me, root.columns[0].id, {
       type: 'collection',
       title: 'Reading',
     });
-    const colDetail = getBoardDetail(db, col.id);
-    createEntry(db, colDetail.columns[0].id, {
+    const colDetail = getBoardDetail(db, me, col.id);
+    createEntry(db, me, colDetail.columns[0].id, {
       type: 'link',
       title: 'Saved Article',
       url: 'https://example.com/posts/hello/',
     });
 
-    const matches = findLinksByUrl(db, 'https://example.com/posts/hello?utm_source=test#top');
+    const matches = findLinksByUrl(db, me, 'https://example.com/posts/hello?utm_source=test#top');
     expect(matches).toHaveLength(1);
     expect(matches[0].title).toBe('Saved Article');
     expect(matches[0].location).toBe('Home › To Do › Reading');
 
-    expect(findLinksByUrl(db, 'https://example.com/posts/other')).toEqual([]);
+    expect(findLinksByUrl(db, me, 'https://example.com/posts/other')).toEqual([]);
   });
 });

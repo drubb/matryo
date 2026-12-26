@@ -1,6 +1,8 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { isPayloadTooLargeError } from '#lib/server/http.js';
+import { getDb } from '#lib/server/db.js';
+import { isPayloadTooLargeError, requireUser } from '#lib/server/http.js';
+import { registerUpload } from '#lib/server/upload-access.js';
 import { saveUpload } from '#lib/server/uploads.js';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -12,7 +14,8 @@ const ALLOWED_TYPES: Record<string, string> = {
   'image/gif': 'gif',
 };
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
+  const user = requireUser(locals);
   const rawLength = request.headers.get('content-length');
   if (rawLength) {
     const contentLength = Number(rawLength);
@@ -45,6 +48,7 @@ export const POST: RequestHandler = async ({ request }) => {
     }
 
     const filename = await saveUpload(new Uint8Array(await file.arrayBuffer()), ext);
+    registerUpload(getDb(), filename, user.id);
     return json({ url: `/api/uploads/${filename}` }, { status: 201 });
   } catch (err) {
     if (isPayloadTooLargeError(err)) {

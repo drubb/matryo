@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { LayoutTemplate, Search, Settings, Star, Tag, Trash2, X } from '@lucide/svelte';
+  import { LayoutTemplate, Search, Settings, Star, Tag, Trash2, Users, X } from '@lucide/svelte';
   import { boardHref, isContainerType } from '#lib/board-state.svelte.js';
   import type { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import type { BoardTreeNode, FavoriteItem, SearchResult } from '#lib/types.js';
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import SidebarTree from './SidebarTree.svelte';
 
-  export type SidebarPanel = 'labels' | 'templates' | 'trash' | 'settings';
+  export type SidebarPanel = 'labels' | 'templates' | 'trash' | 'users' | 'settings';
 
   let {
     query = $bindable(),
@@ -18,6 +18,7 @@
     activeBoardId,
     ancestorIds,
     counts,
+    showUsers,
     drag,
     onUnfavorite,
     onOpenPanel,
@@ -32,6 +33,8 @@
     activeBoardId: string;
     ancestorIds: Set<string>;
     counts: Partial<Record<SidebarPanel, number>>;
+    /** Account management, for admins only. */
+    showUsers: boolean;
     drag: SidebarDragController;
     onUnfavorite: (favorite: FavoriteItem) => void;
     onOpenPanel: (panel: SidebarPanel) => void;
@@ -41,7 +44,7 @@
 
   let isFiltering = $derived(query.trim().length > 0);
 
-  const PANELS: Array<{
+  const ALL_PANELS: Array<{
     id: SidebarPanel;
     label: string;
     hint: string;
@@ -50,8 +53,11 @@
     { id: 'labels', label: 'Labels', hint: 'Manage labels', icon: Tag },
     { id: 'templates', label: 'Templates', hint: 'Manage board templates', icon: LayoutTemplate },
     { id: 'trash', label: 'Trash', hint: 'Restore deleted items', icon: Trash2 },
+    { id: 'users', label: 'Users', hint: 'Manage users', icon: Users },
     { id: 'settings', label: 'Settings', hint: 'Open settings', icon: Settings },
   ];
+
+  let panels = $derived(ALL_PANELS.filter((panel) => panel.id !== 'users' || showUsers));
 
   function searchResultHref(item: SearchResult): string {
     return isContainerType(item.type)
@@ -218,7 +224,7 @@
 </div>
 
 <div class="space-y-0.5 border-t border-[var(--border)] p-2.5">
-  {#each PANELS as { id, label, hint, icon: PanelIcon } (id)}
+  {#each panels as { id, label, hint, icon: PanelIcon } (id)}
     <button
       type="button"
       onclick={() => {

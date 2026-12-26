@@ -3,10 +3,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { purgeExpiredTrash } from './trash.js';
+import { UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
 
-export const UPLOAD_FILENAME_RE = /^[0-9a-f-]{36}\.(png|jpg|webp|gif|avif)$/i;
+export { UPLOAD_FILENAME_RE };
+
 const TRASHED_FILENAME_RE = /^(\d+)__([0-9a-f-]{36}\.(?:png|jpg|webp|gif|avif))$/i;
-const UPLOAD_REF_RE = /\/api\/uploads\/([0-9a-f-]{36}\.(?:png|jpg|webp|gif|avif))/gi;
 const DEFAULT_MAX_ORPHAN_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 const DEFAULT_TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
@@ -39,12 +40,8 @@ export async function saveUpload(
   return filename;
 }
 
-/** Lists uploads used by current entries and, unless excluded, by items in the trash. */
-export function collectReferencedUploads(
-  db: DatabaseSync,
-  options: { includeTrash?: boolean } = {},
-): Set<string> {
-  const referenced = new Set<string>();
+/** Lists uploads used by entries of all users, including items in their trash. */
+export function collectReferencedUploads(db: DatabaseSync): Set<string> {
   const rows = db
     .prepare(
       `SELECT description, preview_image FROM entries
@@ -52,17 +49,15 @@ export function collectReferencedUploads(
     )
     .all() as Array<{ description: string; preview_image: string | null }>;
 
-  const texts = rows.flatMap((row) => [row.description, row.preview_image ?? '']);
-  if (options.includeTrash ?? true) {
-    const trashed = db
-      .prepare(`SELECT payload_json FROM trash WHERE payload_json LIKE '%/api/uploads/%'`)
-      .all() as Array<{ payload_json: string }>;
-    texts.push(...trashed.map((row) => row.payload_json));
+  const trashed = db
+    .prepare(`SELECT payload_json FROM trash WHERE payload_json LIKE '%/api/uploads/%'`)
+    .all() as Array<{ payload_json: string }>;
+  const referenced = new Set<string>();
+  for (const row of rows) {
+    for (const name of uploadNamesIn(row.description, row.preview_image)) referenced.add(name);
   }
-  for (const text of texts) {
-    for (const match of text.matchAll(UPLOAD_REF_RE)) {
-      referenced.add(match[1].toLowerCase());
-    }
+  for (const row of trashed) {
+    for (const name of uploadNamesIn(row.payload_json)) referenced.add(name);
   }
   return referenced;
 }
@@ -140,10 +135,8 @@ export async function cleanupOrphanedUploads(
   const restored = await restoreReferencedUploadsFromTrash(db, { dir });
 
   // Guard against moving restored uploads before a JSON export is imported into a fresh instance.
-  const nonRoot = db.prepare(`SELECT COUNT(*) AS count FROM entries WHERE id != 'root'`).get() as {
-    count: number;
-  };
-  if (nonRoot.count === 0) {
+  const nested = db.prepare('SELECT 1 AS hit FROM entries WHERE column_id IS NOT NULL').get();
+  if (!nested) {
     return { restored, trashed: 0, deleted: 0 };
   }
 
@@ -196,6 +189,7 @@ export async function cleanupOrphanedUploads(
       const trashedAt = parsed.trashedAtMs ?? stat.mtimeMs;
       if (now - trashedAt < trashRetentionMs) continue;
       await fs.unlink(fullPath);
+      db.prepare('DELETE FROM uploads WHERE filename = ?').run(parsed.originalName.toLowerCase());
       deleted++;
     } catch {
       // Ignore concurrent deletion

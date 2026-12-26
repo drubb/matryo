@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { Actor } from './access.js';
 import type { AppSettings, CardLayoutPreference, FontSizePreference } from '#lib/types.js';
 
 const KEY_FONT_SIZE = 'font_size';
@@ -14,39 +15,37 @@ function parseCardLayout(val: string): CardLayoutPreference {
   return 'standard';
 }
 
-function getMeta(db: DatabaseSync, key: string): string {
-  const row = db.prepare('SELECT value FROM app_meta WHERE key = ?').get(key) as
-    { value: string } | undefined;
+function getSetting(db: DatabaseSync, userId: number, key: string): string {
+  const row = db
+    .prepare('SELECT value FROM user_settings WHERE user_id = ? AND key = ?')
+    .get(userId, key) as { value: string } | undefined;
   return row?.value ?? '';
 }
 
-function setMeta(db: DatabaseSync, key: string, value: string): void {
-  if (!value) {
-    db.prepare('DELETE FROM app_meta WHERE key = ?').run(key);
-    return;
-  }
+function setSetting(db: DatabaseSync, userId: number, key: string, value: string): void {
   db.prepare(
-    `INSERT INTO app_meta (key, value) VALUES (?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-  ).run(key, value);
+    `INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)
+     ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`,
+  ).run(userId, key, value);
 }
 
-export function getPublicSettings(db: DatabaseSync): AppSettings {
+export function getPublicSettings(db: DatabaseSync, actor: Actor): AppSettings {
   return {
-    fontSize: parseFontSize(getMeta(db, KEY_FONT_SIZE)),
-    cardLayout: parseCardLayout(getMeta(db, KEY_CARD_LAYOUT)),
+    fontSize: parseFontSize(getSetting(db, actor.id, KEY_FONT_SIZE)),
+    cardLayout: parseCardLayout(getSetting(db, actor.id, KEY_CARD_LAYOUT)),
   };
 }
 
 export function updateSettings(
   db: DatabaseSync,
+  actor: Actor,
   input: { fontSize?: FontSizePreference; cardLayout?: CardLayoutPreference },
 ): AppSettings {
   if (input.fontSize !== undefined) {
-    setMeta(db, KEY_FONT_SIZE, input.fontSize);
+    setSetting(db, actor.id, KEY_FONT_SIZE, input.fontSize);
   }
   if (input.cardLayout !== undefined) {
-    setMeta(db, KEY_CARD_LAYOUT, input.cardLayout);
+    setSetting(db, actor.id, KEY_CARD_LAYOUT, input.cardLayout);
   }
-  return getPublicSettings(db);
+  return getPublicSettings(db, actor);
 }

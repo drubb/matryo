@@ -3,18 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createEntry, getBoardDetail, getEntry, updateEntry } from '../src/lib/server/boards.js';
-import { openDatabase, ROOT_BOARD_ID } from '../src/lib/server/db.js';
+import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
+import { openTestDb } from './helpers.js';
 import {
   decodeHtml,
   decodeHtmlEntities,
   parseHead,
   parseIconLinks,
 } from '../src/lib/server/html-head.js';
-import {
-  applyWorkspaceImport,
-  exportWorkspace,
-  parseWorkspaceExport,
-} from '../src/lib/server/export.js';
+import { exportWorkspace, importWorkspace } from '../src/lib/server/export.js';
 import { repairIco } from '../src/lib/server/ico.js';
 import { fetchBuiltinPreview } from '../src/lib/server/link-preview.js';
 import { cachePreviewImage, queueRemotePreviewImages } from '../src/lib/server/preview-images.js';
@@ -117,10 +114,10 @@ describe('preview image cache', () => {
   it('stores a copy, leaves the revision alone, and discards results for changed entries', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'matryo-previews-'));
     try {
-      const db = openDatabase(':memory:');
-      const columnId = getBoardDetail(db, ROOT_BOARD_ID).columns[0].id;
+      const { db, me } = openTestDb();
+      const columnId = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
       const add = () =>
-        createEntry(db, columnId, {
+        createEntry(db, me, columnId, {
           type: 'link',
           title: 'Link',
           url: 'https://example.com/',
@@ -129,7 +126,7 @@ describe('preview image cache', () => {
 
       const link = add();
       expect(await cachePreviewImage(db, link.id, { dir, fetchImage: async () => PNG })).toBe(true);
-      const cached = getEntry(db, link.id);
+      const cached = getEntry(db, me, link.id);
       expect(cached.previewImage).toMatch(/^\/api\/uploads\/[0-9a-f-]{36}\.png$/);
       expect(cached.revision).toBe(link.revision);
 
@@ -140,18 +137,18 @@ describe('preview image cache', () => {
           fetchImage: async () => Buffer.from('<svg/>'),
         }),
       ).toBe(false);
-      expect(getEntry(db, notAnImage.id).previewImage).toBe('https://example.com/a.png');
+      expect(getEntry(db, me, notAnImage.id).previewImage).toBe('https://example.com/a.png');
 
       const changed = add();
       const stored = await cachePreviewImage(db, changed.id, {
         dir,
         fetchImage: async () => {
-          updateEntry(db, changed.id, { previewImage: null });
+          updateEntry(db, me, changed.id, { previewImage: null });
           return PNG;
         },
       });
       expect(stored).toBe(false);
-      expect(getEntry(db, changed.id).previewImage).toBeNull();
+      expect(getEntry(db, me, changed.id).previewImage).toBeNull();
       expect(await fs.readdir(dir)).toHaveLength(1);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
@@ -356,9 +353,9 @@ describe('site icons', () => {
 
   it('deletes only icons of sites that are no longer linked', () =>
     withDir(async (dir) => {
-      const db = openDatabase(':memory:');
-      const columnId = getBoardDetail(db, ROOT_BOARD_ID).columns[0].id;
-      createEntry(db, columnId, { type: 'link', title: 'L', url: 'https://kept.example/page' });
+      const { db, me } = openTestDb();
+      const columnId = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
+      createEntry(db, me, columnId, { type: 'link', title: 'L', url: 'https://kept.example/page' });
       const fetchImage = vi.fn(async () => ICO);
       await getSiteIcon('https://kept.example', { dir, fetchImage });
       await getSiteIcon('https://gone.example', { dir, fetchImage });
@@ -372,20 +369,20 @@ describe('site icons', () => {
 
   it('copies remote preview images of imported links', () =>
     withDir(async (dir) => {
-      const source = openDatabase(':memory:');
-      const columnId = getBoardDetail(source, ROOT_BOARD_ID).columns[0].id;
-      const link = createEntry(source, columnId, {
+      const { db: source, me } = openTestDb();
+      const columnId = getBoardDetail(source, me, ROOT_BOARD_ID).columns[0].id;
+      const link = createEntry(source, me, columnId, {
         type: 'link',
         title: 'Imported',
         url: 'https://example.com/',
         previewImage: 'https://example.com/a.png',
       });
-      const target = openDatabase(':memory:');
-      const file = JSON.parse(JSON.stringify(exportWorkspace(source)));
-      applyWorkspaceImport(target, parseWorkspaceExport(file));
-      expect(getEntry(target, link.id).previewImage).toBe('https://example.com/a.png');
+      const { db: target, me: other } = openTestDb();
+      const file = JSON.parse(JSON.stringify(exportWorkspace(source, me)));
+      importWorkspace(target, other, file);
+      expect(getEntry(target, other, link.id).previewImage).toBe('https://example.com/a.png');
 
       await queueRemotePreviewImages(target, { dir, fetchImage: async () => PNG });
-      expect(getEntry(target, link.id).previewImage).toMatch(/^\/api\/uploads\/.+\.png$/);
+      expect(getEntry(target, other, link.id).previewImage).toMatch(/^\/api\/uploads\/.+\.png$/);
     }));
 });

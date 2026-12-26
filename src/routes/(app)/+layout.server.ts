@@ -9,18 +9,19 @@ import { getPublicSettings } from '#lib/server/settings.js';
 import { getApiTokenStatus } from '#lib/server/auth.js';
 
 export const load: LayoutServerLoad = ({ locals }) => {
-  if (!locals.user) {
+  const user = locals.user;
+  if (!user) {
     throw redirect(303, '/login');
   }
   const db = getDb();
   return {
-    user: locals.user,
-    boardTree: getBoardTree(db),
-    favorites: listFavorites(db),
-    templates: listTemplates(db),
-    labels: listLabels(db),
-    trashCount: countTrash(db),
-    settings: getPublicSettings(db),
-    apiTokenStatus: getApiTokenStatus(db),
+    user: { username: user.username, displayName: user.displayName, role: user.role },
+    boardTree: getBoardTree(db, user),
+    favorites: listFavorites(db, user),
+    templates: listTemplates(db, user),
+    labels: listLabels(db, user),
+    trashCount: countTrash(db, user),
+    settings: getPublicSettings(db, user),
+    apiTokenStatus: getApiTokenStatus(db, user.id),
   };
 };

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -308,6 +308,60 @@ async function runHttpTests() {
       assert.equal((await api(`/api/trash/${trashId}/restore`, 'POST')).status, 200);
       assert.equal((await api(`/api/entries/${entry.id}`)).data.title, 'Edited');
       assert.equal((await api('/api/boards/root')).data.columns[0].id, column.id);
+    });
+
+    await test('invited users get their own boards, and reset links work from the shell', async () => {
+      const send = async (url, { method = 'POST', headers = {}, body } = {}) => {
+        const res = await fetch(`${srv1.origin}${url}`, {
+          method,
+          headers: { 'Content-Type': 'application/json', Origin: srv1.origin, ...headers },
+          body: body && JSON.stringify(body),
+        });
+        return { res, status: res.status, data: await res.json() };
+      };
+      const { path: invitePath } = (
+        await send('/api/admin/invites', { headers: cookieHeaders, body: { note: 'Guest' } })
+      ).data;
+      const invitePage = await fetch(`${srv1.origin}${invitePath}`);
+      assert.equal(invitePage.status, 200);
+      assert.equal(invitePage.headers.get('referrer-policy'), 'no-referrer');
+      assert.match(await invitePage.text(), /Create account/);
+
+      const account = { token: invitePath.split('/').at(-1), username: 'guest', password: PASS };
+      const joined = await send('/api/auth/invite', { body: account });
+      assert.equal(joined.status, 201);
+      assert.equal((await send('/api/auth/invite', { body: account })).status, 404);
+      const guest = { Cookie: joined.res.headers.getSetCookie()[0].split(';')[0] };
+
+      const tree = await send('/api/boards/tree', { method: 'GET', headers: guest });
+      assert.equal(tree.status, 200);
+      const search = await send('/api/search?q=Edited', { method: 'GET', headers: guest });
+      assert.deepEqual(search.data.results, []);
+      const own = await send('/api/search?q=Edited', { method: 'GET', headers: cookieHeaders });
+      assert.equal(own.data.results.length, 1);
+      const foreign = `/api/entries/${own.data.results[0].id}`;
+      assert.equal((await send(foreign, { method: 'GET', headers: guest })).status, 404);
+      assert.equal((await send('/api/admin/users', { method: 'GET', headers: guest })).status, 403);
+
+      const output = execFileSync(
+        process.execPath,
+        [path.join(ROOT, 'scripts/reset-password.mjs'), 'GUEST'],
+        {
+          env: {
+            ...process.env,
+            DATABASE_PATH: path.join(tmpDefault, 'matryo.db'),
+            ORIGIN: srv1.origin,
+          },
+          encoding: 'utf8',
+        },
+      );
+      const token = output.trim().split('/reset/')[1];
+      const password = 'another-secure-password';
+      assert.equal((await send('/api/auth/reset', { body: { token, password } })).status, 200);
+      assert.equal((await send('/api/boards/tree', { method: 'GET', headers: guest })).status, 401);
+      const login = (pw) => send('/api/auth/login', { body: { username: 'guest', password: pw } });
+      assert.equal((await login(PASS)).status, 401);
+      assert.equal((await login(password)).status, 200);
     });
 
     await test('link preview blocks private IP and API rejects invalid entry/column states', async () => {

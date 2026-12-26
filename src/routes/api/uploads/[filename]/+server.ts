@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { RequestHandler } from './$types';
+import { getDb } from '#lib/server/db.js';
+import { canReadUpload } from '#lib/server/upload-access.js';
 import { getUploadsDir, UPLOAD_FILENAME_RE } from '#lib/server/uploads.js';
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -11,9 +13,13 @@ const MIME_BY_EXT: Record<string, string> = {
   avif: 'image/avif',
 };
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
   const filename = params.filename;
-  if (!UPLOAD_FILENAME_RE.test(filename)) {
+  if (
+    !UPLOAD_FILENAME_RE.test(filename) ||
+    !locals.user ||
+    !canReadUpload(getDb(), locals.user, filename)
+  ) {
     return new Response('Not found', { status: 404 });
   }
 
