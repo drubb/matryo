@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
+import { version } from '../../../package.json';
 import { getDb } from '#lib/server/db.js';
 import { getBoardTree, listFavorites } from '#lib/server/boards.js';
 import { listLabels } from '#lib/server/labels.js';
@@ -29,5 +30,6 @@ export const load: LayoutServerLoad = ({ locals }) => {
     hasOtherUsers: listPeople(db, user).length > 0,
     settings: getPublicSettings(db, user),
     apiTokenStatus: getApiTokenStatus(db, user.id),
+    version,
   };
 };

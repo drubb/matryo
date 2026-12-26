@@ -26,6 +26,7 @@
     sharedBoardCount,
     sharedTemplateCount,
     apiTokenStatus = { hasToken: false, createdAt: null },
+    version,
     onSave,
     onAccountUpdated,
     onApiTokenChanged,
@@ -38,6 +39,7 @@
     sharedBoardCount: number;
     sharedTemplateCount: number;
     apiTokenStatus?: { hasToken: boolean; createdAt: string | null };
+    version: string;
     onSave: (payload: {
       fontSize?: FontSizePreference;
       cardLayout?: CardLayoutPreference;
@@ -875,8 +877,9 @@
     </div>
 
     <div
-      class="flex shrink-0 items-center justify-end border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
+      class="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
     >
+      <p class="text-xs text-[var(--text-secondary)]">Matryo {version}</p>
       <button
         type="button"
         onclick={() => dialogEl?.close()}

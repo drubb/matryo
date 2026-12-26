@@ -29,7 +29,7 @@ body:
     id: version
     attributes:
       label: Matryo version
-      description: 'With Docker, run `docker exec matryo node -p "require(''./package.json'').version"`. Otherwise, see `version` in `package.json`. If you cannot look it up, write "unknown".'
+      description: Shown at the bottom of the settings, but not in 2.3.0 and older versions. If you do not know it, write "unknown".
       placeholder: 2.3.0
     validations:
       required: true

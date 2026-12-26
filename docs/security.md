@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for security problems. [Report them privately on GitHub](https://github.com/drubb/matryo/security/advisories/new) instead, with the version you use and the steps to reproduce the problem. Only the maintainers can see the report.
+Please do not open a public issue for security problems. [Report them privately on GitHub](https://github.com/drubb/matryo/security/advisories/new) instead, with the version you use (shown at the bottom of the settings) and the steps to reproduce the problem. Only the maintainers can see the report.
 
 Fixes are published in a new release, so check first whether the problem still occurs in the [latest one](https://github.com/drubb/matryo/releases/latest).
 

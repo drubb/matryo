@@ -292,6 +292,8 @@ async function runHttpTests() {
       assert.ok(markup.includes('aria-label="To Do"'), 'column missing in HTML');
       assert.ok(markup.includes('From Extension'), 'entry missing in HTML');
       assert.ok(markup.includes('Smoke Label'), 'label missing in HTML');
+      const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+      assert.ok(markup.includes(`Matryo ${version}`), 'version missing in the settings');
     });
 
     await test('outdated edits are refused with 409, and deleted columns can be restored', async () => {
