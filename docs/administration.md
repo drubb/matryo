@@ -24,7 +24,7 @@ docker exec matryo node scripts/backup.mjs /app/data/backups
 pnpm backup [target-dir]         # without Docker, default: ./backups
 ```
 
-This creates a folder with a consistent copy of the database and `uploads/` while Matryo keeps running. It contains the data of all accounts. Do not copy only `matryo.db` from a running server, since recent changes may still be in its `-wal` file.
+This creates a folder with a consistent copy of the database and `uploads/` while Matryo keeps running. It contains the data of all accounts. Site icons (`site-icons/`) are not included, because Matryo downloads them again when they are needed. Do not copy only `matryo.db` from a running server, since recent changes may still be in its `-wal` file.
 
 In Docker, the backup is stored in the same volume as the data. Copy it to another place as well:
 
