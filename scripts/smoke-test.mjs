@@ -484,6 +484,50 @@ async function runHttpTests() {
         assert.equal(err?.cause?.code, 'ECONNRESET');
       }
     });
+
+    await test('a backup can be restored, and scheduled ones follow without any request', async () => {
+      const dbPath = path.join(tmpDefault, 'matryo.db');
+      const manual = path.join(tmpDefault, 'manual');
+      execFileSync('node', [path.join(ROOT, 'scripts/backup.mjs'), manual], {
+        env: { ...process.env, DATABASE_PATH: dbPath },
+      });
+      const restored = path.join(manual, fs.readdirSync(manual)[0]);
+      const backups = path.join(restored, 'backups');
+      const list = () => (fs.existsSync(backups) ? fs.readdirSync(backups) : []);
+      const start = () =>
+        startServer(4193, path.join(restored, 'matryo.db'), { BACKUP_INTERVAL_HOURS: '24' });
+      const stop = async ({ server }) => {
+        const ended = new Promise((resolve) => server.once('exit', resolve));
+        server.kill();
+        await ended;
+      };
+
+      let srv = start();
+      try {
+        const deadline = Date.now() + 10_000;
+        while (!srv.getLogs().includes('Saved a backup to')) {
+          assert.ok(Date.now() < deadline, `no scheduled backup:\n${srv.getLogs()}`);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        const first = list();
+        assert.equal(first.length, 1);
+        assert.match(first[0], /^matryo-scheduled-[\dTZ-]+$/);
+        assert.ok(fs.existsSync(path.join(backups, first[0], 'matryo.db')));
+
+        await stop(srv);
+        srv = start();
+        await waitForServer(srv.origin);
+        const signIn = await fetch(`${srv.origin}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+          body: JSON.stringify({ username: USER, password: PASS }),
+        });
+        assert.equal(signIn.status, 200, 'the restored copy must know the account');
+        assert.deepEqual(list(), first, 'a restart must not create another backup');
+      } finally {
+        srv.server.kill();
+      }
+    });
   } finally {
     srv1.server.kill();
     fs.rmSync(tmpDefault, { recursive: true, force: true });

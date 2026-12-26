@@ -36,6 +36,7 @@ docker run -d \
 - Live updates, assigned people, and an activity log on shared boards
 - Light and dark theme, three font sizes, and three card layouts
 - JSON export and import, including images
+- Scheduled backups
 - A [Chrome extension](extension/README.md) that saves the current tab as a link
 
 ## Documentation

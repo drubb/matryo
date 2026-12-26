@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { purgeOldActivity } from './activity.js';
+import { startJob } from './jobs.js';
 import { purgeExpiredTrash } from './trash.js';
 import { UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
 
@@ -11,8 +12,6 @@ export { UPLOAD_FILENAME_RE };
 const TRASHED_FILENAME_RE = /^(\d+)__([0-9a-f-]{36}\.(?:png|jpg|webp|gif|avif))$/i;
 const DEFAULT_MAX_ORPHAN_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 const DEFAULT_TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-
-let cleanupScheduled = false;
 
 export function getUploadsDir(): string {
   const dbPath = process.env.DATABASE_PATH?.trim() || './data/matryo.db';
@@ -201,18 +200,9 @@ export async function cleanupOrphanedUploads(
 }
 
 export function scheduleUploadCleanup(db: DatabaseSync): void {
-  if (cleanupScheduled) return;
-  cleanupScheduled = true;
-
-  const run = () => {
+  startJob('Cleanup', DEFAULT_MAX_ORPHAN_AGE_MS, async () => {
     purgeExpiredTrash(db);
     purgeOldActivity(db);
-    void cleanupOrphanedUploads(db).catch((err) => {
-      console.error('[matryo] Orphaned upload cleanup failed:', err);
-    });
-  };
-
-  run();
-  const timer = setInterval(run, DEFAULT_MAX_ORPHAN_AGE_MS);
-  timer.unref?.();
+    await cleanupOrphanedUploads(db);
+  });
 }

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { createBackup } from './create-backup.mjs';
 
 const dbPath = path.resolve(process.env.DATABASE_PATH?.trim() || './data/matryo.db');
 if (!fs.existsSync(dbPath)) {
@@ -8,24 +8,14 @@ if (!fs.existsSync(dbPath)) {
   process.exit(1);
 }
 
-const outRoot = path.resolve(process.argv[2] || './backups');
-const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const targetDir = path.join(outRoot, `matryo-backup-${stamp}`);
-fs.mkdirSync(targetDir, { recursive: true });
-
-const dbOutPath = path.join(targetDir, 'matryo.db');
-const db = new DatabaseSync(dbPath, { readOnly: true });
 try {
-  const escaped = dbOutPath.replace(/'/g, "''");
-  db.exec(`VACUUM INTO '${escaped}'`);
-} finally {
-  db.close();
+  const target = await createBackup({
+    dbPath,
+    outRoot: path.resolve(process.argv[2] || './backups'),
+    prefix: 'matryo-backup-',
+  });
+  console.log(`[backup] Created consistent backup at ${target}`);
+} catch (err) {
+  console.error(`[backup] ${err instanceof Error ? err.message : err}`);
+  process.exitCode = 1;
 }
-
-const uploadsSrc = path.join(path.dirname(dbPath), 'uploads');
-const uploadsDst = path.join(targetDir, 'uploads');
-if (fs.existsSync(uploadsSrc)) {
-  fs.cpSync(uploadsSrc, uploadsDst, { recursive: true });
-}
-
-console.log(`[backup] Created consistent backup at ${targetDir}`);

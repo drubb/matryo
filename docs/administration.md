@@ -19,12 +19,40 @@ pnpm reset-password <username>   # without Docker
 
 ## Backups
 
+A backup is a folder with a consistent copy of the database and `uploads/`. It contains the data of all accounts, so keep it as safe as the server itself. Site icons (`site-icons/`) are not included, because Matryo downloads them again when they are needed.
+
+### Scheduled backups
+
+Set `BACKUP_INTERVAL_HOURS`, and Matryo creates backups on its own while it is running:
+
+```bash
+-e BACKUP_INTERVAL_HOURS=24 \
+-e BACKUP_KEEP=7 \
+```
+
+- The first backup is created right after the start, or within a minute on a new instance. After that, only the time since the last one counts, so restarts make no difference.
+- They are stored as `matryo-scheduled-…` in `backups/` next to the database (`/app/data/backups` in Docker), or in the folder from `BACKUP_DIR`.
+- After each new backup, the oldest scheduled ones beyond `BACKUP_KEEP` are deleted. Backups you made yourself always stay.
+- Every backup contains all images, so plan for `BACKUP_KEEP` + 1 times the size of `uploads/` and the database.
+- The server log shows the settings at the start, each backup, and each failure. After a failure, Matryo keeps the older backups and tries again an hour later.
+
+**By default, the backups are in the same volume as the data. If you lose the volume, you lose both.** Mount a folder from another disk, or copy the backups to another place regularly:
+
+```bash
+-v /mnt/other-disk/matryo:/backups \
+-e BACKUP_DIR=/backups \
+```
+
+The container runs as the user with UID 1000, who needs write access to that folder.
+
+### Manual backups
+
 ```bash
 docker exec matryo node scripts/backup.mjs /app/data/backups
 pnpm backup [target-dir]         # without Docker, default: ./backups
 ```
 
-This creates a folder with a consistent copy of the database and `uploads/` while Matryo keeps running. It contains the data of all accounts. Site icons (`site-icons/`) are not included, because Matryo downloads them again when they are needed. Do not copy only `matryo.db` from a running server, since recent changes may still be in its `-wal` file.
+Matryo can keep running in the meantime. Do not copy only `matryo.db` from a running server, since recent changes may still be in its `-wal` file.
 
 In Docker, the backup is stored in the same volume as the data. Copy it to another place as well:
 
@@ -32,7 +60,9 @@ In Docker, the backup is stored in the same volume as the data. Copy it to anoth
 docker cp matryo:/app/data/backups ./matryo-backups
 ```
 
-Matryo also saves copies of the database on its own: before a schema migration (`matryo.db.bak-v…` next to the database) and before a JSON import (`backups/pre-import-….db`, the newest five are kept).
+### Copies before risky changes
+
+Even without scheduled backups, Matryo saves copies of the database: before a schema migration (`matryo.db.bak-v…` next to the database) and before a JSON import (`backups/pre-import-….db`, the newest five are kept).
 
 Users can export their own boards as JSON under **Settings → Data & Backup**. See [Export and import](user-guide.md#export-and-import) for what that covers.
 

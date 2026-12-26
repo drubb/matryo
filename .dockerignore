@@ -15,5 +15,6 @@ extension
 tests
 scripts/*
 !scripts/backup.mjs
+!scripts/create-backup.mjs
 !scripts/reset-password.mjs
 .DS_Store

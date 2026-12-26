@@ -46,6 +46,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/boards.ts` — Boards, columns, entries, search, archive. `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
 - `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background when a link is saved, after an import, and once per server start.
 - `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
+- `scripts/create-backup.mjs` — Creates a backup, for `scripts/backup.mjs` and for the scheduled ones in `src/lib/server/scheduled-backups.ts`. The names of the backup folders are the only record of when one was made. `jobs.ts` runs recurring tasks (`startJob`).
 - `src/lib/server/settings.ts` — Preferences per user, stored in `user_settings` (`fontSize`, `cardLayout`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
@@ -57,7 +58,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `organize`, `preview`, `sharing`, `templates`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `organize`, `preview`, `scheduled-backups`, `sharing`, `templates`).
 
 ## Conventions & Gotchas
 

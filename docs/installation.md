@@ -71,18 +71,21 @@ For public deployments, set `MATRYO_USERNAME` and `MATRYO_PASSWORD` before the f
 
 [.env.example](../.env.example) contains a starting point for production.
 
-| Variable            | Default                   | Description                                                                                                                                                                     |
-| ------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`              | `3000`                    | HTTP port of the production server. The development server uses `5173`.                                                                                                         |
-| `ORIGIN`            | _(required)_              | Public address, such as `https://your-domain.example`. It is used to check where requests come from. Without it, the server assumes HTTPS and rejects sign-ins over plain HTTP. |
-| `BODY_SIZE_LIMIT`   | `512K` (`256M` in Docker) | Largest accepted request. Set it to `256M` without Docker, so that image uploads (up to 10 MB) and JSON imports (which contain all images) work.                                |
-| `DATABASE_PATH`     | `./data/matryo.db`        | Path of the SQLite database. `uploads/` and `site-icons/` are stored next to it. The Docker image uses `/app/data/matryo.db`.                                                   |
-| `COOKIE_SECURE`     | `false`                   | Set it to `true` when Matryo is served over HTTPS.                                                                                                                              |
-| `MATRYO_USERNAME`   | _(unset)_                 | Username of the first account, an admin, created on the first start.                                                                                                            |
-| `MATRYO_PASSWORD`   | _(unset)_                 | Password of the first account.                                                                                                                                                  |
-| `MATRYO_SETUP_CODE` | _(generated)_             | Your own one-time setup code. If it is unset, a random code is written to the server log.                                                                                       |
-| `ADDRESS_HEADER`    | _(unset)_                 | Header with the client's IP address behind a reverse proxy, such as `x-forwarded-for`. Rate limiting needs it to tell clients apart.                                            |
-| `PROTOCOL_HEADER`   | _(unset)_                 | Header with the original protocol behind a reverse proxy, such as `x-forwarded-proto`.                                                                                          |
+| Variable                | Default                         | Description                                                                                                                                                                     |
+| ----------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                  | `3000`                          | HTTP port of the production server. The development server uses `5173`.                                                                                                         |
+| `ORIGIN`                | _(required)_                    | Public address, such as `https://your-domain.example`. It is used to check where requests come from. Without it, the server assumes HTTPS and rejects sign-ins over plain HTTP. |
+| `BODY_SIZE_LIMIT`       | `512K` (`256M` in Docker)       | Largest accepted request. Set it to `256M` without Docker, so that image uploads (up to 10 MB) and JSON imports (which contain all images) work.                                |
+| `DATABASE_PATH`         | `./data/matryo.db`              | Path of the SQLite database. `uploads/` and `site-icons/` are stored next to it. The Docker image uses `/app/data/matryo.db`.                                                   |
+| `COOKIE_SECURE`         | `false`                         | Set it to `true` when Matryo is served over HTTPS.                                                                                                                              |
+| `MATRYO_USERNAME`       | _(unset)_                       | Username of the first account, an admin, created on the first start.                                                                                                            |
+| `MATRYO_PASSWORD`       | _(unset)_                       | Password of the first account.                                                                                                                                                  |
+| `MATRYO_SETUP_CODE`     | _(generated)_                   | Your own one-time setup code. If it is unset, a random code is written to the server log.                                                                                       |
+| `BACKUP_INTERVAL_HOURS` | _(unset)_                       | Hours between [scheduled backups](administration.md#scheduled-backups), such as `24`. Without it, there are none.                                                               |
+| `BACKUP_KEEP`           | `7`                             | How many scheduled backups to keep.                                                                                                                                             |
+| `BACKUP_DIR`            | `backups/` next to the database | Folder for scheduled backups.                                                                                                                                                   |
+| `ADDRESS_HEADER`        | _(unset)_                       | Header with the client's IP address behind a reverse proxy, such as `x-forwarded-for`. Rate limiting needs it to tell clients apart.                                            |
+| `PROTOCOL_HEADER`       | _(unset)_                       | Header with the original protocol behind a reverse proxy, such as `x-forwarded-proto`.                                                                                          |
 
 Set the two header variables only if a proxy in front of Matryo sets these headers. Otherwise, clients could send any value themselves.
 

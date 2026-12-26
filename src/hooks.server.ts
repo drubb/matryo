@@ -1,5 +1,5 @@
 import { json, redirect } from '@sveltejs/kit';
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { getDb } from '#lib/server/db.js';
 import {
   ensureSetupCode,
@@ -9,6 +9,7 @@ import {
 } from '#lib/server/auth.js';
 import { withEventSource } from '#lib/server/events.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
+import { scheduleBackups } from '#lib/server/scheduled-backups.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
 
@@ -58,6 +59,9 @@ function extractBearerToken(header: string | null): string | undefined {
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   return match?.[1]?.trim() || undefined;
 }
+
+/** Runs when the server starts, so backups do not wait for the first request. */
+export const init: ServerInit = () => scheduleBackups();
 
 export const handle: Handle = async ({ event, resolve }) => {
   const db = getDb();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { parseIconLinks } from './html-head.js';
 import { repairIco } from './ico.js';
+import { startJob } from './jobs.js';
 import { fetchPageHead, fetchRemoteImage, PrivateAddressError } from './link-preview.js';
 import { getUploadsDir, sniffImageExtension } from './uploads.js';
 
@@ -198,16 +199,6 @@ export async function cleanupSiteIcons(
   return deleted;
 }
 
-let cleanupScheduled = false;
-
 export function scheduleSiteIconCleanup(db: DatabaseSync): void {
-  if (cleanupScheduled) return;
-  cleanupScheduled = true;
-  const run = () => {
-    void cleanupSiteIcons(db).catch((err) => {
-      console.error('[matryo] Site icon cleanup failed:', err);
-    });
-  };
-  run();
-  setInterval(run, DAY_MS).unref?.();
+  startJob('Site icon cleanup', DAY_MS, () => cleanupSiteIcons(db));
 }
