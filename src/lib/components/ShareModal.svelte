@@ -142,7 +142,7 @@
   <!-- Gets its own row if there is no space for it next to the buttons -->
   <div class="min-w-0 flex-1 basis-32" title={personName(person)}>
     <p class="truncate text-sm font-medium text-[var(--text-primary)]">
-      {personName(person)}{person.username === currentUsername ? ' (you)' : ''}
+      {personName(person)}{person.username === currentUsername ? ` ${m.you_in_brackets()}` : ''}
     </p>
     {#if person.displayName}
       <p class="truncate text-xs text-[var(--text-secondary)]">{person.username}</p>
@@ -238,7 +238,9 @@
               {#if member.inherited}
                 <span class="max-w-48 text-right">
                   {roleText(member.role)}
-                  {member.via ? `through “${member.via}”` : m.through_a_board_around_this_one()}
+                  {member.via
+                    ? m.through_board({ board: member.via })
+                    : m.through_a_board_around_this_one()}
                 </span>
               {:else if isOwner}
                 <select

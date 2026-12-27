@@ -65,14 +65,14 @@
       <ul class="space-y-2">
         {#each entries as entry (entry.id)}
           <li
-            class="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2"
+            class="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2"
           >
             <EntryTypeIcon type={entry.type} />
             <button
               type="button"
               onclick={() => onEdit(entry)}
               title={m.open_title({ title: entry.title })}
-              class="min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium text-[var(--text-primary)] hover:underline"
+              class="min-w-0 flex-1 basis-32 cursor-pointer truncate text-left text-sm font-medium text-[var(--text-primary)] hover:underline"
             >
               {entry.title}
             </button>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { getFormatLocale } from '#lib/format-locale.js';
   import type { AppSettings } from '#lib/types.js';
 
   let {
@@ -31,7 +31,7 @@
   ];
   const HOURS = Array.from({ length: 24 }, (_, hour) => ({
     value: hour,
-    label: new Date(2000, 0, 1, hour).toLocaleTimeString(getLocale(), {
+    label: new Date(2000, 0, 1, hour).toLocaleTimeString(getFormatLocale(), {
       hour: 'numeric',
       minute: '2-digit',
     }),
@@ -92,7 +92,7 @@
     </div>
   </fieldset>
   {#if settings.reminders}
-    <div class="grid gap-3 sm:grid-cols-3">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
       <div>
         <label
           for="{uid}-days"

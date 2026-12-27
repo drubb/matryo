@@ -366,7 +366,7 @@ async function main() {
     browser = await puppeteer.launch({
       executablePath: browserPath,
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--accept-lang=en-US'],
     });
 
     const page = await browser.newPage();

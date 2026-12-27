@@ -23,7 +23,7 @@
   title={m.choose_a_new_password()}
   text={m.this_signs_you_out_on_all_devices()}
   valid={data.valid}
-  submitLabel="Save password"
+  submitLabel={m.save_password()}
   onSubmit={submit}
 >
   <PasswordInput id="password" label={m.new_password()} bind:value={password} />

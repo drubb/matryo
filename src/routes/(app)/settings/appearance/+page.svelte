@@ -4,6 +4,7 @@
   import EntryCard from '#lib/components/EntryCard.svelte';
   import ShortcutsModal from '#lib/components/ShortcutsModal.svelte';
   import { applyFontSize, FONT_SIZE_OPTIONS } from '#lib/font-size.js';
+  import { LANGUAGE_OPTIONS } from '#lib/language.js';
   import { saveSettings } from '#lib/settings-api.js';
   import { toasts } from '#lib/toast.svelte.js';
   import type {
@@ -11,6 +12,7 @@
     EntrySummary,
     FontSizePreference,
     Label,
+    LanguagePreference,
   } from '#lib/types.js';
 
   let { data } = $props();
@@ -40,6 +42,17 @@
       toasts.showError(err, m.failed_to_save_settings());
       fontSize = data.settings.fontSize;
       applyFontSize(fontSize, false);
+    }
+  }
+
+  async function chooseLanguage(select: HTMLSelectElement) {
+    try {
+      await saveSettings({ language: select.value as LanguagePreference });
+      // The server sends the page in the new language
+      location.reload();
+    } catch (err) {
+      toasts.showError(err, m.failed_to_save_settings());
+      select.value = data.settings.language;
     }
   }
 
@@ -79,6 +92,28 @@
 </script>
 
 <div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div class="min-w-0 flex-1 basis-60">
+      <label for="language" class="text-sm font-semibold text-[var(--text-primary)]">
+        {m.language()}
+      </label>
+      <p id="language-hint" class="mt-0.5 text-xs text-[var(--text-secondary)]">
+        {m.the_language_of_the_app_and_its()}
+      </p>
+    </div>
+    <select
+      id="language"
+      aria-describedby="language-hint"
+      value={data.settings.language}
+      onchange={(e) => chooseLanguage(e.currentTarget)}
+      class="rounded-lg border border-[var(--border)] bg-[var(--bg-app)] py-1.5 pl-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+    >
+      {#each LANGUAGE_OPTIONS as option (option.value)}
+        <option value={option.value}>{option.label}</option>
+      {/each}
+    </select>
+  </div>
+  <hr class="border-[var(--border)]" />
   <fieldset class="min-w-0">
     <legend class="text-sm font-semibold text-[var(--text-primary)]">{m.card_layout()}</legend>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">

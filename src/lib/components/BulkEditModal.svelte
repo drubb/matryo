@@ -122,7 +122,7 @@
         >
           {#each targets as option (option.id)}
             <option value={option.id}>
-              {option.label}{option.id === currentBoardId ? ' (current)' : ''}
+              {option.label}{option.id === currentBoardId ? ` ${m.current_in_brackets()}` : ''}
             </option>
           {/each}
         </select>

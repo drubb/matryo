@@ -69,7 +69,7 @@
                 {item.title}
               </a>
             {:else}
-              “{item.title}”
+              {m.title_in_quotes({ title: item.title })}
             {/if}
             {text.after}
             <p class="text-xs text-[var(--text-secondary)]">

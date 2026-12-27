@@ -95,7 +95,7 @@
                   <time datetime={isoTime(item.createdAt)}>
                     {formatTime(item.createdAt)}
                   </time>{item.location ? ` · ${item.location}` : ''}{item.isArchived
-                    ? ' · Archived'
+                    ? ` · ${m.archived_word()}`
                     : ''}
                 </span>
               </span>

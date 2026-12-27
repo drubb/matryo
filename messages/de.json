@@ -1,0 +1,1786 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "session_expired": "Sitzung abgelaufen",
+  "request_failed": "Anfrage fehlgeschlagen ({status})",
+  "all_votes": "Alle Stimmen",
+  "with_votes": "Mit Stimmen",
+  "without_votes": "Ohne Stimmen",
+  "moved_column_to_position": "Spalte {title} an Position {position} von {count} verschoben.",
+  "ready_to_drop_title_in_column": "{title} kann{in_column} abgelegt werden.",
+  "drop_position": "Ablegen an Position {position} von {total}{in_column}.",
+  "moved_title_to_position": "{title} an Position {position} von {count}{in_column} verschoben.",
+  "moved_title_to_column": "{title} nach {column} verschoben.",
+  "moved_title_to_column_position": "{title} nach {column} verschoben, Position {position} von {total}.",
+  "title_stayed_where_it_was": "{title} ist geblieben, wo es war.",
+  "title_stayed_in_position": "{title} ist an Position {position} geblieben.",
+  "failed_to_move_what": "{what} konnte nicht verschoben werden",
+  "failed_to_change_the_entries": "Die Einträge konnten nicht geändert werden",
+  "manual_order": "Manuelle Reihenfolge",
+  "due_date": "Fälligkeitsdatum",
+  "title": "Titel",
+  "newest_first": "Neueste zuerst",
+  "oldest_first": "Älteste zuerst",
+  "recently_changed": "Zuletzt geändert",
+  "most_votes": "Meiste Stimmen",
+  "this_board_is_sorted": "Dieses Board ist sortiert ({order}). Wähle \"Manuelle Reihenfolge\", um Einträge selbst anzuordnen.",
+  "failed_to_create_column": "Die Spalte konnte nicht angelegt werden",
+  "failed_to_rename_column": "Die Spalte konnte nicht umbenannt werden",
+  "failed_to_update_favorite": "Der Favorit konnte nicht geändert werden",
+  "failed_to_change_your_vote": "Deine Stimme konnte nicht geändert werden",
+  "failed_to_create_entry": "Der Eintrag konnte nicht angelegt werden",
+  "failed_to_move_entry": "Der Eintrag konnte nicht verschoben werden",
+  "failed_to_reorder_column": "Die Spalte konnte nicht verschoben werden",
+  "could_not_move_entry_into_board": "Der Eintrag konnte nicht in das Board verschoben werden",
+  "minimal": "Minimal",
+  "title_only": "Nur Titel",
+  "standard": "Standard",
+  "n_2_lines_of_text": "2 Zeilen Text",
+  "detailed": "Details",
+  "n_4_lines_of_text": "4 Zeilen Text",
+  "something_went_wrong": "Etwas ist schiefgelaufen",
+  "this_link_no_longer_works": "Dieser Link funktioniert nicht mehr",
+  "it_has_expired_or_was_already_used": "Er ist abgelaufen oder wurde schon benutzt. Bitte einen Admin dieses Servers um einen neuen.",
+  "saving": "Speichern…",
+  "go_to_sign_in": "Zur Anmeldung",
+  "failed_to_load_the_activity": "Die Aktivitäten konnten nicht geladen werden",
+  "activity": "Aktivitäten",
+  "nothing_has_happened_here_since_the_board": "Hier ist noch nichts passiert, seit das Board geteilt wurde.",
+  "show_earlier_activity": "Frühere Aktivitäten anzeigen",
+  "add_column": "Spalte hinzufügen",
+  "column_title": "Titel der Spalte",
+  "column_title_placeholder": "Titel der Spalte…",
+  "adding": "Hinzufügen…",
+  "add_column_button": "Spalte hinzufügen",
+  "cancel": "Abbrechen",
+  "browser_extension": "Browser-Erweiterung",
+  "can_open_your_boards_and_add_and": "Kann deine Boards öffnen sowie Karten und Links hinzufügen und ändern.",
+  "read_only": "Nur lesen",
+  "can_read_everything_on_your_boards_including": "Kann alles auf deinen Boards lesen, auch auf geteilten, und deine Daten exportieren. Eine gute Wahl für KI-Assistenten.",
+  "read_and_write": "Lesen und schreiben",
+  "can_also_change_and_delete_boards_and": "Kann auch Boards und alles darauf ändern und löschen. Kann keine Boards teilen und den Papierkorb nicht leeren.",
+  "calendar_feed": "Kalender-Abo",
+  "creates_an_address_that_shows_everything_with": "Erzeugt eine Adresse, die alles mit Fälligkeitsdatum in einer Kalender-App zeigt, und sonst nichts.",
+  "could_not_copy_automatically_select_the_text": "Automatisches Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn selbst.",
+  "api_tokens": "API-Token",
+  "the_browser_extension_scripts_ai_assistants_and": "Die Browser-Erweiterung, Skripte, KI-Assistenten und Kalender-Apps nutzen ein Token statt deines Passworts. Erstelle für jedes ein eigenes, dann kannst du es einzeln widerrufen.",
+  "copied": "Kopiert",
+  "copy": "Kopieren",
+  "on_shared_boards_only_include_what_is": "Von geteilten Boards nur, was mir zugewiesen ist",
+  "subscribe_to_this_address_in_your_calendar": "Abonniere diese Adresse in deiner Kalender-App. Wer sie kennt, kann deine Termine sehen, also behalte sie für dich.",
+  "revoke_token_name": "Token {name} widerrufen",
+  "revoke_token": "Token widerrufen",
+  "revoke_name_whatever_uses_this_token_loses": "{#strong}{name}{/strong} widerrufen? Was dieses Token nutzt, verliert sofort den Zugriff.",
+  "revoke": "Widerrufen",
+  "name": "Name",
+  "where_you_use_it_such_as_chrome": "Wo du es nutzt, zum Beispiel Chrome im Büro",
+  "access": "Zugriff",
+  "last_day_optional": "Letzter Tag (optional)",
+  "create_token": "Token erstellen",
+  "failed_to_load_the_archive": "Das Archiv konnte nicht geladen werden",
+  "failed_to_restore": "Wiederherstellen fehlgeschlagen",
+  "archived_entries": "Archivierte Einträge",
+  "nothing_is_archived_on_this_board": "Auf diesem Board ist nichts archiviert.",
+  "open_title": "{title} öffnen",
+  "restore_title": "{title} wiederherstellen",
+  "restore": "Wiederherstellen",
+  "failed_to_load_the_people_on_this": "Die Personen auf diesem Board konnten nicht geladen werden",
+  "assigned_to": "Zugewiesen an",
+  "failed_to_load_the_files": "Die Dateien konnten nicht geladen werden",
+  "uploading_name": "{name} wird hochgeladen",
+  "failed_to_upload_name": "\"{name}\" konnte nicht hochgeladen werden",
+  "failed_to_remove_the_file": "Die Datei konnte nicht entfernt werden",
+  "the_file_is_back": "Die Datei ist wieder da",
+  "failed_to_restore_the_file": "Die Datei konnte nicht wiederhergestellt werden",
+  "download_name": "{name} herunterladen",
+  "download": "Herunterladen: ",
+  "size_added_time": "{size}, hinzugefügt: {time}",
+  "remove_name": "{name} entfernen",
+  "remove": "Entfernen",
+  "removed_name": "\"{name}\" entfernt.",
+  "undo": "Rückgängig",
+  "attach_files": "Dateien anhängen",
+  "or_drop_them_here": "Oder hier ablegen, bis zu {size} pro Datei",
+  "attaching_files_is_turned_off_sentence": "Auf diesem Server können keine Dateien angehängt werden.",
+  "filter_this_board": "Dieses Board filtern",
+  "filter_entries_placeholder": "Einträge filtern…",
+  "filter_entries_by_text": "Einträge nach Text filtern",
+  "filter_by_due_date": "Nach Fälligkeit filtern",
+  "filter_by_person": "Nach Person filtern",
+  "anyone": "Alle Personen",
+  "nobody_assigned": "Niemand zugewiesen",
+  "filter_by_votes": "Nach Stimmen filtern",
+  "filter_by_labels": "Nach Labels filtern",
+  "labels": "Labels",
+  "filter_by_label_name": "Nach Label {name} filtern",
+  "stop_filtering_by_label_name": "Nicht mehr nach Label {name} filtern",
+  "remove_from_the_filter": "Aus dem Filter entfernen",
+  "count_of_total": "{count} von {total}",
+  "clear_filter": "Filter löschen",
+  "archive_with_count": "Archiv ({count})",
+  "show_what_happened_on_this_board": "Zeigen, was auf diesem Board passiert ist",
+  "voting": "Abstimmung",
+  "set_up_votes_for_the_entries_on": "Abstimmung über die Einträge auf diesem Board einrichten",
+  "convert_to_board": "In Board umwandeln",
+  "convert_to_collection": "In Sammlung umwandeln",
+  "convert_collection_to_board": "Sammlung in Board umwandeln",
+  "convert_board_to_collection": "Board in Sammlung umwandeln",
+  "save_as_template": "Als Vorlage speichern",
+  "save_board_as_template": "Board als Vorlage speichern",
+  "remove_title_from_favorites": "{title} aus den Favoriten entfernen",
+  "add_title_to_favorites": "{title} zu den Favoriten hinzufügen",
+  "collection": "Sammlung",
+  "remove_from_favorites": "Aus den Favoriten entfernen",
+  "add_to_favorites": "Zu den Favoriten hinzufügen",
+  "edit_title_and_description": "Titel und Beschreibung bearbeiten",
+  "edit_details": "Details bearbeiten",
+  "your_votes_for_entries_on_this_board": "Deine Stimmen für Einträge auf diesem Board",
+  "filter": "Filtern",
+  "filter_entries": "Einträge filtern",
+  "sort_entries": "Einträge sortieren",
+  "select": "Auswählen",
+  "select_entries": "Einträge auswählen",
+  "shared": "Geteilt",
+  "share": "Teilen",
+  "show_who_has_access": "Zeigen, wer Zugriff hat",
+  "share_with_other_people": "Mit anderen Personen teilen",
+  "more_actions": "Weitere Aktionen",
+  "more": "Mehr",
+  "could_not_open_this_entry": "Dieser Eintrag konnte nicht geöffnet werden",
+  "moved_title": "\"{title}\" verschoben",
+  "restored_title": "\"{title}\" wiederhergestellt",
+  "failed_to_delete": "Löschen fehlgeschlagen",
+  "moved_title_to_the_trash": "\"{title}\" in den Papierkorb verschoben",
+  "everything_inside_it": "alles darin",
+  "it_goes_to_the_trash_of_person": "Es kommt in den Papierkorb von {person} und lässt sich dort 30 Tage lang wiederherstellen.",
+  "you_can_restore_it_for_30_days": "Du kannst es 30 Tage lang wiederherstellen.",
+  "until_then_nobody_you_shared_it_with": " Bis dahin kann es niemand öffnen, mit dem du es geteilt hast.",
+  "delete_kind_question": [
+    {
+      "declarations": ["input kind"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=card": "Karte löschen?",
+        "kind=link": "Link löschen?",
+        "kind=board": "Board löschen?",
+        "kind=collection": "Sammlung löschen?",
+        "kind=column": "Spalte löschen?",
+        "kind=*": "Eintrag löschen?"
+      }
+    }
+  ],
+  "move_the_empty_kind_to_the_trash": [
+    {
+      "declarations": ["input kind", "input title", "input note"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=card": "Die leere Karte \"{title}\" in den Papierkorb verschieben?{note}",
+        "kind=link": "Den leeren Link \"{title}\" in den Papierkorb verschieben?{note}",
+        "kind=board": "Das leere Board \"{title}\" in den Papierkorb verschieben?{note}",
+        "kind=collection": "Die leere Sammlung \"{title}\" in den Papierkorb verschieben?{note}",
+        "kind=column": "Die leere Spalte \"{title}\" in den Papierkorb verschieben?{note}",
+        "kind=*": "Den leeren Eintrag \"{title}\" in den Papierkorb verschieben?{note}"
+      }
+    }
+  ],
+  "move_title_to_the_trash_along_with": "\"{title}\" mit Inhalt ({contents}) in den Papierkorb verschieben? {restoring}{sharing}",
+  "delete_kind": [
+    {
+      "declarations": ["input kind"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=card": "Karte löschen",
+        "kind=link": "Link löschen",
+        "kind=board": "Board löschen",
+        "kind=collection": "Sammlung löschen",
+        "kind=column": "Spalte löschen",
+        "kind=*": "Eintrag löschen"
+      }
+    }
+  ],
+  "archived_title": "\"{title}\" archiviert",
+  "restored_what": "{what} wiederhergestellt",
+  "moved_what_to_the_trash": "{what} in den Papierkorb verschoben",
+  "archived_what": "{what} archiviert",
+  "delete_what": "{what} löschen?",
+  "saved_template_name": "Vorlage \"{name}\" gespeichert",
+  "settings_for_votes_saved": "Einstellungen für die Abstimmung gespeichert",
+  "remove_all_votes_question": "Alle Stimmen entfernen?",
+  "remove_votes": "Stimmen entfernen",
+  "removed_all_votes": "Alle Stimmen entfernt",
+  "failed_to_remove_the_votes": "Die Stimmen konnten nicht entfernt werden",
+  "added_title": "\"{title}\" hinzugefügt",
+  "converted_title_to_type": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "\"{title}\" in eine Karte umgewandelt",
+        "type=link": "\"{title}\" in einen Link umgewandelt",
+        "type=board": "\"{title}\" in ein Board umgewandelt",
+        "type=collection": "\"{title}\" in eine Sammlung umgewandelt",
+        "type=column": "\"{title}\" in eine Spalte umgewandelt",
+        "type=*": "\"{title}\" in einen Eintrag umgewandelt"
+      }
+    }
+  ],
+  "this_type_is_archived_and_hidden_from": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Diese Karte ist archiviert und in der Seitenleiste ausgeblendet.",
+        "type=link": "Dieser Link ist archiviert und in der Seitenleiste ausgeblendet.",
+        "type=board": "Dieses Board ist archiviert und in der Seitenleiste ausgeblendet.",
+        "type=collection": "Diese Sammlung ist archiviert und in der Seitenleiste ausgeblendet.",
+        "type=column": "Diese Spalte ist archiviert und in der Seitenleiste ausgeblendet.",
+        "type=*": "Dieser Eintrag ist archiviert und in der Seitenleiste ausgeblendet."
+      }
+    }
+  ],
+  "title_entries": "Einträge von {title}",
+  "confirm": "Bestätigen",
+  "column": "Spalte",
+  "board": "Board",
+  "breadcrumb": "Pfad",
+  "show_the_whole_path": "Den ganzen Pfad zeigen",
+  "change_labels": "Labels ändern",
+  "set_due_date": "Fälligkeitsdatum setzen",
+  "move_entries": "Einträge verschieben",
+  "this_changes_count_entries": "Das ändert {count_entries}.",
+  "board_location": "Ort des Boards",
+  "only_owner_can_add_labels": "Nur {owner} kann diesem Board Labels hinzufügen.",
+  "you_have_no_labels_yet_create_them": "Du hast noch keine Labels. Lege sie in der Seitenleiste unter \"Labels\" an.",
+  "on_count": "bei {count}",
+  "remove_due_date": "Fälligkeitsdatum entfernen",
+  "move": "Verschieben",
+  "save": "Speichern",
+  "title_header": "Kopfzeile von {title}",
+  "drag_column_title": "Spalte {title} ziehen",
+  "drag_to_reorder_column_or_press_enter": "Ziehen, um die Spalte zu verschieben, oder Enter/Leertaste und dann die Pfeiltasten drücken",
+  "title_click_to_rename": "{title}\nZum Umbenennen klicken",
+  "select_all_in_column_title": "Alles in Spalte {title} auswählen",
+  "select_all_in_this_column": "Alles in dieser Spalte auswählen",
+  "remove_column_title_from_favorites": "Spalte {title} aus den Favoriten entfernen",
+  "add_column_title_to_favorites": "Spalte {title} zu den Favoriten hinzufügen",
+  "delete_column_title": "Spalte {title} löschen",
+  "delete_column": "Spalte löschen",
+  "drop_here": "Hier ablegen",
+  "failed_to_load_the_comments": "Die Kommentare konnten nicht geladen werden",
+  "comment_added": "Kommentar hinzugefügt",
+  "failed_to_add_the_comment": "Der Kommentar konnte nicht hinzugefügt werden",
+  "comment_saved": "Kommentar gespeichert",
+  "failed_to_save_the_comment": "Der Kommentar konnte nicht gespeichert werden",
+  "comment_deleted": "Kommentar gelöscht",
+  "failed_to_delete_the_comment": "Der Kommentar konnte nicht gelöscht werden",
+  "keep": "Behalten",
+  "delete_for_good": "Endgültig löschen",
+  "edit_comment": "Kommentar bearbeiten",
+  "delete_comment_by_author": "Kommentar von {author} löschen",
+  "delete_comment": "Kommentar löschen",
+  "comment_text": "Text des Kommentars",
+  "save_comment": "Kommentar speichern",
+  "no_comments": "Keine Kommentare",
+  "write_a_comment": "Kommentar schreiben…",
+  "new_comment": "Neuer Kommentar",
+  "add_comment": "Kommentar hinzufügen",
+  "could_not_read_this_file": "Diese Datei konnte nicht gelesen werden",
+  "import_failed": "Import fehlgeschlagen",
+  "from_other_apps": "Aus anderen Apps",
+  "add_a_trello_board_json_or_the": "Füge ein Trello-Board (JSON) oder die Lesezeichen deines Browsers (HTML) als neues Board oder neue Sammlung auf Home hinzu. Alles, was du hast, bleibt unverändert.",
+  "import_from_trello_or_bookmarks": "Trello oder Lesezeichen importieren",
+  "trello_or_bookmarks_file": "Datei von Trello oder mit Lesezeichen",
+  "not_included": "Nicht enthalten",
+  "left_out": "Ausgelassen",
+  "leave_out_links_i_have_saved_already": "Links auslassen, die ich schon gespeichert habe",
+  "importing": "Importieren…",
+  "import": "Importieren",
+  "choose_a_template_with_at_least_one": "Wähle eine Vorlage mit mindestens einer Spalte für die vorhandenen Einträge.",
+  "conversion_failed": "Umwandeln fehlgeschlagen",
+  "convert_board_to_collection_heading": "Board in Sammlung umwandeln",
+  "convert_collection_to_board_heading": "Sammlung in Board umwandeln",
+  "close_dialog": "Dialog schließen",
+  "convert_title_into_a_kanban_board_choose": "{#strong}{title}{/strong} in ein Kanban-Board umwandeln. Wähle unten eine Vorlage. Vorhandene Einträge ({entry_count}) kommen in die erste Spalte.",
+  "board_template": "Board-Vorlage",
+  "empty_board_no_columns": "Leeres Board (keine Spalten)",
+  "only_the_columns_of_this_template_are": "Von dieser Vorlage werden nur die Spalten verwendet, nicht die Einträge.",
+  "no_templates_with_columns_exist_yet_save": "Es gibt noch keine Vorlagen mit Spalten. Speichere zuerst ein Board als Vorlage, oder leere diese Sammlung.",
+  "converting": "Umwandeln…",
+  "convert_to_collection_button": "Umwandeln",
+  "convert_to_board_button": "Umwandeln",
+  "failed_to_fetch_link_preview": "Die Vorschau des Links konnte nicht geladen werden",
+  "add_entry": "Eintrag hinzufügen",
+  "entry_type": "Art des Eintrags",
+  "card": "Karte",
+  "link": "Link",
+  "link_url": "Adresse des Links",
+  "fetch_link_preview": "Vorschau des Links laden",
+  "strips_known_tracking_parameters_utm_fbclid_gclid": "Entfernt bekannte Tracking-Parameter (utm_*, fbclid, gclid usw.) und behält nötige Parameter wie ?id=... oder ?v=...",
+  "remove_tracking_parameters": "Tracking-Parameter entfernen",
+  "you_already_saved_this_link": "Diesen Link hast du schon gespeichert:",
+  "and_count_more": "und {count} weitere",
+  "add_link_without_preview": "Link ohne Vorschau hinzufügen",
+  "entry_title": "Titel des Eintrags",
+  "board_title_placeholder": "Titel des Boards…",
+  "collection_title": "Titel der Sammlung…",
+  "title_auto_fetched_from_url": "Titel (wird von der Adresse geladen)…",
+  "card_title": "Titel der Karte…",
+  "optional_description": "Optionale Beschreibung",
+  "optional_description_placeholder": "Optionale Beschreibung…",
+  "fetching_adding": "Laden und hinzufügen…",
+  "add_board": "Board hinzufügen",
+  "add_collection": "Sammlung hinzufügen",
+  "add_link": "Link hinzufügen",
+  "add_card": "Karte hinzufügen",
+  "select_type_title": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte {title} auswählen",
+        "type=link": "Link {title} auswählen",
+        "type=board": "Board {title} auswählen",
+        "type=collection": "Sammlung {title} auswählen",
+        "type=column": "Spalte {title} auswählen",
+        "type=*": "Eintrag {title} auswählen"
+      }
+    }
+  ],
+  "close_video_player": "Video schließen",
+  "show_details": "Details anzeigen",
+  "edit_link": "Link bearbeiten",
+  "play_title": "{title} abspielen",
+  "play_video": "Video abspielen",
+  "drag_type_title": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte {title} ziehen",
+        "type=link": "Link {title} ziehen",
+        "type=board": "Board {title} ziehen",
+        "type=collection": "Sammlung {title} ziehen",
+        "type=column": "Spalte {title} ziehen",
+        "type=*": "Eintrag {title} ziehen"
+      }
+    }
+  ],
+  "drag_to_move_or_press_enter_space": "Zum Verschieben ziehen, oder Enter/Leertaste und dann die Pfeiltasten drücken",
+  "opens_in_new_tab_in_brackets": "(öffnet in neuem Tab)",
+  "favorite": "Favorit",
+  "favorite_in_brackets": "(Favorit)",
+  "opens_in_new_tab": "Öffnet in neuem Tab",
+  "contains_code_block": "Enthält Code",
+  "code": "Code",
+  "contains_diagram": "Enthält ein Diagramm",
+  "diagram": "Diagramm",
+  "vote_for_title": "Für {title} stimmen",
+  "take_back_your_vote": "Deine Stimme zurücknehmen",
+  "vote": "Abstimmen",
+  "show_details_of_link_title": "Details zum Link {title} anzeigen",
+  "edit_type_title": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte {title} bearbeiten",
+        "type=link": "Link {title} bearbeiten",
+        "type=board": "Board {title} bearbeiten",
+        "type=collection": "Sammlung {title} bearbeiten",
+        "type=column": "Spalte {title} bearbeiten",
+        "type=*": "Eintrag {title} bearbeiten"
+      }
+    }
+  ],
+  "edit_type": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte bearbeiten",
+        "type=link": "Link bearbeiten",
+        "type=board": "Board bearbeiten",
+        "type=collection": "Sammlung bearbeiten",
+        "type=column": "Spalte bearbeiten",
+        "type=*": "Eintrag bearbeiten"
+      }
+    }
+  ],
+  "delete_type_title": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte {title} löschen",
+        "type=link": "Link {title} löschen",
+        "type=board": "Board {title} löschen",
+        "type=collection": "Sammlung {title} löschen",
+        "type=column": "Spalte {title} löschen",
+        "type=*": "Eintrag {title} löschen"
+      }
+    }
+  ],
+  "delete_type": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte löschen",
+        "type=link": "Link löschen",
+        "type=board": "Board löschen",
+        "type=collection": "Sammlung löschen",
+        "type=column": "Spalte löschen",
+        "type=*": "Eintrag löschen"
+      }
+    }
+  ],
+  "drop_inside_title": "In \"{title}\" ablegen",
+  "no_description": "Keine Beschreibung",
+  "overdue": "Überfällig",
+  "due_today": "Heute fällig",
+  "due": "Fällig",
+  "done_of_total_tasks_done": "{done} von {total} Aufgaben erledigt",
+  "tasks_done": "Aufgaben erledigt",
+  "assigned_to_person": "Zugewiesen an {person}",
+  "you_have_unsaved_changes_discard_them_and": "Du hast ungespeicherte Änderungen. Verwerfen und diese Seite verlassen?",
+  "failed_to_refresh_preview": "Die Vorschau konnte nicht aktualisiert werden",
+  "failed_to_load_the_entry": "Der Eintrag konnte nicht geladen werden",
+  "failed_to_change_the_archive": "Das Archiv konnte nicht geändert werden",
+  "failed_to_duplicate_the_entry": "Der Eintrag konnte nicht dupliziert werden",
+  "title_is_required": "Ein Titel ist nötig",
+  "failed_to_save_changes": "Die Änderungen konnten nicht gespeichert werden",
+  "edit_home": "Home bearbeiten",
+  "edit_collection": "Sammlung bearbeiten",
+  "edit_board": "Board bearbeiten",
+  "edit_link_heading": "Link bearbeiten",
+  "edit_card": "Karte bearbeiten",
+  "url": "Adresse",
+  "refresh_metadata_fills_empty_fields_without_overwriting": "Vorschau neu laden (füllt leere Felder, ohne deinen Text zu überschreiben)",
+  "refresh": "Neu laden",
+  "metadata_refreshed_your_existing_title_and_description": "Vorschau neu geladen. Dein Titel und deine Beschreibung sind geblieben.",
+  "apply_fetched_text": "Geladenen Text übernehmen",
+  "board_title": "Titel des Boards",
+  "description_markdown": "Beschreibung (Markdown)",
+  "description": "Beschreibung",
+  "add_details_or_notes": "Details oder Notizen hinzufügen...",
+  "position": "Position",
+  "top_first_position": "Oben (erste Position)",
+  "bottom_last_position": "Unten (letzte Position)",
+  "this_board_is_sorted_the_position_applies": "Dieses Board ist sortiert. Die Position gilt für die manuelle Reihenfolge.",
+  "discard_my_changes_and_reload": "Meine Änderungen verwerfen und neu laden",
+  "save_my_changes_anyway": "Meine Änderungen trotzdem speichern",
+  "discard_unsaved_changes": "Ungespeicherte Änderungen verwerfen?",
+  "keep_editing": "Weiter bearbeiten",
+  "discard": "Verwerfen",
+  "delete": "Löschen",
+  "save_or_discard_your_changes_first": "Speichere oder verwirf zuerst deine Änderungen",
+  "restore_type_from_the_archive": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte aus dem Archiv holen",
+        "type=link": "Link aus dem Archiv holen",
+        "type=board": "Board aus dem Archiv holen",
+        "type=collection": "Sammlung aus dem Archiv holen",
+        "type=column": "Spalte aus dem Archiv holen",
+        "type=*": "Eintrag aus dem Archiv holen"
+      }
+    }
+  ],
+  "archive_type": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Karte archivieren",
+        "type=link": "Link archivieren",
+        "type=board": "Board archivieren",
+        "type=collection": "Sammlung archivieren",
+        "type=column": "Spalte archivieren",
+        "type=*": "Eintrag archivieren"
+      }
+    }
+  ],
+  "archive": "Archivieren",
+  "add_a_copy_of_this_type": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Eine Kopie dieser Karte hinzufügen",
+        "type=link": "Eine Kopie dieses Links hinzufügen",
+        "type=board": "Eine Kopie dieses Boards hinzufügen",
+        "type=collection": "Eine Kopie dieser Sammlung hinzufügen",
+        "type=column": "Eine Kopie dieser Spalte hinzufügen",
+        "type=*": "Eine Kopie dieses Eintrags hinzufügen"
+      }
+    }
+  ],
+  "duplicate": "Duplizieren",
+  "uploading": "Hochladen…",
+  "somebody_assigns_me": "Jemand weist mir etwas zu",
+  "somebody_comments_on_an_entry_i_have": "Jemand kommentiert einen Eintrag, mit dem ich zu tun habe",
+  "somebody_shares_a_board_with_me_or": "Jemand teilt ein Board mit mir oder ändert meinen Zugriff",
+  "something_is_due": "Etwas ist fällig",
+  "on_the_day": "Am selben Tag",
+  "failed_to_save_settings": "Die Einstellungen konnten nicht gespeichert werden",
+  "inbox": "Eingang",
+  "choose_what_appears_in_your_inbox_changes": "Wähle, was in deinem Eingang erscheint. Änderungen werden sofort gespeichert.",
+  "remind_me": "Erinnere mich",
+  "at": "Um",
+  "time_zone": "Zeitzone",
+  "failed_to_create_label": "Das Label konnte nicht angelegt werden",
+  "add_a_label": "Label hinzufügen…",
+  "label_suggestions": "Vorschläge für Labels",
+  "create": "Anlegen",
+  "name_is_already_assigned": "\"{name}\" ist schon zugewiesen",
+  "you_can_use_labels_that_are_already": "Du kannst Labels verwenden, die es auf diesem Board schon gibt. {owner_name} kann neue hinzufügen.",
+  "all_labels_are_assigned_type_a_name": "Alle Labels sind zugewiesen. Gib einen Namen ein, um ein neues anzulegen.",
+  "type_a_name_to_create_your_first": "Gib einen Namen ein, um dein erstes Label anzulegen.",
+  "assigned_labels": "Zugewiesene Labels",
+  "remove_label_name": "Label {name} entfernen",
+  "remove_label": "Label entfernen",
+  "failed_to_update_label": "Das Label konnte nicht geändert werden",
+  "no_labels_yet_create_one_here_then": "Noch keine Labels. Lege hier eines an und weise es zu, wenn du einen Eintrag bearbeitest.",
+  "name_of_label_name": "Name des Labels {name}",
+  "color_of_label_name": "Farbe des Labels {name}",
+  "delete_label_name": "Label {name} löschen",
+  "delete_label": "Label löschen",
+  "website_link": "Link zur Website",
+  "write_markdown_paste_images_directly_add_code": "Schreibe Markdown… Füge Bilder direkt ein, dazu ```Codeblöcke``` oder ```mermaid-Diagramme.",
+  "image_upload_failed": "Das Bild konnte nicht hochgeladen werden",
+  "heading": "Überschrift",
+  "insert_heading": "Überschrift einfügen",
+  "bold": "Fett",
+  "italic": "Kursiv",
+  "inline_code": "Code im Text",
+  "code_block_language": "Sprache des Codeblocks",
+  "wrap_selection_in_code_block_or_unwrap": "Auswahl in einen Codeblock setzen (oder daraus lösen)",
+  "wrap_or_unwrap_code_block": "In Codeblock setzen oder daraus lösen",
+  "fence": "Block",
+  "mermaid_diagram": "Mermaid-Diagramm",
+  "insert_mermaid_diagram": "Mermaid-Diagramm einfügen",
+  "quote": "Zitat",
+  "insert_quote": "Zitat einfügen",
+  "list": "Liste",
+  "insert_list": "Liste einfügen",
+  "list_item": "Listenpunkt",
+  "insert_link": "Link einfügen",
+  "link_text": "Linktext",
+  "upload_image_or_paste_directly": "Bild hochladen (oder direkt einfügen)",
+  "upload_image": "Bild hochladen",
+  "editor_view_mode": "Ansicht des Editors",
+  "write_mode": "Schreiben",
+  "write": "Schreiben",
+  "split_write_and_preview_mode": "Schreiben und Vorschau nebeneinander",
+  "split": "Beides",
+  "preview_mode": "Vorschau",
+  "preview": "Vorschau",
+  "exit_fullscreen_editor": "Vollbild des Editors beenden",
+  "fullscreen_editor": "Editor im Vollbild",
+  "exit_fullscreen_esc": "Vollbild beenden (Esc)",
+  "expand_to_fullscreen": "Im Vollbild öffnen",
+  "rendering_diagram": "Diagramm wird gezeichnet…",
+  "unwrap": "Nicht umbrechen",
+  "wrap": "Umbrechen",
+  "nothing_to_preview_yet": "Noch nichts für die Vorschau da.",
+  "new_label": "Neues Label…",
+  "new_label_name": "Name des neuen Labels",
+  "new_label_color": "Farbe des neuen Labels",
+  "add": "Hinzufügen",
+  "password": "Passwort",
+  "at_least_8_characters": "Mindestens 8 Zeichen",
+  "hide_password": "Passwort verbergen",
+  "show_password": "Passwort anzeigen",
+  "push_messages_need_an_address_with_https": "Push-Nachrichten brauchen eine Adresse mit HTTPS.",
+  "on_an_iphone_or_ipad_add_matryo": "Füge Matryo auf einem iPhone oder iPad zuerst zum Home-Bildschirm hinzu. Schalte die Nachrichten dann in der App ein.",
+  "this_browser_does_not_support_push_messages": "Dieser Browser unterstützt keine Push-Nachrichten.",
+  "failed_to_load_the_devices": "Die Geräte konnten nicht geladen werden",
+  "failed_to_change_push_messages": "Die Push-Nachrichten konnten nicht geändert werden",
+  "waiting_for_your_browser": "Warten auf deinen Browser…",
+  "push_messages_are_on_for_this_device": "Push-Nachrichten sind für dieses Gerät eingeschaltet",
+  "your_browser_blocks_messages_from_this_address": "Dein Browser blockiert Nachrichten von dieser Adresse. Du kannst sie in seinen Einstellungen erlauben.",
+  "push_messages": "Push-Nachrichten",
+  "show_new_items_of_the_inbox_on": "Neues aus dem Eingang auf diesem Gerät zeigen, auch wenn Matryo geschlossen ist.",
+  "turn_off": "Ausschalten",
+  "turn_on": "Einschalten",
+  "this_device": " (dieses Gerät)",
+  "since_day": "Seit {day}",
+  "template_name_is_required": "Ein Name für die Vorlage ist nötig",
+  "failed_to_save_template": "Die Vorlage konnte nicht gespeichert werden",
+  "save_board_as_template_heading": "Board als Vorlage speichern",
+  "template_name": "Name der Vorlage",
+  "e_g_sprint_workflow": "z. B. Sprint-Ablauf",
+  "description_optional": "Beschreibung (optional)",
+  "when_to_use_this_template": "Wofür diese Vorlage gedacht ist…",
+  "columns_included_count": "Enthaltene Spalten ({count})",
+  "this_board_currently_has_no_columns_saving": "Dieses Board hat noch keine Spalten. Beim Speichern entsteht eine leere Vorlage.",
+  "with_labels_images_files_and_everything_inside": "Mit Labels, Bildern, Dateien und allem in Boards und Sammlungen. Die Haken bei Aufgaben werden entfernt. Fälligkeitsdaten, Kommentare, Personen und archivierte Einträge werden ausgelassen.",
+  "make_available_to_everyone": "Für alle verfügbar machen",
+  "all_users_can_see_it_and_use": "Alle auf diesem Server können sie sehen und für ihre Boards nutzen. Das Board selbst bleibt so privat, wie es ist.",
+  "this_includes_the_entries_everyone_can_read": "Das gilt auch für die Einträge: Alle können ihren Text lesen und ihre Dateien herunterladen.",
+  "save_template": "Vorlage speichern",
+  "cards": "Karten",
+  "links": "Links",
+  "boards": "Boards",
+  "collections": "Sammlungen",
+  "the_search_failed": "Die Suche ist fehlgeschlagen",
+  "searching": "Suchen…",
+  "nothing_found": "Nichts gefunden",
+  "the_first_count_results": "Die ersten {count} Ergebnisse",
+  "search": "Suche",
+  "all_boards": "Alle Boards",
+  "search_titles_text_links_and_comments_placeholder": "Titel, Text, Links und Kommentare durchsuchen…",
+  "search_titles_text_links_and_comments": "Titel, Text, Links und Kommentare durchsuchen",
+  "type": "Art",
+  "all_types": "Alle Arten",
+  "results": "Ergebnisse",
+  "due_on_date": "Fällig: {date}",
+  "comment": "Kommentar: ",
+  "archived": "Archiviert · ",
+  "enter_a_term_or_choose_a_filter": "Gib einen Begriff ein oder wähle einen Filter, um alle deine Boards zu durchsuchen.",
+  "selected_entries": "Ausgewählte Einträge",
+  "count_selected": "{count} ausgewählt",
+  "select_none": "Nichts auswählen",
+  "select_all_count": "Alle {count} auswählen",
+  "done": "Fertig",
+  "failed_to_load": "Laden fehlgeschlagen",
+  "you_left_board_title": "Du hast \"{board_title}\" verlassen",
+  "failed_to_leave": "Verlassen fehlgeschlagen",
+  "can_edit": "Kann bearbeiten",
+  "can_view": "Kann ansehen",
+  "shared_with": "Geteilt mit",
+  "access_to_board_title_includes_everything_inside": "Der Zugriff auf \"{board_title}\" gilt für alles darin.",
+  "add_people": "Personen hinzufügen",
+  "nobody_else_has_an_account_on_this": "Auf diesem Server hat noch niemand sonst ein Konto. Admins können unter Einstellungen → Personen jemanden einladen.",
+  "search_people": "Personen suchen",
+  "search_people_placeholder": "Personen suchen…",
+  "access_for_new_people": "Zugriff für neue Personen",
+  "people_to_add": "Personen zum Hinzufügen",
+  "add_person": "{person} hinzufügen",
+  "no_matching_people": "Keine passenden Personen",
+  "everyone_has_access_already": "Alle haben schon Zugriff.",
+  "count_more_search_to_find_them": "{count} weitere. Suche nach ihnen.",
+  "people_with_access": "Personen mit Zugriff",
+  "owner": "Besitzt das Board",
+  "through_a_board_around_this_one": "über ein übergeordnetes Board",
+  "access_of_person": "Zugriff von {person}",
+  "remove_person": "{person} entfernen",
+  "remove_access": "Zugriff entfernen",
+  "only_the_owner_can_give_you_access": "Nur wer das Board besitzt, kann dir wieder Zugriff geben.",
+  "leave_now": "Jetzt verlassen",
+  "leave_board": "Board verlassen",
+  "loading": "Laden…",
+  "everywhere": "Überall",
+  "ctrl_k": "Strg + K",
+  "single_keys": "Einzelne Tasten",
+  "add_an_entry_to_the_current_column": "Eintrag in der aktuellen Spalte hinzufügen, sonst in der ersten",
+  "filter_the_board": "Das Board filtern",
+  "select_the_current_entry_and_more_of": "Den aktuellen Eintrag auswählen, und weitere. Esc beendet das.",
+  "show_this_list": "Diese Liste zeigen",
+  "on_a_drag_handle": "Auf einem Griff zum Ziehen",
+  "space": "Leertaste",
+  "grab_and_drop_again": "Aufnehmen und wieder ablegen",
+  "esc": "Esc",
+  "in_text_fields": "In Textfeldern",
+  "shortcut_indent": "Strg + ]",
+  "shortcut_outdent": "Strg + [",
+  "indent_or_outdent_in_the_markdown_editor": "Im Markdown-Editor ein- oder ausrücken",
+  "ctrl_enter": "Strg + Enter",
+  "send_a_comment": "Kommentar senden",
+  "keyboard_shortcuts": "Tastenkürzel",
+  "use_single_keys_as_shortcuts_turn_this": "Einzelne Tasten als Tastenkürzel nutzen. Schalte das aus, wenn du mit Spracheingabe arbeitest.",
+  "manage_labels": "Labels verwalten",
+  "templates": "Vorlagen",
+  "manage_board_templates": "Board-Vorlagen verwalten",
+  "trash": "Papierkorb",
+  "restore_deleted_items": "Gelöschtes wiederherstellen",
+  "shared_with_me": "Mit mir geteilt",
+  "search_boards_cards_links": "Boards, Karten, Links suchen…",
+  "search_boards_cards_and_links": "Boards, Karten und Links suchen",
+  "search_with_filters": "Mit Filtern suchen",
+  "due_and_assigned_entries_from_all_boards": "Fällige und zugewiesene Einträge aus allen Boards",
+  "my_work": "Meine Aufgaben",
+  "favorites": "Favoriten",
+  "matches": "Treffer",
+  "no_matching_cards_or_links": "Keine passenden Karten oder Links",
+  "no_matching_boards_or_columns": "Keine passenden Boards oder Spalten",
+  "open_settings": "Einstellungen öffnen",
+  "settings": "Einstellungen",
+  "board_with_title": "Board {title}",
+  "collapse_title": "{title} einklappen",
+  "expand_title": "{title} ausklappen",
+  "collapse": "Einklappen",
+  "expand": "Ausklappen",
+  "home": "Home",
+  "shared_by_person": "Geteilt von {person}",
+  "column_with_title_heading": "Spalte {title}",
+  "collapse_column_title": "Spalte {title} einklappen",
+  "expand_column_title": "Spalte {title} ausklappen",
+  "collapse_column": "Spalte einklappen",
+  "expand_column": "Spalte ausklappen",
+  "your_templates": "Deine Vorlagen",
+  "from_other_people": "Von anderen Personen",
+  "board_templates": "Board-Vorlagen",
+  "board_templates_heading": "Board-Vorlagen",
+  "no_templates_saved_yet_open_any_board": "Noch keine Vorlagen gespeichert. Öffne ein Board und wähle unter {#strong2}Mehr{/strong2} die Aktion {#strong}Als Vorlage speichern{/strong}, um seine Spalten zu speichern, und auf Wunsch auch seine Einträge.",
+  "empty_0_columns": "Leer (0 Spalten)",
+  "made_available_by_person": "Bereitgestellt von {person}",
+  "available_to_everyone": "Für alle verfügbar",
+  "everyone_can_read_its_entries_and_download": "Alle können ihre Einträge lesen und deren Dateien herunterladen.",
+  "if_you_tick_this_everyone_can_read": "Mit diesem Haken können alle ihre Einträge lesen und deren Dateien herunterladen.",
+  "delete_template_name": "Vorlage {name} löschen",
+  "delete_template": "Vorlage löschen",
+  "deleting": "Löschen…",
+  "theme_preference": "Farbschema",
+  "system_theme_currently": [
+    {
+      "declarations": ["input theme"],
+      "selectors": ["theme"],
+      "match": {
+        "theme=light": "Farbschema des Systems (gerade hell)",
+        "theme=*": "Farbschema des Systems (gerade dunkel)"
+      }
+    }
+  ],
+  "light_theme": "Helles Farbschema",
+  "dark_theme": "Dunkles Farbschema",
+  "error": "Fehler",
+  "success": "Erfolg",
+  "info": "Info",
+  "dismiss_notification": "Meldung schließen",
+  "failed_to_load_the_trash": "Der Papierkorb konnte nicht geladen werden",
+  "that_did_not_work": "Das hat nicht geklappt",
+  "deleted_items_stay_here_for_30_days": "Gelöschtes bleibt 30 Tage hier und wird dann endgültig entfernt.",
+  "the_trash_is_empty": "Der Papierkorb ist leer.",
+  "delete_title_for_good": "{title} endgültig löschen",
+  "delete_all_count_for_good": "Alle {count} endgültig löschen",
+  "empty_trash": "Papierkorb leeren",
+  "failed_to_load_earlier_versions": "Die früheren Versionen konnten nicht geladen werden",
+  "the_form_now_has_the_text_from": "Im Formular steht jetzt der Text, der bis {time} galt. Speichere, um ihn zu behalten.",
+  "earlier_versions_deleted": "Frühere Versionen gelöscht",
+  "failed_to_delete_earlier_versions": "Die früheren Versionen konnten nicht gelöscht werden",
+  "earlier": "Früher: ",
+  "now": "Jetzt: ",
+  "show": "Zeigen",
+  "changes_since_then": "Änderungen seitdem",
+  "text": "Text",
+  "use_this_version": "Diese Version verwenden",
+  "same_as_now": "Wie jetzt",
+  "title_and_url": "Titel und Adresse",
+  "this_cannot_be_undone": "Das lässt sich nicht rückgängig machen.",
+  "delete_earlier_versions": "Frühere Versionen löschen",
+  "nothing_yet_matryo_keeps_the_text_of": "Noch nichts. Matryo bewahrt hier den Text eines Eintrags auf, wenn er geändert wird.",
+  "failed_to_load_the_votes": "Die Stimmen konnten nicht geladen werden",
+  "archived_entries_cannot_get_votes_sentence": "Archivierte Einträge können keine Stimmen bekommen.",
+  "vote_for_this_entry": "Für diesen Eintrag stimmen",
+  "no_votes_yet": "Noch keine Stimmen",
+  "your_votes_for_title": "Deine Stimmen für {title}",
+  "take_back_a_vote_from_title": "Eine Stimme für {title} zurücknehmen",
+  "take_back_a_vote": "Eine Stimme zurücknehmen",
+  "from_you": "von dir",
+  "add_a_vote_to_title": "Eine Stimme für {title} abgeben",
+  "add_a_vote": "Eine Stimme abgeben",
+  "you_have_no_votes_left": "Du hast keine Stimmen mehr",
+  "failed_to_save": "Speichern fehlgeschlagen",
+  "allow_votes_on_this_board": "Abstimmung auf diesem Board erlauben",
+  "everyone_who_can_open_the_board_can": "Alle, die das Board öffnen können, können für seine Karten und Links stimmen und sehen, wer abgestimmt hat. Boards darin haben eigene Einstellungen.",
+  "limit_the_votes_of_each_person": "Stimmen pro Person begrenzen",
+  "votes_on_archived_entries_do_not_count": "Stimmen für archivierte Einträge zählen nicht. Wenn du die Grenze senkst, bleiben abgegebene Stimmen erhalten.",
+  "votes_for_each_person": "Stimmen pro Person",
+  "allow_several_votes_for_one_entry": "Mehrere Stimmen für einen Eintrag erlauben",
+  "for_example_two_votes_for_one_card": "Zum Beispiel zwei Stimmen für eine Karte und je eine für drei andere.",
+  "remove_all_votes": "Alle Stimmen entfernen",
+  "title_shared_by_person": "{title} (geteilt von {person})",
+  "before_title": "Vor {title}",
+  "inside_title": "In {title}",
+  "after_title": "Nach {title}",
+  "before_column_title": "Vor Spalte {title}",
+  "after_column_title": "Nach Spalte {title}",
+  "into_column_of_board": "In Spalte {column} ({board})",
+  "any_due_date": "Jede Fälligkeit",
+  "due_within_7_days": "In 7 Tagen fällig",
+  "no_due_date": "Kein Fälligkeitsdatum",
+  "nothing_was_changed": "Nichts wurde geändert",
+  "small": "Klein",
+  "medium": "Mittel",
+  "large": "Groß",
+  "untitled": "Ohne Titel",
+  "label": "Label",
+  "checklist": "Checkliste",
+  "was_due_on_due_and_is_done": "War am {due} fällig und ist erledigt",
+  "about_this_board": "Über dieses Board",
+  "trello_board": "Trello-Board",
+  "bookmarks": "Lesezeichen",
+  "person_assigned_you": "{person} hat dir das zugewiesen",
+  "count_new_comments_the_last_one_by": "{count} neue Kommentare, der letzte von {person}",
+  "person_commented": "{person} hat kommentiert",
+  "person_shared_this_type_with_you": [
+    {
+      "declarations": ["input type", "input person"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "{person} hat diese Karte mit dir geteilt",
+        "type=link": "{person} hat diesen Link mit dir geteilt",
+        "type=board": "{person} hat dieses Board mit dir geteilt",
+        "type=collection": "{person} hat diese Sammlung mit dir geteilt",
+        "type=column": "{person} hat diese Spalte mit dir geteilt",
+        "type=*": "{person} hat diesen Eintrag mit dir geteilt"
+      }
+    }
+  ],
+  "this_board_is_no_longer_available": "Dieses Board ist nicht mehr verfügbar",
+  "today": "Heute",
+  "next_7_days": "Nächste 7 Tage",
+  "later": "Später",
+  "assigned_to_me_without_a_due_date": "Mir zugewiesen, ohne Fälligkeitsdatum",
+  "the_push_service_of_your_browser_does": "Der Push-Dienst deines Browsers antwortet nicht",
+  "entry_not_found": "Eintrag nicht gefunden",
+  "you_can_only_view_this_board": "Du kannst dieses Board nur ansehen",
+  "column_not_found": "Spalte nicht gefunden",
+  "only_its_owner_can_move_archive_duplicate": "Nur wer dieses Board besitzt, kann es verschieben, archivieren, duplizieren oder löschen",
+  "board_not_found": "Board nicht gefunden",
+  "deleted_account": "Gelöschtes Konto",
+  "only_people_with_access_to_this_board": "Nur Personen mit Zugriff auf dieses Board können zugewiesen werden",
+  "only_cards_and_links_can_have_files": "Nur Karten und Links können Dateien haben",
+  "an_entry_can_have_up_to_files": "Ein Eintrag kann bis zu {max} Dateien haben",
+  "files_can_have_up_to_size": "Dateien können bis zu {size} MB groß sein",
+  "the_file_is_empty": "Die Datei ist leer",
+  "this_file_is_larger_than_the_body": "Diese Datei ist größer als das BODY_SIZE_LIMIT des Servers",
+  "the_upload_was_interrupted": "Das Hochladen wurde unterbrochen",
+  "attaching_files_is_turned_off": "Auf diesem Server können keine Dateien angehängt werden",
+  "account_has_already_been_created": "Das Konto wurde schon angelegt",
+  "account_not_found": "Konto nicht gefunden",
+  "current_password_is_incorrect": "Das aktuelle Passwort ist falsch",
+  "the_password_was_changed_in_the_meantime": "Das Passwort wurde inzwischen geändert. Versuche es noch einmal.",
+  "this_username_is_already_taken": "Dieser Benutzername ist schon vergeben",
+  "token_not_found": "Token nicht gefunden",
+  "template_not_found": "Vorlage nicht gefunden",
+  "collections_do_not_have_columns": "Sammlungen haben keine Spalten",
+  "cannot_delete_a_collection_column": "Die Spalte einer Sammlung kann nicht gelöscht werden",
+  "url_is_required_for_link_entries": "Links brauchen eine Adresse",
+  "only_youtube_and_vimeo_embed_urls_are": "Nur Adressen zum Einbetten von YouTube und Vimeo werden unterstützt",
+  "home_cannot_be_duplicated": "Home kann nicht dupliziert werden",
+  "restore_this_entry_before_duplicating": "Hole diesen Eintrag aus dem Archiv, bevor du ihn duplizierst",
+  "this_entry_was_changed_somewhere_else_in": "Dieser Eintrag wurde inzwischen woanders geändert. Lade ihn neu, bevor du wieder speicherst.",
+  "only_links_can_have_a_url_and": "Nur Links können eine Adresse und Vorschaudaten haben",
+  "nobody_can_be_assigned_to_home": "Home kann niemandem zugewiesen werden",
+  "the_root_board_cannot_be_archived": "Home kann nicht archiviert werden",
+  "the_root_board_cannot_be_moved": "Home kann nicht verschoben werden",
+  "restore_this_entry_before_moving": "Hole diesen Eintrag aus dem Archiv, bevor du ihn verschiebst",
+  "target_board_not_found": "Das Ziel-Board wurde nicht gefunden",
+  "target_board_has_no_columns_to_drop": "Das Ziel-Board hat keine Spalten",
+  "target_column_not_found": "Die Ziel-Spalte wurde nicht gefunden",
+  "cannot_move_a_type_into_itself_or": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Die Karte kannst du nicht in sich selbst oder in etwas darin verschieben",
+        "type=link": "Den Link kannst du nicht in sich selbst oder in etwas darin verschieben",
+        "type=board": "Das Board kannst du nicht in sich selbst oder in etwas darin verschieben",
+        "type=collection": "Die Sammlung kannst du nicht in sich selbst oder in etwas darin verschieben",
+        "type=column": "Die Spalte kannst du nicht in sich selbst oder in etwas darin verschieben",
+        "type=*": "Den Eintrag kannst du nicht in sich selbst oder in etwas darin verschieben"
+      }
+    }
+  ],
+  "only_the_owner_can_move_items_out": "Nur wer ein geteiltes Board besitzt, kann etwas daraus verschieben",
+  "board_or_collection_not_found": "Board oder Sammlung nicht gefunden",
+  "only_boards_and_collections_can_be_converted": "Nur Boards und Sammlungen können umgewandelt werden",
+  "entry_is_already_a_type": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "Der Eintrag ist schon eine Karte",
+        "type=link": "Der Eintrag ist schon einen Link",
+        "type=board": "Der Eintrag ist schon ein Board",
+        "type=collection": "Der Eintrag ist schon eine Sammlung",
+        "type=column": "Der Eintrag ist schon eine Spalte",
+        "type=*": "Der Eintrag ist schon einen Eintrag"
+      }
+    }
+  ],
+  "select_a_template_with_at_least_one": "Wähle eine Vorlage mit mindestens einer Spalte für die vorhandenen Einträge",
+  "the_root_board_cannot_be_deleted": "Home kann nicht gelöscht werden",
+  "comment_not_found": "Kommentar nicht gefunden",
+  "only_cards_and_links_can_have_comments": "Nur Karten und Links können Kommentare haben",
+  "only_the_author_can_change_this_comment": "Nur wer diesen Kommentar geschrieben hat, kann ihn ändern",
+  "only_the_author_or_the_owner_of": "Nur wer diesen Kommentar geschrieben hat oder das Board besitzt, kann ihn löschen",
+  "only_up_to_count_entries_can_be_copied": "Es können höchstens {count} Einträge auf einmal kopiert werden",
+  "too_many_open_pages": "Zu viele offene Seiten",
+  "this_zip_file_is_not_an_export": "Diese ZIP-Datei ist kein Export von Matryo",
+  "invalid_export_file_damaged_data": "Ungültige Exportdatei: Die Daten sind beschädigt",
+  "invalid_export_file_name_is_missing": "Ungültige Exportdatei: \"{name}\" fehlt",
+  "name_is_larger_than_this_server_allows": "\"{name}\" ist größer, als dieser Server erlaubt ({limit} MB)",
+  "invalid_export_file_missing_valid_root_board": "Ungültige Exportdatei: Home fehlt oder ist ungültig",
+  "invalid_export_file_duplicate_labels": "Ungültige Exportdatei: doppelte Labels",
+  "invalid_export_file_label_assigned_to_a": "Ungültige Exportdatei: Label an einem Eintrag, der fehlt",
+  "invalid_export_file_comment_on_a_missing": "Ungültige Exportdatei: Kommentar zu einer Karte oder einem Link, die fehlen",
+  "invalid_export_file_file_on_a_missing": "Ungültige Exportdatei: Datei an einer Karte oder einem Link, die fehlen",
+  "invalid_json_body": "Ungültige JSON-Daten",
+  "request_body_exceeds_limit": "Die Anfrage ist größer als {size} MB",
+  "request_body_exceeds_the_server_body_size": "Die Anfrage ist größer, als der Server erlaubt",
+  "validation_failed": "Die Eingaben sind ungültig",
+  "authentication_required": "Anmeldung nötig",
+  "sign_in_with_your_password_to_do": "Melde dich dafür mit deinem Passwort an",
+  "only_admins_can_manage_accounts": "Nur Admins können Konten verwalten",
+  "internal_server_error": "Interner Serverfehler",
+  "add_a_column_to_home_before_importing": "Füge Home eine Spalte hinzu, bevor du etwas importierst",
+  "items": "Einträge",
+  "you_have_saved_all_of_these_links": "Du hast alle diese Links schon gespeichert",
+  "label_not_found": "Label nicht gefunden",
+  "a_label_named_name_already_exists": "Ein Label mit dem Namen \"{name}\" gibt es schon",
+  "local_private_urls_cannot_be_fetched": "Lokale und private Adressen können nicht geladen werden",
+  "invalid_url": "Ungültige Adresse",
+  "only_http_and_https_urls_are_supported": "Nur Adressen mit http:// und https:// werden unterstützt",
+  "url_resolves_to_a_private_or_unreachable": "Die Adresse führt zu einem privaten oder nicht erreichbaren Server",
+  "could_not_resolve_hostname_hostname": "Der Server {hostname} wurde nicht gefunden",
+  "could_not_fetch_url_request_timed_out": "Die Adresse konnte nicht geladen werden: Zeit überschritten",
+  "connection_failed": "Verbindung fehlgeschlagen",
+  "could_not_fetch_url_reason": "Die Adresse konnte nicht geladen werden: {reason}",
+  "too_many_redirects": "Zu viele Weiterleitungen",
+  "invalid_redirect_location": "Ungültige Weiterleitung",
+  "redirect_to_non_http_s_url_is": "Weiterleitungen sind nur zu HTTP(S)-Adressen erlaubt",
+  "youtube_video": "YouTube-Video",
+  "vimeo_video": "Vimeo-Video",
+  "target_site_blocked_automated_preview_fetch_http": "Die Website blockiert das automatische Laden der Vorschau (HTTP {status}). Du kannst den Link selbst ausfüllen.",
+  "target_site_responded_with_http_status": "Die Website hat mit HTTP {status} geantwortet",
+  "image_server_responded_with_http_status": "Der Server des Bildes hat mit HTTP {status} geantwortet",
+  "image_is_larger_than_5_mb": "Das Bild ist größer als 5 MB",
+  "invite_not_found": "Einladung nicht gefunden",
+  "this_link_has_expired_or_was_already": "Dieser Link ist abgelaufen oder wurde schon benutzt",
+  "only_the_owner_can_share_this_board": "Nur wer dieses Board besitzt, kann es teilen",
+  "home_cannot_be_shared_share_a_board": "Home kann nicht geteilt werden. Teile stattdessen ein Board darin.",
+  "this_board_already_belongs_to_you": "Dieses Board gehört dir schon",
+  "person_already_has_this_access": "{person} hat diesen Zugriff schon über \"{via}\"",
+  "only_the_owner_can_remove_other_people": "Nur wer das Board besitzt, kann andere Personen entfernen",
+  "this_access_was_not_given_on_this": "Dieser Zugriff wurde nicht auf diesem Board vergeben",
+  "the_target_board_belongs_to_name_one": "Das Ziel-Board gehört {name}. Wenn du \"{title}\" dorthin verschiebst, gehört es auch {name}, und nur {name} kann es wieder herausholen.",
+  "the_target_board_belongs_to_name_many": "Das Ziel-Board gehört {name}. Wenn du {count} Einträge dorthin verschiebst, gehören sie auch {name}, und nur {name} kann sie wieder herausholen.",
+  "labels_are_kept_where_name_has_one": "Labels bleiben erhalten, wenn {name} eines mit demselben Namen hat.",
+  "people_you_shared_it_with_lose_the": "Personen, mit denen du es geteilt hast, verlieren ihren Zugriff.",
+  "the_address_of_the_push_service_needs": "Die Adresse des Push-Dienstes braucht HTTPS",
+  "the_browser_sent_keys_that_do_not": "Der Browser hat Schlüssel gesendet, die nicht funktionieren",
+  "remove_another_device_first": "Entferne zuerst ein anderes Gerät",
+  "new_items_in_your_inbox_appear_here": "Neues aus deinem Eingang erscheint ab jetzt hier.",
+  "device_not_found": "Gerät nicht gefunden",
+  "count_new_items_in_your_inbox": "{count} neue Einträge in deinem Eingang",
+  "only_the_owner_can_change_this_template": "Nur wer diese Vorlage gespeichert hat, kann sie ändern",
+  "only_the_owner_or_an_admin_can_delete_this_template": "Nur ein Admin oder wer diese Vorlage gespeichert hat, kann sie löschen",
+  "this_item_is_no_longer_in_the": "Das ist nicht mehr im Papierkorb",
+  "title_already_exists_in_the_workspace": "\"{title}\" gibt es schon",
+  "add_a_column_to_home_before_restoring": "Füge Home eine Spalte hinzu, bevor du das wiederherstellst",
+  "only_the_owner_of_the_board_can": "Das kann jetzt nur noch wiederherstellen, wer das Board besitzt",
+  "at_least_one_active_admin_is_required": "Mindestens ein aktiver Admin ist nötig",
+  "only_the_owner_can_delete_earlier_versions": "Nur wer das Board besitzt, kann frühere Versionen löschen",
+  "only_cards_and_links_can_have_votes": "Nur Karten und Links können Stimmen haben",
+  "voting_is_turned_off_on_this_board": "Auf diesem Board ist die Abstimmung ausgeschaltet",
+  "archived_entries_cannot_get_votes": "Archivierte Einträge können keine Stimmen bekommen",
+  "each_entry_can_only_get_one_vote": "Auf diesem Board kannst du jedem Eintrag nur eine Stimme geben",
+  "classic_three_column_workflow": "Klassischer Ablauf mit drei Spalten",
+  "this_zip_file_is_incomplete": "Diese ZIP-Datei ist unvollständig",
+  "name_is_missing_in_the_zip_file": "\"{name}\" fehlt in der ZIP-Datei",
+  "name_is_compressed_in_a_way_that": "\"{name}\" ist so komprimiert, dass Matryo es nicht lesen kann",
+  "name_is_too_large": "\"{name}\" ist zu groß",
+  "name_is_damaged": "\"{name}\" ist beschädigt",
+  "settings_saved": "Einstellungen gespeichert",
+  "picked_up_title_label": "{title} aufgenommen. {label} ",
+  "arrow_keys_to_move_right_to_move": "Pfeiltasten zum Verschieben, Rechts für das offene Board, Enter oder Leertaste zum Ablegen, Escape zum Abbrechen.",
+  "up_down_arrows_to_move_enter_or": "Pfeiltasten hoch/runter zum Verschieben, Enter oder Leertaste zum Ablegen, Escape zum Abbrechen.",
+  "picked_up_title": "{title} aufgenommen. ",
+  "arrow_keys_to_move_left_from_first": "Pfeiltasten zum Verschieben (Links von der ersten Spalte führt in die Seitenleiste), Enter oder Leertaste zum Ablegen, Escape zum Abbrechen.",
+  "left_right_arrows_to_reorder_enter_or": "Pfeiltasten links/rechts zum Verschieben, Enter oder Leertaste zum Ablegen, Escape zum Abbrechen.",
+  "no_valid_drop_targets_in_sidebar_for": "In der Seitenleiste gibt es kein Ziel für {title}. Escape zum Abbrechen.",
+  "in_sidebar_label_use_up_down_arrows": "In der Seitenleiste. {label}. Pfeiltasten hoch/runter, Rechts zurück zum Board, Enter/Leertaste zum Ablegen, Escape zum Abbrechen.",
+  "cancelled_moving_title": "Verschieben von {title} abgebrochen.",
+  "no_drop_target_selected_for_title": "Kein Ziel für {title} ausgewählt.",
+  "dropped_title_label": "{title} abgelegt: {label}.",
+  "move_failed": "Verschieben fehlgeschlagen",
+  "moved_entry_into_column": "Eintrag in die Spalte verschoben",
+  "moved_entry_into_board": "Eintrag in das Board verschoben",
+  "username_is_too_short": "Der Benutzername braucht mindestens 2 Zeichen",
+  "username_contains_characters_that_are_not_allowed": "Der Benutzername enthält Zeichen, die nicht erlaubt sind",
+  "display_name_must_be_at_most_80": "Der Anzeigename darf höchstens 80 Zeichen haben",
+  "display_name_contains_characters_that_are_not": "Der Anzeigename enthält Zeichen, die nicht erlaubt sind",
+  "password_must_be_at_least_8_characters": "Das Passwort braucht mindestens 8 Zeichen",
+  "nothing_to_update": "Es gibt nichts zu ändern",
+  "setup_code_is_required": "Der Einrichtungscode ist nötig",
+  "username_is_required": "Der Benutzername ist nötig",
+  "password_is_required": "Das Passwort ist nötig",
+  "current_password_is_required": "Das aktuelle Passwort ist nötig",
+  "new_password_is_too_short": "Das neue Passwort braucht mindestens 8 Zeichen",
+  "enter_a_new_username_display_name_or": "Gib einen neuen Benutzernamen, Anzeigenamen oder ein neues Passwort ein",
+  "name_is_required": "Ein Name ist nötig",
+  "enter_a_valid_expiry_date": "Gib ein gültiges Ablaufdatum ein",
+  "the_expiry_date_has_already_passed": "Das Ablaufdatum ist schon vorbei",
+  "board_id_is_required": "Die ID des Boards ist nötig",
+  "enter_a_valid_url_starting_with_http": "Gib eine gültige Adresse ein, die mit http:// oder https:// beginnt",
+  "unknown_time_zone": "Unbekannte Zeitzone",
+  "enter_a_valid_image_url": "Gib eine gültige Bildadresse ein",
+  "enter_a_valid_due_date": "Gib ein gültiges Fälligkeitsdatum ein",
+  "label_name_is_required": "Das Label braucht einen Namen",
+  "several_votes_for_one_entry_need_a": "Mehrere Stimmen für einen Eintrag brauchen eine Grenze",
+  "choose_either_a_column_or_a_board": "Wähle entweder eine Spalte oder ein Board",
+  "write_something_first": "Schreibe zuerst etwas",
+  "comments_can_have_up_to_5000_characters": "Kommentare können bis zu 5000 Zeichen haben",
+  "matryo_was_updated": "Matryo wurde aktualisiert",
+  "reload": "Neu laden",
+  "failed_to_remove_favorite": "Der Favorit konnte nicht entfernt werden",
+  "deleted_template_name": "Vorlage \"{name}\" gelöscht",
+  "failed_to_delete_template": "Die Vorlage konnte nicht gelöscht werden",
+  "everyone_can_use_name_now": "Alle können \"{name}\" jetzt nutzen",
+  "only_you_can_use_name_now": "Nur du kannst \"{name}\" jetzt nutzen",
+  "failed_to_update_template": "Die Vorlage konnte nicht geändert werden",
+  "boards_navigation": "Navigation der Boards",
+  "mobile_boards_navigation": "Mobile Navigation der Boards",
+  "close_sidebar": "Seitenleiste schließen",
+  "hide_sidebar": "Seitenleiste ausblenden",
+  "show_sidebar": "Seitenleiste einblenden",
+  "open_boards_sidebar": "Seitenleiste mit Boards öffnen",
+  "matryo_home": "Matryo, Startseite",
+  "inbox_unread_unread": "Eingang, {unread} ungelesen",
+  "open_settings_username": "Einstellungen öffnen ({username})",
+  "sign_out": "Abmelden",
+  "dragging_title_arrow_keys_to_move_enter": "\"{title}\" wird gezogen · Pfeiltasten zum Verschieben · Enter/Leertaste zum Ablegen · Esc zum Abbrechen",
+  "move_to_another_owner": "Auf das Board einer anderen Person verschieben?",
+  "failed_to_mark_this_as_read": "Das konnte nicht als gelesen markiert werden",
+  "what_concerns_you_from_the_last_90": "Was dich betrifft, aus den letzten 90 Tagen",
+  "mark_all_as_read": "Alles als gelesen markieren",
+  "new": "Neu: ",
+  "show_earlier_items": "Früheres anzeigen",
+  "nothing_here_yet_you_find_out_here": "Hier ist noch nichts. Du erfährst hier, wenn etwas fällig ist, dir jemand etwas zuweist, deine Einträge kommentiert oder ein Board mit dir teilt.",
+  "due_dates_from_all_boards_and_what": "Fälliges aus allen Boards und was dir zugewiesen ist",
+  "shared_boards": "Geteilte Boards",
+  "all_entries": "Alle Einträge",
+  "only_assigned_to_me": "Nur mir zugewiesen",
+  "the_only_entries_are_on_shared_boards": "Es gibt nur Einträge auf geteilten Boards, die dir nicht zugewiesen sind.",
+  "nothing_is_due_and_nothing_is_assigned": "Nichts ist fällig, und nichts ist dir zugewiesen.",
+  "appearance": "Darstellung",
+  "notifications": "Benachrichtigungen",
+  "account": "Konto",
+  "data_backup": "Daten & Backup",
+  "users": "Personen",
+  "username_is_too_short_sentence": "Der Benutzername braucht mindestens 2 Zeichen.",
+  "new_password_is_too_short_sentence": "Das neue Passwort braucht mindestens 8 Zeichen.",
+  "new_passwords_do_not_match": "Die neuen Passwörter stimmen nicht überein.",
+  "enter_your_current_password_to_save_account": "Gib dein aktuelles Passwort ein, um die Änderungen am Konto zu speichern.",
+  "other_sessions_have_been_signed_out_and": " Andere Sitzungen wurden abgemeldet, und alle API-Token sind widerrufen.",
+  "other_sessions_have_been_signed_out": " Andere Sitzungen wurden abgemeldet.",
+  "name_and_password_updated": "Name und Passwort geändert.{note}",
+  "password_updated": "Passwort geändert.{note}",
+  "name_updated": "Name geändert.",
+  "failed_to_update_account": "Das Konto konnte nicht geändert werden",
+  "update_your_names_or_password_your_current": "Ändere deine Namen oder dein Passwort. Zur Bestätigung brauchst du dein aktuelles Passwort.",
+  "username": "Benutzername",
+  "display_name_optional": "Anzeigename (optional)",
+  "shown_instead_of_your_username": "Wird statt deines Benutzernamens gezeigt",
+  "new_password_optional": "Neues Passwort (optional)",
+  "leave_blank_to_keep_current_password": "Leer lassen, um das aktuelle Passwort zu behalten",
+  "hide_new_password": "Neues Passwort verbergen",
+  "show_new_password": "Neues Passwort anzeigen",
+  "confirm_new_password": "Neues Passwort bestätigen",
+  "re_enter_new_password": "Neues Passwort noch einmal eingeben",
+  "also_revoke_all_api_tokens": "Auch alle API-Token widerrufen",
+  "current_password": "Aktuelles Passwort",
+  "required_to_update_your_account": "Nötig, um dein Konto zu ändern",
+  "hide_current_password": "Aktuelles Passwort verbergen",
+  "show_current_password": "Aktuelles Passwort anzeigen",
+  "updating": "Ändern…",
+  "update_account": "Konto ändern",
+  "garden": "Garten",
+  "weekend": "Wochenende",
+  "plan_the_vegetable_garden_for_the_next": "Den Gemüsegarten für den nächsten Frühling planen",
+  "tomatoes_need_the_sunny_spot_next_to": "Tomaten brauchen den sonnigen Platz an der Mauer. Bohnen und Erbsen können sich das lange Beet teilen. Bestelle das Saatgut im Januar, und ziehe die Tomaten im März drinnen vor.",
+  "card_layout": "Kartenlayout",
+  "how_much_the_cards_on_a_board": "Wie viel die Karten auf einem Board zeigen. Änderungen werden sofort gespeichert.",
+  "font_size": "Schriftgröße",
+  "the_size_of_all_text_in_the": "Die Größe aller Texte in der App. Änderungen werden sofort gespeichert.",
+  "keyboard": "Tastatur",
+  "see_all_shortcuts_or_turn_off_the": "Sieh dir alle Tastenkürzel an, oder schalte die mit einer einzelnen Taste aus.",
+  "shortcuts": "Tastenkürzel",
+  "this_file_is_not_an_export_of": "Diese Datei ist kein Export von Matryo.",
+  "imported_summary": "Importiert: {entries} Einträge, {columns} Spalten, {templates} Vorlagen, {images} Bilder und {files} angehängte Dateien.",
+  "export_your_boards_as_one_zip_file": "Exportiere deine Boards als eine ZIP-Datei, mit Bildern und angehängten Dateien. Bevor ein Import deinen Bereich ersetzt, speichert der Server eine Kopie der Datenbank unter {#code}data/backups{/code}. Dateien über dem {#code2}BODY_SIZE_LIMIT{/code2} des Servers werden abgelehnt.",
+  "export_zip": "ZIP exportieren",
+  "import_zip_or_json": "ZIP oder JSON importieren",
+  "replace_all_your_boards_cards_links_labels": "Alle deine Boards, Karten, Links, Labels und Vorlagen durch {#strong}{filename}{/strong} ({description}) ersetzen? Deine Zugangsdaten und API-Token bleiben unverändert.",
+  "replace_import": "Ersetzen & importieren",
+  "failed_to_load_accounts": "Die Konten konnten nicht geladen werden",
+  "invite_for_name": "Einladung für {name}",
+  "invite": "Einladung",
+  "label_works_once_for_7_days": "{label}. Funktioniert einmal, 7 Tage lang.",
+  "link_copied": "Link kopiert",
+  "could_not_copy_automatically_select_the_link": "Automatisches Kopieren hat nicht geklappt. Markiere den Link und kopiere ihn selbst.",
+  "invite_people_and_manage_their_accounts_everyone": "Lade Personen ein und verwalte ihre Konten. Alle beginnen mit einem eigenen Home.",
+  "label_send_it_yourself_it_is_shown": "{label} Verschicke den Link selbst, er wird nur jetzt gezeigt.",
+  "role_of_username": "Rolle von {username}",
+  "user": "Mitglied",
+  "admin": "Admin",
+  "enable": "Aktivieren",
+  "disable": "Deaktivieren",
+  "password_reset_for_username_works_once_for": "Neues Passwort für {username}. Funktioniert einmal, 24 Stunden lang.",
+  "create_password_reset_link_for_username": "Link für ein neues Passwort für {username} erstellen",
+  "create_password_reset_link": "Link für ein neues Passwort erstellen",
+  "delete_username": "{username} löschen",
+  "delete_account": "Konto löschen",
+  "delete_username_with_all_their_boards_labels": "{#strong}{username}{/strong} mit allen Boards, Labels, Vorlagen und dem Papierkorb löschen?",
+  "this_cannot_be_undone_disabling_the_account": "Das lässt sich nicht rückgängig machen. Beim Deaktivieren des Kontos bleibt alles erhalten.",
+  "invite_someone": "Jemanden einladen",
+  "matryo_does_not_send_email_you_get": "Matryo verschickt keine E-Mails. Du bekommst einen Link zum Weitergeben, zum Beispiel in einem Chat.",
+  "note_for_this_invite": "Notiz zu dieser Einladung",
+  "who_is_it_for_optional": "Für wen ist sie? (optional)",
+  "role_of_the_new_account": "Rolle des neuen Kontos",
+  "create_link": "Link erstellen",
+  "open_invites": "Offene Einladungen",
+  "cancel_invite": "Einladung zurückziehen",
+  "save_to_matryo": "In Matryo speichern",
+  "saved_title_in_place": "\"{title}\" in {place} gespeichert.",
+  "show_it_on_the_board": "Auf dem Board zeigen",
+  "there_is_no_board_with_a_column": "Es gibt noch kein Board mit einer Spalte. Füge zuerst auf Home eine hinzu.",
+  "page_not_found": "Seite nicht gefunden",
+  "an_unexpected_error_occurred": "Ein unerwarteter Fehler ist aufgetreten.",
+  "back_to_home": "Zurück zu Home",
+  "this_file_is_missing_on_the_server": "Diese Datei fehlt auf dem Server",
+  "too_many_failed_password_attempts_please_wait": "Zu viele falsche Passwörter. Bitte warte ein paar Minuten.",
+  "too_many_failed_login_attempts_please_wait": "Zu viele fehlgeschlagene Anmeldungen. Bitte warte ein paar Minuten.",
+  "invalid_username_or_password": "Benutzername oder Passwort ist falsch",
+  "too_many_failed_setup_attempts_please_wait": "Zu viele fehlgeschlagene Versuche. Bitte warte ein paar Minuten.",
+  "invalid_setup_code": "Der Einrichtungscode ist falsch",
+  "sign_in_to_get_live_updates": "Melde dich an, um Änderungen sofort zu sehen",
+  "import_file_is_larger_than_the_body": "Die Importdatei ist größer als das BODY_SIZE_LIMIT des Servers",
+  "import_file_exceeds_the_256_mb_limit": "Die Importdatei ist größer als 256 MB.",
+  "invalid_json_file": "Ungültige JSON-Datei",
+  "image_must_be_between_1_byte_and": "Das Bild muss zwischen 1 Byte und 10 MB groß sein",
+  "no_image_file_provided": "Keine Bilddatei angegeben",
+  "unsupported_image_type_use_png_jpeg_webp": "Diese Art von Bild wird nicht unterstützt. Nimm PNG, JPEG, WebP oder GIF.",
+  "uploaded_image_exceeds_the_server_body_size": "Das Bild ist größer, als der Server erlaubt (höchstens 10 MB).",
+  "failed_to_save_uploaded_image": "Das Bild konnte nicht gespeichert werden",
+  "join_matryo": "Bei Matryo mitmachen",
+  "choose_how_you_want_to_sign_in": "Wähle, wie du dich anmelden möchtest. Deine Boards sind privat, bis du sie teilst.",
+  "other_users_of_this_server_may_see": "Andere Personen auf diesem Server können ihn sehen, nimm also besser keine E-Mail-Adresse.",
+  "authentication_failed": "Anmeldung fehlgeschlagen",
+  "set_up_matryo": "Matryo einrichten",
+  "sign_in_to_matryo": "Bei Matryo anmelden",
+  "create_the_first_account_it_manages_this": "Lege das erste Konto an. Es verwaltet diesen Server und kann andere einladen.",
+  "nested_kanban_boards_for_your_workspace": "Verschachtelte Kanban-Boards für deine Arbeit.",
+  "setup_code": "Einrichtungscode",
+  "check_the_server_logs_for_your_one": "Den einmaligen Einrichtungscode findest du in den Logs des Servers (oder setze {#code}MATRYO_SETUP_CODE{/code}).",
+  "your_username": "Dein Benutzername",
+  "your_password": "Dein Passwort",
+  "forgot_your_password_an_admin_of_this": "Passwort vergessen? Ein Admin dieses Servers kann dir einen Link für ein neues geben.",
+  "creating_account": "Konto wird angelegt…",
+  "signing_in": "Anmelden…",
+  "create_account": "Konto anlegen",
+  "sign_in": "Anmelden",
+  "choose_a_new_password": "Wähle ein neues Passwort",
+  "this_signs_you_out_on_all_devices": "Damit wirst du auf allen Geräten abgemeldet, und das Token deiner Browser-Erweiterung wird widerrufen.",
+  "new_password": "Neues Passwort",
+  "files": "Dateien",
+  "comments": "Kommentare",
+  "earlier_versions": "Frühere Versionen",
+  "votes": "Stimmen",
+  "delete_used_count_times": "Löschen ({count}× verwendet)",
+  "uploading_name_ellipsis": "{name} wird hochgeladen…",
+  "uploading_name_and_count_more": "{name} und {count} weitere werden hochgeladen…",
+  "count_files_added": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Datei hinzugefügt",
+        "plural=other": "{count} Dateien hinzugefügt"
+      }
+    }
+  ],
+  "name_is_larger_than_size": "\"{name}\" ist größer als {size}",
+  "name_is_empty_or_a_folder": "\"{name}\" ist leer oder ein Ordner",
+  "upload_failed_status": "Hochladen fehlgeschlagen ({status})",
+  "count_entries": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Eintrag",
+        "plural=other": "{count} Einträge"
+      }
+    }
+  ],
+  "count_votes": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Stimme",
+        "plural=other": "{count} Stimmen"
+      }
+    }
+  ],
+  "count_files": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Datei",
+        "plural=other": "{count} Dateien"
+      }
+    }
+  ],
+  "count_comments": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Kommentar",
+        "plural=other": "{count} Kommentare"
+      }
+    }
+  ],
+  "count_cards": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Karte",
+        "plural=other": "{count} Karten"
+      }
+    }
+  ],
+  "count_links": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Link",
+        "plural=other": "{count} Links"
+      }
+    }
+  ],
+  "count_boards": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Board",
+        "plural=other": "{count} Boards"
+      }
+    }
+  ],
+  "count_collections": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Sammlung",
+        "plural=other": "{count} Sammlungen"
+      }
+    }
+  ],
+  "count_columns": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Spalte",
+        "plural=other": "{count} Spalten"
+      }
+    }
+  ],
+  "count_images": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Bild",
+        "plural=other": "{count} Bilder"
+      }
+    }
+  ],
+  "count_results": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Ergebnis",
+        "plural=other": "{count} Ergebnisse"
+      }
+    }
+  ],
+  "edit_link_title": "Link {title} bearbeiten",
+  "count_votes_from_you": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Stimme von dir",
+        "plural=other": "{count} Stimmen von dir"
+      }
+    }
+  ],
+  "show_count_archived_entries": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} archivierten Eintrag anzeigen",
+        "plural=other": "{count} archivierte Einträge anzeigen"
+      }
+    }
+  ],
+  "you_can_view_this_board": "Du kannst dieses Board ansehen",
+  "contains_count_entries": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Enthält {count} Eintrag",
+        "plural=other": "Enthält {count} Einträge"
+      }
+    }
+  ],
+  "delete_template_question": "Vorlage \"{name}\" löschen? Vorhandene Boards ändern sich nicht.",
+  "delete_template_by_person_question": "Vorlage \"{name}\" von {person} für alle löschen? Vorhandene Boards ändern sich nicht.",
+  "delete_template_for_everyone_question": "Vorlage \"{name}\" für alle löschen? Vorhandene Boards ändern sich nicht.",
+  "name_by_person": "{name} von {person}",
+  "include_the_entries_on_this_board": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Den Eintrag auf diesem Board mitspeichern",
+        "plural=other": "Die {count} Einträge auf diesem Board mitspeichern"
+      }
+    }
+  ],
+  "day_by_person": "{day} von {person}",
+  "count_items_inside": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Eintrag darin",
+        "plural=other": "{count} Einträge darin"
+      }
+    }
+  ],
+  "created_day": "erstellt: {day}",
+  "expired_day": "abgelaufen: {day}",
+  "expires_day": "läuft ab: {day}",
+  "last_used_day": "zuletzt benutzt: {day}",
+  "never_used": "nie benutzt",
+  "address_of_calendar_copy_now": "Adresse des Kalenders \"{name}\". Kopiere sie jetzt, sie wird nicht noch einmal gezeigt.",
+  "new_token_copy_now": "Neues Token \"{name}\". Kopiere es jetzt, es wird nicht noch einmal gezeigt.",
+  "add_trello_board_question": "Das Trello-Board {#strong}{title}{/strong} ({contents}) hinzufügen?",
+  "add_bookmarks_question": "Die Lesezeichen als Sammlung {#strong}{title}{/strong} ({contents}) hinzufügen?",
+  "added_count_entries": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Eintrag hinzugefügt.",
+        "plural=other": "{count} Einträge hinzugefügt."
+      }
+    }
+  ],
+  "open_title_quoted": "\"{title}\" öffnen",
+  "count_uploads_became_links": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} angehängte Datei, die zu einem Link nach Trello wurde",
+        "plural=other": "{count} angehängte Dateien, die zu Links nach Trello wurden"
+      }
+    }
+  ],
+  "count_bookmarks_without_web_address": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Lesezeichen ohne Webadresse",
+        "plural=other": "{count} Lesezeichen ohne Webadresse"
+      }
+    }
+  ],
+  "attachments": "Anhänge",
+  "this_is_neither_trello_nor_bookmarks": "Das ist weder ein Trello-Board noch eine Datei mit Lesezeichen.",
+  "this_is_an_export_from_matryo": "Das ist ein Export von Matryo. Nutze dafür \"ZIP oder JSON importieren\".",
+  "this_json_file_is_not_from_trello": "Diese JSON-Datei ist kein Export eines Trello-Boards.",
+  "this_file_contains_no_bookmarks": "Diese Datei enthält keine Lesezeichen für Webseiten.",
+  "convert_title_into_a_collection": [
+    {
+      "declarations": [
+        "input count",
+        "input title",
+        "input columns",
+        "local plural = count: plural"
+      ],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{#strong}{title}{/strong} in eine Sammlung ohne Spalten umwandeln. {count} Eintrag bleibt erhalten, die Aufteilung ({columns}) entfällt.",
+        "plural=other": "{#strong}{title}{/strong} in eine Sammlung ohne Spalten umwandeln. Alle {count} Einträge bleiben in ihrer Reihenfolge erhalten, die Aufteilung ({columns}) entfällt."
+      }
+    }
+  ],
+  "count_items": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Eintrag",
+        "plural=other": "{count} Einträge"
+      }
+    }
+  ],
+  "count_nested_boards": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Board/Sammlung",
+        "plural=other": "{count} Boards/Sammlungen"
+      }
+    }
+  ],
+  "items_and_boards": "{items} und {boards}",
+  "moved_what": "{what} verschoben",
+  "changed_what": "{what} geändert",
+  "move_selection_to_the_trash": [
+    {
+      "declarations": ["input count", "input what", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{what} in den Papierkorb verschieben, darunter {count} Board oder Sammlung mit allem darin?",
+        "plural=other": "{what} in den Papierkorb verschieben, darunter {count} Boards oder Sammlungen mit allem darin?"
+      }
+    }
+  ],
+  "they_go_to_the_trash_of_person": "Sie kommen in den Papierkorb von {person} und lassen sich dort 30 Tage lang wiederherstellen.",
+  "you_can_restore_them_for_30_days": "Du kannst sie 30 Tage lang wiederherstellen.",
+  "remove_all_votes_message": "Alle Stimmen für die Karten und Links auf \"{title}\" entfernen, auch für archivierte? Das lässt sich nicht rückgängig machen.",
+  "remove_all_votes_of_everyone_message": "Alle Stimmen für die Karten und Links auf \"{title}\" entfernen, auch für archivierte und auch die von anderen Personen? Das lässt sich nicht rückgängig machen.",
+  "left_of_limit_votes_left": [
+    {
+      "declarations": ["input limit", "input left", "local plural = limit: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Noch {left} von {limit} Stimme",
+        "plural=other": "Noch {left} von {limit} Stimmen"
+      }
+    }
+  ],
+  "used_of_limit_votes_used": [
+    {
+      "declarations": ["input limit", "input used", "local plural = limit: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{used} von {limit} Stimme benutzt",
+        "plural=other": "{used} von {limit} Stimmen benutzt"
+      }
+    }
+  ],
+  "you_have_no_votes_left_on_this_board": "Du hast auf diesem Board keine Stimmen mehr. Nimm zuerst eine zurück.",
+  "you_can_use_limit_votes": [
+    {
+      "declarations": ["input limit", "local plural = limit: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Du kannst auf diesem Board {limit} Stimme abgeben. Nimm zuerst eine zurück.",
+        "plural=other": "Du kannst auf diesem Board {limit} Stimmen abgeben. Nimm zuerst eine zurück."
+      }
+    }
+  ],
+  "in_column": " in {title}",
+  "ready_to_drop_in_place": "{title} kann in {place} abgelegt werden.",
+  "ready_to_drop_in_place_at_position": "{title} kann in {place} an Position {position} von {total} abgelegt werden.",
+  "column_with_title": "Spalte {title}",
+  "dropped_title_in_column": "{title}{in_column} abgelegt.",
+  "dropped_title_at_position": "{title} an Position {position} abgelegt.",
+  "moved_item_into_title": "Eintrag nach \"{title}\" verschoben",
+  "moved_entry_into_title": "\"{entry}\" nach \"{title}\" verschoben",
+  "count_days_before": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Tag vorher",
+        "plural=other": "{count} Tage vorher"
+      }
+    }
+  ],
+  "count_weeks_before": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Woche vorher",
+        "plural=other": "{count} Wochen vorher"
+      }
+    }
+  ],
+  "push_messages_are_off_for_this_device": "Push-Nachrichten sind für dieses Gerät ausgeschaltet",
+  "push_messages_are_off_for_name": "Push-Nachrichten sind für {name} ausgeschaltet",
+  "count_templates": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Vorlage",
+        "plural=other": "{count} Vorlagen"
+      }
+    }
+  ],
+  "you_offer_count_templates": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Du stellst {count} Vorlage für alle bereit. Importierte Vorlagen sind privat, bis du sie wieder für alle verfügbar machst.",
+        "plural=other": "Du stellst {count} Vorlagen für alle bereit. Importierte Vorlagen sind privat, bis du sie wieder für alle verfügbar machst."
+      }
+    }
+  ],
+  "you_share_count_boards": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Du teilst {count} Board mit anderen Personen. Sie verlieren den Zugriff, und du müsstest die importierten Boards neu teilen.",
+        "plural=other": "Du teilst {count} Boards mit anderen Personen. Sie verlieren den Zugriff, und du müsstest die importierten Boards neu teilen."
+      }
+    }
+  ],
+  "shared_boards_disappear": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Eines dieser Boards ist geteilt und verschwindet für alle.",
+        "plural=other": "{count} dieser Boards sind geteilt und verschwinden für alle."
+      }
+    }
+  ],
+  "nobody_can_use_the_templates": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Niemand kann die für alle bereitgestellte Vorlage danach noch nutzen.",
+        "plural=other": "Niemand kann die für alle bereitgestellten Vorlagen danach noch nutzen."
+      }
+    }
+  ],
+  "invite_without_a_note": "Einladung ohne Notiz",
+  "invite_with_role_until_day": "{name} ({role}), bis {day}",
+  "cancel_invite_name": "Einladung {name} zurückziehen",
+  "without_a_note": "ohne Notiz",
+  "person_changed_your_access_edit": [
+    {
+      "declarations": ["input type", "input person"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "{person} hat deinen Zugriff geändert, du kannst diese Karte jetzt bearbeiten",
+        "type=link": "{person} hat deinen Zugriff geändert, du kannst diesen Link jetzt bearbeiten",
+        "type=board": "{person} hat deinen Zugriff geändert, du kannst dieses Board jetzt bearbeiten",
+        "type=collection": "{person} hat deinen Zugriff geändert, du kannst diese Sammlung jetzt bearbeiten",
+        "type=column": "{person} hat deinen Zugriff geändert, du kannst diese Spalte jetzt bearbeiten",
+        "type=*": "{person} hat deinen Zugriff geändert, du kannst diesen Eintrag jetzt bearbeiten"
+      }
+    }
+  ],
+  "person_changed_your_access_view": [
+    {
+      "declarations": ["input type", "input person"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "{person} hat deinen Zugriff geändert, du kannst diese Karte jetzt ansehen",
+        "type=link": "{person} hat deinen Zugriff geändert, du kannst diesen Link jetzt ansehen",
+        "type=board": "{person} hat deinen Zugriff geändert, du kannst dieses Board jetzt ansehen",
+        "type=collection": "{person} hat deinen Zugriff geändert, du kannst diese Sammlung jetzt ansehen",
+        "type=column": "{person} hat deinen Zugriff geändert, du kannst diese Spalte jetzt ansehen",
+        "type=*": "{person} hat deinen Zugriff geändert, du kannst diesen Eintrag jetzt ansehen"
+      }
+    }
+  ],
+  "before_time_changed_by_person": "Bis {#time}{time}{/time}, geändert von {#strong}{person}{/strong}",
+  "before_time_changed_by_person_with_token": "Bis {#time}{time}{/time}, geändert von {#strong}{person}{/strong} mit dem Token \"{token}\"",
+  "count_unchanged_lines": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} unveränderte Zeile",
+        "plural=other": "{count} unveränderte Zeilen"
+      }
+    }
+  ],
+  "task_number": "Aufgabe {number}",
+  "activity_created": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "hat die Karte {title} hinzugefügt",
+        "type=link": "hat den Link {title} hinzugefügt",
+        "type=board": "hat das Board {title} hinzugefügt",
+        "type=collection": "hat die Sammlung {title} hinzugefügt",
+        "type=column": "hat die Spalte {title} hinzugefügt",
+        "type=*": "hat den Eintrag {title} hinzugefügt"
+      }
+    }
+  ],
+  "activity_created_in": [
+    {
+      "declarations": ["input type", "input title", "input column"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "hat die Karte {title} zu \"{column}\" hinzugefügt",
+        "type=link": "hat den Link {title} zu \"{column}\" hinzugefügt",
+        "type=board": "hat das Board {title} zu \"{column}\" hinzugefügt",
+        "type=collection": "hat die Sammlung {title} zu \"{column}\" hinzugefügt",
+        "type=column": "hat die Spalte {title} zu \"{column}\" hinzugefügt",
+        "type=*": "hat den Eintrag {title} zu \"{column}\" hinzugefügt"
+      }
+    }
+  ],
+  "activity_edited": "hat {fields} von {title} geändert",
+  "activity_assigned": "hat {title} {people} zugewiesen",
+  "activity_commented": "hat {title} kommentiert",
+  "activity_attached": "hat {title} eine Datei hinzugefügt",
+  "activity_detached": "hat eine Datei von {title} entfernt",
+  "activity_moved": "hat {title} nach \"{column}\" verschoben",
+  "activity_moved_in": "hat {title} hierher verschoben",
+  "activity_moved_in_column": "hat {title} auf dieses Board verschoben, nach \"{column}\"",
+  "activity_moved_out": "hat {title} von hier wegverschoben",
+  "activity_archived": "hat {title} archiviert",
+  "activity_unarchived": "hat {title} aus dem Archiv geholt",
+  "activity_deleted": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "hat die Karte {title} gelöscht",
+        "type=link": "hat den Link {title} gelöscht",
+        "type=board": "hat das Board {title} gelöscht",
+        "type=collection": "hat die Sammlung {title} gelöscht",
+        "type=column": "hat die Spalte {title} gelöscht",
+        "type=*": "hat den Eintrag {title} gelöscht"
+      }
+    }
+  ],
+  "activity_restored": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "hat die Karte {title} aus dem Papierkorb geholt",
+        "type=link": "hat den Link {title} aus dem Papierkorb geholt",
+        "type=board": "hat das Board {title} aus dem Papierkorb geholt",
+        "type=collection": "hat die Sammlung {title} aus dem Papierkorb geholt",
+        "type=column": "hat die Spalte {title} aus dem Papierkorb geholt",
+        "type=*": "hat den Eintrag {title} aus dem Papierkorb geholt"
+      }
+    }
+  ],
+  "activity_converted": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "hat {title} in eine Karte umgewandelt",
+        "type=link": "hat {title} in einen Link umgewandelt",
+        "type=board": "hat {title} in ein Board umgewandelt",
+        "type=collection": "hat {title} in eine Sammlung umgewandelt",
+        "type=column": "hat {title} in eine Spalte umgewandelt",
+        "type=*": "hat {title} in einen Eintrag umgewandelt"
+      }
+    }
+  ],
+  "activity_renamed": [
+    {
+      "declarations": ["input type", "input from", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=card": "hat die Karte \"{from}\" in {title} umbenannt",
+        "type=link": "hat den Link \"{from}\" in {title} umbenannt",
+        "type=board": "hat das Board \"{from}\" in {title} umbenannt",
+        "type=collection": "hat die Sammlung \"{from}\" in {title} umbenannt",
+        "type=column": "hat die Spalte \"{from}\" in {title} umbenannt",
+        "type=*": "hat den Eintrag \"{from}\" in {title} umbenannt"
+      }
+    }
+  ],
+  "list_and_last": "{list} und {last}",
+  "field_content": "den Inhalt",
+  "field_title": "den Titel",
+  "field_description": "die Beschreibung",
+  "field_due_date": "das Fälligkeitsdatum",
+  "field_link": "den Link",
+  "field_labels": "die Labels",
+  "field_people": "die zugewiesenen Personen",
+  "field_voting": "die Abstimmung",
+  "field_votes": "die Stimmen",
+  "column_to_do": "Zu erledigen",
+  "column_in_progress": "In Arbeit",
+  "column_done": "Erledigt",
+  "file_not_found": "Datei nicht gefunden",
+  "this_is_not_a_valid_zip_file": "Das ist keine gültige ZIP-Datei",
+  "name_imported": "{name} (importiert)",
+  "invalid_export_file": "Ungültige Exportdatei: {reason}",
+  "this_api_token_cannot_be_used": "Dieses API-Token kann für diese Anfrage nicht benutzt werden",
+  "forbidden_cross_origin_request": "Anfragen von anderen Websites sind nicht erlaubt",
+  "request_body_exceeds_1_mb": "Die Anfrage ist größer als 1 MB",
+  "added_entries_and_left_out_links": [
+    {
+      "declarations": ["input count", "input entries", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{entries} hinzugefügt, {count} schon gespeicherten Link ausgelassen.",
+        "plural=other": "{entries} hinzugefügt, {count} schon gespeicherte Links ausgelassen."
+      }
+    }
+  ],
+  "language": "Sprache",
+  "like_the_browser": "Wie der Browser",
+  "the_language_of_the_app_and_its": "Die Sprache der App und ihrer Nachrichten an dich. Deine Boards und Karten bleiben, wie du sie geschrieben hast.",
+  "your_top_level_matryo_workspace": "Hier beginnen alle deine Boards.",
+  "you_in_brackets": "(du)",
+  "current_in_brackets": "(aktuell)",
+  "edited_in_brackets": "(bearbeitet)",
+  "archived_word": "Archiviert",
+  "disabled_word": "deaktiviert",
+  "save_password": "Passwort speichern",
+  "position_top": "{position} (oben)",
+  "position_bottom": "{position} (unten)",
+  "position_current": "{position}, aktuell",
+  "through_board": "über \"{board}\"",
+  "toggle_line_wrapping": "Zeilenumbruch ein- oder ausschalten",
+  "copy_code": "Code kopieren",
+  "browser_on_system": "{browser} auf {system}",
+  "color_gray": "Grau",
+  "color_brown": "Braun",
+  "color_red": "Rot",
+  "color_orange": "Orange",
+  "color_yellow": "Gelb",
+  "color_lime": "Limette",
+  "color_green": "Grün",
+  "color_teal": "Petrol",
+  "color_sky": "Himmelblau",
+  "color_blue": "Blau",
+  "color_purple": "Lila",
+  "color_pink": "Rosa",
+  "count_bytes": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Byte",
+        "plural=other": "{count} Byte"
+      }
+    }
+  ],
+  "create_account_button": "Konto anlegen",
+  "title_in_quotes": "\"{title}\""
+}

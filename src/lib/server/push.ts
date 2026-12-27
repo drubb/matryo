@@ -9,6 +9,7 @@ import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { getUnreadItems } from './inbox.js';
 import { assertPublicHttpUrl, postToPublicUrl } from './link-preview.js';
+import { localeOf, withLocale } from './locale.js';
 import {
   checkPushKeys,
   createVapidKey,
@@ -87,7 +88,8 @@ export function describeBrowser(userAgent: string): string {
     [/Mac OS X/, 'Mac'],
     [/Linux/, 'Linux'],
   ]);
-  return [browser ?? 'Browser', system].filter(Boolean).join(' on ');
+  const name = browser ?? 'Browser';
+  return system ? m.browser_on_system({ browser: name, system }) : name;
 }
 
 export function listPushDevices(
@@ -187,10 +189,12 @@ function deliver(): void {
         .prepare(`SELECT d.id, d.endpoint, d.p256dh, d.auth ${ACTIVE_DEVICES}`)
         .all(user.id) as unknown as DeviceRow[];
       if (devices.length === 0) continue;
-      const messages = buildMessages(
-        db,
-        user,
-        group.map((i) => i.itemId),
+      const messages = withLocale(localeOf(db, user), () =>
+        buildMessages(
+          db,
+          user,
+          group.map((i) => i.itemId),
+        ),
       );
       for (const device of devices) {
         for (const message of messages) void send(db, device, message);

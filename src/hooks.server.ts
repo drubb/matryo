@@ -1,4 +1,6 @@
 import { m } from '#lib/paraglide/messages.js';
+import { getFormatLocale } from '#lib/format-locale.js';
+import { baseLocale } from '#lib/paraglide/runtime.js';
 import { json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { scopeAllows } from '#lib/server/api-scopes.js';
@@ -11,11 +13,14 @@ import {
 } from '#lib/server/auth.js';
 import { loginHref } from '#lib/next-path.js';
 import { withEventSource } from '#lib/server/events.js';
+import { formatLocaleOfRequest, localeOfRequest, withLocale } from '#lib/server/locale.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
 import { scheduleReminders } from '#lib/server/reminders.js';
 import { scheduleBackups } from '#lib/server/scheduled-backups.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
+
+type HandleInput = Parameters<Handle>[0];
 
 const PUBLIC_API_PATHS = new Set([
   '/api/auth/status',
@@ -71,7 +76,7 @@ export const init: ServerInit = () => {
   scheduleReminders();
 };
 
-export const handle: Handle = async ({ event, resolve }) => {
+export const handle: Handle = ({ event, resolve }) => {
   const db = getDb();
   scheduleUploadCleanup(db);
   schedulePreviewImageBackfill(db);
@@ -80,6 +85,19 @@ export const handle: Handle = async ({ event, resolve }) => {
   const rawToken = event.cookies.get(SESSION_COOKIE_NAME);
   const session = getSessionUser(db, rawToken);
 
+  // Scripts, AI assistants, and the browser extension get answers in English
+  const usesToken = !session && event.request.headers.has('authorization');
+  const locale = usesToken ? baseLocale : localeOfRequest(db, session?.user ?? null, event.request);
+  const format = usesToken ? baseLocale : formatLocaleOfRequest(event.request, locale);
+  return withLocale(locale, () => respond(event, resolve, db, session), format);
+};
+
+async function respond(
+  event: HandleInput['event'],
+  resolve: HandleInput['resolve'],
+  db: ReturnType<typeof getDb>,
+  session: ReturnType<typeof getSessionUser>,
+): Promise<Response> {
   const { pathname } = event.url;
   const isPublicApi = PUBLIC_API_PATHS.has(pathname) || event.route.id === CALENDAR_ROUTE;
 
@@ -145,5 +163,9 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   const client = event.request.headers.get('x-matryo-client');
-  return applySecurityHeaders(await withEventSource(client, () => resolve(event)));
-};
+  const transformPageChunk = ({ html }: { html: string }) =>
+    html.replace('<html lang="en">', `<html lang="${getFormatLocale()}">`);
+  return applySecurityHeaders(
+    await withEventSource(client, () => resolve(event, { transformPageChunk })),
+  );
+}

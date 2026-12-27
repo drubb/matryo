@@ -6,6 +6,7 @@ import { getBoardTree, listFavorites } from '#lib/server/boards.js';
 import { countUnread } from '#lib/server/inbox.js';
 import { listLabels } from '#lib/server/labels.js';
 import { liveVersion } from '#lib/server/events.js';
+import { rememberLocale } from '#lib/server/locale.js';
 import { countSharedBoards, listPeople } from '#lib/server/members.js';
 import { countTrash } from '#lib/server/trash.js';
 import { listTemplates } from '#lib/server/templates.js';
@@ -17,6 +18,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
     throw redirect(303, '/login');
   }
   const db = getDb();
+  rememberLocale(db, user);
   return {
     // Read first, so the page asks again about everything that changes from here on.
     liveVersion: liveVersion(user.id),

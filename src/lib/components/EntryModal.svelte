@@ -282,6 +282,13 @@
   let isSameColumn = $derived(
     isSameBoard && (currentColumnId === null || targetColumnId === currentColumnId),
   );
+  function positionLabel(index: number): string {
+    let position = String(index + 1);
+    if (index === 0) position = m.position_top({ position });
+    else if (index === exactPositionCount - 1) position = m.position_bottom({ position });
+    return isSameColumn && index === currentIndex ? m.position_current({ position }) : position;
+  }
+
   let exactPositionCount = $derived.by(() => {
     if (!entry || isRoot || entry.id === currentBoardId || !isSameBoard) return 0;
     const col = localColumns.find((c) => c.id === targetColumnId);
@@ -571,28 +578,28 @@
           {#if entry.type === 'collection'}
             <span
               title={m.collection()}
-              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <LayoutGrid class="h-4 w-4" />
             </span>
           {:else if entry.type === 'board'}
             <span
               title={m.board()}
-              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <Columns3 class="h-4 w-4" />
             </span>
           {:else if entry.type === 'link'}
             <span
               title={m.link()}
-              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <Link2 class="h-4 w-4" />
             </span>
           {:else}
             <span
               title={m.card()}
-              class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <FileText class="h-4 w-4" />
             </span>
@@ -802,7 +809,9 @@
                 >
                   {#each moveTargets as target (target.id)}
                     <option value={target.id}>
-                      {target.label}{target.id === currentBoardId ? ' (current)' : ''}
+                      {target.label}{target.id === currentBoardId
+                        ? ` ${m.current_in_brackets()}`
+                        : ''}
                     </option>
                   {/each}
                 </select>
@@ -824,7 +833,9 @@
                   >
                     {#each selectedTargetColumns as col (col.id)}
                       <option value={col.id}>
-                        {col.title}{isSameBoard && col.id === currentColumnId ? ' (current)' : ''}
+                        {col.title}{isSameBoard && col.id === currentColumnId
+                          ? ` ${m.current_in_brackets()}`
+                          : ''}
                       </option>
                     {/each}
                   </select>
@@ -847,11 +858,7 @@
                   {#if exactPositionCount > 0}
                     {#each Array.from({ length: exactPositionCount }, (_, i) => i) as idx (idx)}
                       <option value={String(idx)}>
-                        {idx + 1}{idx === 0
-                          ? ' (top)'
-                          : idx === exactPositionCount - 1
-                            ? ' (bottom)'
-                            : ''}{isSameColumn && idx === currentIndex ? ', current' : ''}
+                        {positionLabel(idx)}
                       </option>
                     {/each}
                   {:else}

@@ -211,7 +211,9 @@ The [inbox](#inbox) tells you what concerns you.
 
 ## Appearance
 
-Under **Settings → Appearance**, choose the size of the text and how much the cards on a board show. Changes are saved right away.
+Matryo is available in English and German. It follows the language of your browser until you choose one under **Settings → Appearance**. Dates and times follow the region of your browser, such as British English, if the browser uses the same language as Matryo. Boards, cards, and names of columns stay as they were written. The browser extension and answers to requests with an API token are in English.
+
+On the same page, choose the size of the text and how much the cards on a board show. Changes are saved right away.
 
 | Card layout | Shows                                                                                                                               |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |

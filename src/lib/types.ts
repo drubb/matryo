@@ -290,7 +290,11 @@ export interface DuplicateLinkMatch {
 export type FontSizePreference = 'small' | 'medium' | 'large';
 export type CardLayoutPreference = 'minimal' | 'standard' | 'detailed';
 
+/** `auto` follows the browser. */
+export type LanguagePreference = 'auto' | 'en' | 'de';
+
 export interface AppSettings {
+  language: LanguagePreference;
   fontSize: FontSizePreference;
   cardLayout: CardLayoutPreference;
   /** Whether shortcuts that are a single key are turned on. */
@@ -643,6 +647,7 @@ function isTimeZone(value: string): boolean {
 }
 
 export const updateSettingsSchema = z.object({
+  language: z.enum(['auto', 'en', 'de']).optional(),
   fontSize: z.enum(['small', 'medium', 'large']).optional(),
   cardLayout: z.enum(['minimal', 'standard', 'detailed']).optional(),
   singleKeyShortcuts: z.boolean().optional(),

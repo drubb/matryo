@@ -73,7 +73,7 @@
             maxlength="40"
             aria-label={m.name_of_label_name({ name: label.name })}
             onchange={(e) => rename(label, e.currentTarget)}
-            class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+            class="min-w-0 flex-1 basis-36 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
           />
           <LabelColorSelect
             bind:value={() => label.color, (color) => void update(label, { color })}

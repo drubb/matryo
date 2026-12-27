@@ -157,7 +157,7 @@
           <div class="flex min-h-6 items-center gap-2 text-xs text-[var(--text-secondary)]">
             <span class="truncate font-semibold text-[var(--text-primary)]">{comment.author}</span>
             <time datetime={isoTime(comment.createdAt)} class="shrink-0">
-              {formatTime(comment.createdAt)}{comment.isEdited ? ' (edited)' : ''}
+              {formatTime(comment.createdAt)}{comment.isEdited ? ` ${m.edited_in_brackets()}` : ''}
             </time>
             <span class="ml-auto flex shrink-0 items-center gap-1">
               {#if confirming === comment.id}

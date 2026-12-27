@@ -11,7 +11,7 @@ Matryo is a self-hosted **nested Kanban** web app with private accounts (`src/`)
 - **Package manager:** `pnpm` (`12.x`, `pnpm-lock.yaml` — do not create `package-lock.json`)
 - **Runtime:** **Node.js `>= 24.7.0`** (uses built-in `node:sqlite` `DatabaseSync` and `crypto.argon2Sync`)
 - **Frontend:** Svelte 5 (runes), SvelteKit 3 (`@sveltejs/adapter-node`), Tailwind CSS v4, `@lucide/svelte`
-- **Texts:** Paraglide JS (`@inlang/paraglide-js`), English only so far
+- **Texts:** Paraglide JS (`@inlang/paraglide-js`), in English and German
 - **Validation & Content:** `zod`, `marked`, `dompurify`, `highlight.js`, `mermaid`
 - **Tests & QA:** Vitest, `svelte-check` (TypeScript 7), `pour` (WCAG 2.2 checks)
 - **Import alias:** `#lib/*` → `./src/lib/*`
@@ -38,7 +38,8 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 ## Key Paths
 
 - `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints that `src/lib/server/api-scopes.ts` lists for their scope), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, `/api/auth/{status,setup,login,invite,reset}`, and `/api/calendar/*` are public).
-- `messages/en.json` — All texts of the app and the server, one entry for each message. `project.inlang/settings.json` lists the languages. `src/lib/paraglide/` is generated from both, stays out of Git, and must not be edited.
+- `messages/en.json`, `de.json` — All texts of the app and the server, one entry for each message. `project.inlang/settings.json` lists the languages. `src/lib/paraglide/` is generated from both, stays out of Git, and must not be edited.
+- `src/lib/server/locale.ts` — Decides about the language of an answer: the setting of the user, or else the browser. Requests with an API token are answered in English. `withLocale` sets the language for code without a request, such as push messages, which use the language of the receiver (`localeOf`). The browser takes the language and its region from `<html lang>` (`hooks.client.ts`).
 - `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 17), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
 - `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
@@ -78,7 +79,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `attachments`, `inbox`, `push`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `board-sort`, `bulk`, `calendar`, `collaboration`, `content`, `extension`, `import-content`, `inbox`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `people`, `preview`, `push`, `reminders`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`, `votes`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `board-sort`, `bulk`, `calendar`, `collaboration`, `content`, `extension`, `import-content`, `inbox`, `label-colors`, `languages`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `people`, `preview`, `push`, `reminders`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`, `votes`).
 
 ## Conventions & Gotchas
 
@@ -108,15 +109,17 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - **Limits on cards:** `EntryMeta` shows three labels and three people, then only counts them. Set `showAll` where there is space for everything. Parts of a card that the minimal layout leaves out have the class `entry-extra`.
 - **Long names:** Text that can be cut (`truncate`) needs a `title` with the full text. A `<fieldset>` around it needs `min-w-0`, or it grows with the longest name.
 - **Selection fields:** `src/app.css` gives every `<select>` its arrow and the space for it, since Safari draws a box of its own otherwise. Do not add an arrow or right padding to single ones.
-- **Texts:** Never write visible text into the code, tooltips and `aria-label`s included. Add a message to `messages/en.json` and call it: `import { m } from '#lib/paraglide/messages.js'`, then `m.key({ name })`.
+- **Texts:** Never write visible text into the code, tooltips and `aria-label`s included. Add a message to `messages/en.json` and `de.json` and call it: `import { m } from '#lib/paraglide/messages.js'`, then `m.key({ name })`.
   - Write whole sentences with placeholders. Never build them from parts, since the word order differs between languages.
   - Use a plural message for counts (see `count_entries`), never `count === 1 ? … : …`.
   - Pass raw values such as `type: entry.type`, so other languages can choose the right article for them.
   - Markup inside a sentence is `{#strong}…{/strong}` in the message, rendered with `ParaglideMessage`.
   - Call messages when they are needed. Constants at the top of a module need a getter or a function, and zod checks `{ error: () => m.key() }`, or they keep the language of the first call.
-  - Format dates and numbers with `getLocale()` from `#lib/paraglide/runtime.js`.
+  - Format dates and numbers with `getFormatLocale()` from `#lib/format-locale.js`. It has the region of the browser (`en-GB`), if the browser uses the language of the app. Texts have no regions, and English ones use American spelling.
   - Code must not depend on texts, so compare a status or an attribute instead. Do not store translated words either: the activity log keeps English field names, and `activity-text.ts` translates them.
-  - These stay in English: MCP tools, logs, the names of products, and details about damaged export files.
+  - German texts say "du", use straight quotes, and avoid words that name a gender ("Nur wer das Board besitzt"). They are longer, so check that buttons and fields still fit.
+  - A new language needs a file in `messages/`, an entry in `project.inlang/settings.json`, `LanguagePreference`, `updateSettingsSchema`, and `LANGUAGE_OPTIONS`. `tests/languages.test.ts` checks that nothing is missing.
+  - These stay in English: the extension, MCP tools, logs, the names of products, and details about damaged export files.
 - **Wording:** Use **"Board"**, never "Sub-Board".
 - **Privacy & security:**
   - Never store plaintext passwords, session tokens, or API bearer tokens.

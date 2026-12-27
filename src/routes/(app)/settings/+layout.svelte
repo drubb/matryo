@@ -28,9 +28,9 @@
 <div bind:this={scrollEl} class="kanban-scroll h-full overflow-y-auto">
   <div class="mx-auto max-w-4xl px-5 pt-4 pb-10">
     <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">{m.settings()}</h1>
-    <div class="mt-4 gap-8 md:flex">
-      <nav aria-label={m.settings()} class="shrink-0 md:w-44">
-        <ul class="flex flex-wrap gap-1 md:flex-col">
+    <div class="mt-4 gap-8 lg:flex">
+      <nav aria-label={m.settings()} class="shrink-0 lg:w-44">
+        <ul class="flex flex-wrap gap-1 lg:flex-col">
           {#each sections as { path, label, icon: SectionIcon } (path)}
             {const isCurrent = $derived(page.url.pathname === path)}
             <li>
@@ -47,13 +47,13 @@
             </li>
           {/each}
         </ul>
-        <p class="mt-4 hidden px-2.5 text-xs text-[var(--text-secondary)] md:block">
+        <p class="mt-4 hidden px-2.5 text-xs text-[var(--text-secondary)] lg:block">
           Matryo {data.version}
         </p>
       </nav>
-      <div class="mt-5 max-w-2xl min-w-0 flex-1 md:mt-0">
+      <div class="mt-5 max-w-2xl min-w-0 flex-1 lg:mt-0">
         {@render children()}
-        <p class="mt-8 text-xs text-[var(--text-secondary)] md:hidden">Matryo {data.version}</p>
+        <p class="mt-8 text-xs text-[var(--text-secondary)] lg:hidden">Matryo {data.version}</p>
       </div>
     </div>
   </div>

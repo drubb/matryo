@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-import { getLocale } from '#lib/paraglide/runtime.js';
+import { getFormatLocale } from '#lib/format-locale.js';
 
 export type DueState = 'overdue' | 'today' | 'soon' | 'later';
 
@@ -66,7 +66,7 @@ export function dueFilterRange(
 
 export function formatDueDate(dueDate: string, now = new Date()): string {
   const [year, month, day] = dueDate.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(getLocale(), {
+  return new Date(year, month - 1, day).toLocaleDateString(getFormatLocale(), {
     month: 'short',
     day: 'numeric',
     ...(year === now.getFullYear() ? {} : { year: 'numeric' }),

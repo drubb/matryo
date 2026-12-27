@@ -62,7 +62,7 @@
     {@render action(Tag, m.labels(), onLabel)}
     {@render action(CalendarDays, m.due_date(), onDue)}
     {@render action(Archive, m.archive(), onArchive)}
-    {@render action(Trash2, 'Delete', onDelete, true)}
+    {@render action(Trash2, m.delete(), onDelete, true)}
     <button
       type="button"
       onclick={onDone}

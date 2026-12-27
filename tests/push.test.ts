@@ -174,6 +174,17 @@ describe('push messages', () => {
     ]);
   });
 
+  it('are in the language of whoever gets them', async () => {
+    const device = new Device();
+    await register(device, session, false);
+    await settle();
+    sent.length = 0;
+    updateSettings(db, anna, { language: 'de' });
+    assign(add('Milk'));
+    await settle();
+    expect(await messages(device)).toMatchObject([{ body: 'me hat dir das zugewiesen' }]);
+  });
+
   it('become a single one if there are many, and leave out what is read or gone', async () => {
     const device = new Device();
     await register(device);

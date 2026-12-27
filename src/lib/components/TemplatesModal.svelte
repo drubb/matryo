@@ -94,7 +94,7 @@
       <div class="flex items-center gap-2">
         <span
           title={m.board_templates()}
-          class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+          class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
         >
           <LayoutTemplate class="h-4 w-4" />
         </span>
@@ -234,7 +234,7 @@
                     onclick={() => handleDelete(tpl)}
                     class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
                   >
-                    {deletingId === tpl.id ? m.deleting() : 'Delete'}
+                    {deletingId === tpl.id ? m.deleting() : m.delete()}
                   </button>
                 </div>
               </div>

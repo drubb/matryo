@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { getFormatLocale } from '#lib/format-locale.js';
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { Copy, KeyRound, Trash2, X } from '@lucide/svelte';
@@ -104,7 +104,7 @@
   }
 
   const formatDate = (utc: string) =>
-    new Date(`${utc.replace(' ', 'T')}Z`).toLocaleDateString(getLocale(), {
+    new Date(`${utc.replace(' ', 'T')}Z`).toLocaleDateString(getFormatLocale(), {
       month: 'short',
       day: 'numeric',
     });
@@ -161,10 +161,10 @@
           <!-- Gets its own row if there is no space for it next to the buttons -->
           <div class="min-w-0 flex-1 basis-40" title={nameOf(user)}>
             <p class="truncate text-sm font-medium text-[var(--text-primary)]">
-              {nameOf(user)}{user.username === currentUsername ? ' (you)' : ''}
+              {nameOf(user)}{user.username === currentUsername ? ` ${m.you_in_brackets()}` : ''}
             </p>
             <p class="truncate text-xs text-[var(--text-secondary)]">
-              {user.username}{user.disabled ? ' · disabled' : ''}
+              {user.username}{user.disabled ? ` · ${m.disabled_word()}` : ''}
             </p>
           </div>
           <select

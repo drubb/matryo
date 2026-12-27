@@ -104,7 +104,7 @@
       <div class="flex items-center gap-2">
         <span
           title={m.save_as_template()}
-          class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+          class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
         >
           <BookmarkPlus class="h-4 w-4" />
         </span>

@@ -15,8 +15,8 @@ function createHome(db: DatabaseSync): string {
   const rootId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO entries (id, column_id, type, title, description, position)
-     VALUES (?, NULL, 'board', 'Home', 'Your top-level Matryo workspace.', 0)`,
-  ).run(rootId);
+     VALUES (?, NULL, 'board', 'Home', ?, 0)`,
+  ).run(rootId, m.your_top_level_matryo_workspace());
   const insertCol = db.prepare(
     `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`,
   );

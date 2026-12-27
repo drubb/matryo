@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LABEL_COLOR_MENU, type LabelColor } from '#lib/label-colors.js';
+  import { COLOR_NAMES, LABEL_COLOR_MENU, type LabelColor } from '#lib/label-colors.js';
 
   let {
     value = $bindable(),
@@ -17,7 +17,7 @@
     class="rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)]"
   >
     {#each LABEL_COLOR_MENU as color (color)}
-      <option value={color}>{color[0].toUpperCase() + color.slice(1)}</option>
+      <option value={color}>{COLOR_NAMES[color]()}</option>
     {/each}
   </select>
 </span>

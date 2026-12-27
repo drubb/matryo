@@ -28,7 +28,7 @@
   title={m.join_matryo()}
   text={m.choose_how_you_want_to_sign_in()}
   valid={data.valid}
-  submitLabel="Create account"
+  submitLabel={m.create_account_button()}
   onSubmit={submit}
 >
   <div>

@@ -45,7 +45,7 @@
   <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
     <div class="flex items-center gap-2">
       <span
-        class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+        class="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
       >
         {@render icon()}
       </span>

@@ -34,7 +34,7 @@
   }
 </script>
 
-<div class="flex items-center gap-1.5">
+<div class="flex flex-wrap items-center gap-1.5">
   <input
     type="text"
     bind:value={name}
@@ -47,7 +47,7 @@
         void create();
       }
     }}
-    class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+    class="min-w-0 flex-1 basis-28 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
   />
   <LabelColorSelect bind:value={color} label={m.new_label_color()} />
   <button

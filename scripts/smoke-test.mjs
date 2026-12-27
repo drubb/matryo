@@ -705,7 +705,7 @@ async function runUploadAndBrowserTests() {
     browser = await puppeteer.launch({
       executablePath: findBrowser(),
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--accept-lang=en-US'],
     });
     const page = await browser.newPage();
     page.setDefaultTimeout(10_000);
@@ -2561,6 +2561,76 @@ async function runUploadAndBrowserTests() {
       );
       await api('/api/entries/bulk', 'POST', { action: 'delete', ids: [known.id, added.id] });
       await collectCsp();
+    });
+
+    await test('the app is in German for German browsers, or when it is chosen', async () => {
+      const context = await browser.createBrowserContext();
+      const german = await context.newPage();
+      await german.setExtraHTTPHeaders({ 'Accept-Language': 'de-DE,de;q=0.9' });
+      await german.goto(`${srv.origin}/login`, { waitUntil: 'networkidle2' });
+      const readLogin = () =>
+        german.evaluate(() => [
+          document.documentElement.lang,
+          document.querySelector('h1').textContent.trim(),
+          document.querySelector('button[type="submit"]').textContent.trim(),
+        ]);
+      assert.deepEqual(await readLogin(), ['de-DE', 'Bei Matryo anmelden', 'Anmelden']);
+      const wrong = await german.evaluate(() =>
+        fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'nobody', password: 'wrong-password' }),
+        }).then((res) => res.json()),
+      );
+      assert.equal(wrong.error, 'Benutzername oder Passwort ist falsch');
+      await context.close();
+
+      await openSettings('appearance');
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: 'networkidle2' }),
+        page.select('#language', 'de'),
+      ]);
+      const read = () =>
+        page.evaluate(() => [
+          document.documentElement.lang,
+          document.querySelector('aside a[href="/my-work"]').textContent.trim(),
+        ]);
+      assert.deepEqual(await read(), ['de', 'Meine Aufgaben']);
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: 'networkidle2' }),
+        page.select('#language', 'auto'),
+      ]);
+      assert.deepEqual(await read(), ['en-US', 'My work']);
+      await collectCsp();
+    });
+
+    await test('dates follow the region of the browser, before and after the page is active', async () => {
+      const readTimes = async (language) => {
+        await page.setExtraHTTPHeaders({ 'Accept-Language': language });
+        await openSettings('notifications');
+        // Without a reload, so that the browser creates the page itself
+        for (const section of ['appearance', 'notifications']) {
+          await page.click(`main a[href="/settings/${section}"]`);
+          await page.waitForSelector(`main a[href="/settings/${section}"][aria-current="page"]`);
+        }
+        return page.evaluate(async () => {
+          const threeOClock = (doc) =>
+            [...doc.querySelectorAll('main select')].find((s) => s.options.length === 24)
+              .options[15].textContent;
+          const html = await (await fetch(location.href)).text();
+          const sent = new DOMParser().parseFromString(html, 'text/html');
+          return [document.documentElement.lang, threeOClock(sent), threeOClock(document)];
+        });
+      };
+      const [british, sentBritish, shownBritish] = await readTimes('en-GB,en;q=0.9');
+      assert.equal(british, 'en-GB');
+      assert.equal(shownBritish.trim(), '15:00');
+      assert.equal(sentBritish.trim(), shownBritish.trim());
+      const [american, sentAmerican, shownAmerican] = await readTimes('en-US,en;q=0.9');
+      assert.equal(american, 'en-US');
+      assert.match(shownAmerican.trim(), /^3.*PM$/);
+      assert.equal(sentAmerican.trim(), shownAmerican.trim());
+      await page.setExtraHTTPHeaders({});
     });
 
     await test('My work follows the time zone of the browser and changes made elsewhere', async () => {

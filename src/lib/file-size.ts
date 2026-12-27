@@ -1,4 +1,7 @@
-const UNITS = ['bytes', 'KB', 'MB', 'GB'];
+import { m } from '#lib/paraglide/messages.js';
+import { getFormatLocale } from '#lib/format-locale.js';
+
+const UNITS = ['', 'KB', 'MB', 'GB'];
 
 /** Shows a size for people, such as `1.4 MB`. */
 export function formatFileSize(bytes: number): string {
@@ -9,6 +12,7 @@ export function formatFileSize(bytes: number): string {
     value /= 1024;
     unit++;
   }
-  if (bytes === 1) return '1 byte';
-  return `${unit === 0 || value >= 100 ? Math.round(value) : Math.round(value * 10) / 10} ${UNITS[unit]}`;
+  if (unit === 0) return m.count_bytes({ count: Math.round(value) });
+  const digits = value >= 100 ? 0 : 1;
+  return `${value.toLocaleString(getFormatLocale(), { maximumFractionDigits: digits, useGrouping: false })} ${UNITS[unit]}`;
 }

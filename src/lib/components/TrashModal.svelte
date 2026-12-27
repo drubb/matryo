@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
+  import { getFormatLocale } from '#lib/format-locale.js';
   import { invalidateAll } from '$app/navigation';
   import { Trash2, Undo2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -44,7 +44,7 @@
   }
 
   function formatDeleted(value: string): string {
-    return new Date(`${value.replace(' ', 'T')}Z`).toLocaleDateString(getLocale(), {
+    return new Date(`${value.replace(' ', 'T')}Z`).toLocaleDateString(getFormatLocale(), {
       month: 'short',
       day: 'numeric',
     });

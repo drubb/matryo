@@ -115,7 +115,7 @@
       <div class="flex items-center gap-2">
         <span
           title={targetType === 'collection' ? m.collection() : m.board()}
-          class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+          class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
         >
           {#if targetType === 'collection'}
             <LayoutGrid class="h-4 w-4" />

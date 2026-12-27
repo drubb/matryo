@@ -53,5 +53,16 @@
       <!-- An empty address loads the page again that could not be opened. -->
       <a href="">Try again</a>
     </main>
+    <script>
+      // The server that knows the language setting cannot be asked
+      if (navigator.language.startsWith('de')) {
+        document.documentElement.lang = 'de';
+        document.title = 'Matryo ist nicht erreichbar';
+        document.querySelector('h1').textContent = document.title;
+        document.querySelector('p').textContent =
+          'Prüfe deine Internetverbindung. Wenn sie funktioniert, startet der Server vielleicht gerade neu.';
+        document.querySelector('a').textContent = 'Noch einmal versuchen';
+      }
+    </script>
   </body>
 </html>

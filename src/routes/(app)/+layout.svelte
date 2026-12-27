@@ -423,7 +423,7 @@
           class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <LogOut class="h-3.5 w-3.5" />
-          <span class="hidden sm:inline">{m.sign_out()}</span>
+          <span class="hidden lg:inline">{m.sign_out()}</span>
         </button>
       </div>
     </header>

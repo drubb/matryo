@@ -764,7 +764,7 @@
   "left_right_arrows_to_reorder_enter_or": "Left/Right arrows to reorder, Enter or Space to drop, Escape to cancel.",
   "no_valid_drop_targets_in_sidebar_for": "No valid drop targets in sidebar for {title}. Press Escape to cancel.",
   "in_sidebar_label_use_up_down_arrows": "In sidebar. {label}. Use Up/Down arrows, Right to return to board, Enter/Space to drop, Escape to cancel.",
-  "cancelled_moving_title": "Cancelled moving {title}.",
+  "cancelled_moving_title": "Canceled moving {title}.",
   "no_drop_target_selected_for_title": "No drop target selected for {title}.",
   "dropped_title_label": "Dropped {title}: {label}.",
   "move_failed": "Move failed",
@@ -1407,5 +1407,46 @@
         "plural=other": "Added {entries}, left out {count} links you have saved already."
       }
     }
-  ]
+  ],
+  "language": "Language",
+  "like_the_browser": "Like the browser",
+  "the_language_of_the_app_and_its": "The language of the app and its messages to you. Your boards and cards stay as you wrote them.",
+  "your_top_level_matryo_workspace": "Your top-level Matryo workspace.",
+  "you_in_brackets": "(you)",
+  "current_in_brackets": "(current)",
+  "edited_in_brackets": "(edited)",
+  "archived_word": "Archived",
+  "disabled_word": "disabled",
+  "save_password": "Save password",
+  "position_top": "{position} (top)",
+  "position_bottom": "{position} (bottom)",
+  "position_current": "{position}, current",
+  "through_board": "through “{board}”",
+  "toggle_line_wrapping": "Toggle line wrapping",
+  "copy_code": "Copy code",
+  "browser_on_system": "{browser} on {system}",
+  "color_gray": "Gray",
+  "color_brown": "Brown",
+  "color_red": "Red",
+  "color_orange": "Orange",
+  "color_yellow": "Yellow",
+  "color_lime": "Lime",
+  "color_green": "Green",
+  "color_teal": "Teal",
+  "color_sky": "Sky",
+  "color_blue": "Blue",
+  "color_purple": "Purple",
+  "color_pink": "Pink",
+  "count_bytes": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} byte",
+        "plural=other": "{count} bytes"
+      }
+    }
+  ],
+  "create_account_button": "Create account",
+  "title_in_quotes": "“{title}”"
 }
