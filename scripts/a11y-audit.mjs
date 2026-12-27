@@ -265,6 +265,12 @@ async function seedSampleData() {
     name: 'For everyone',
     isShared: true,
   });
+  await send('/api/templates', 'POST', cookie, {
+    boardId: subBoard.id,
+    name: 'With entries',
+    includeEntries: true,
+    isShared: true,
+  });
 
   return {
     sharedBoardId: sharedBoard.id,
@@ -437,6 +443,10 @@ async function main() {
         await page.click(`button[title="${title}"]`);
         await page.waitForSelector('dialog[open]');
         await new Promise((r) => setTimeout(r, 200));
+        if (name === 'save template modal') {
+          for (const box of await page.$$('dialog[open] input[type="checkbox"]')) await box.click();
+          await page.waitForSelector('#template-shared-hint strong');
+        }
         totalViolations += await runAuditOnPage(page, pourBundle, `/ ${name} (${theme})`);
         if (name === 'search') {
           await page.click('dialog[open] button[title="Filter by label Label blue"]');

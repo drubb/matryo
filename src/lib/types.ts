@@ -361,6 +361,8 @@ export interface BoardTemplate {
   name: string;
   description: string;
   columns: string[];
+  /** Number of entries that the template contains, including those on boards inside it. */
+  entryCount: number;
   /** Whether all users can use the template. */
   isShared: boolean;
   /** Null on the user's own templates. */
@@ -504,6 +506,8 @@ export const createTemplateSchema = z.object({
   boardId: z.string().min(1, 'Board ID is required'),
   name: z.string().trim().min(1, 'Template name is required').max(120),
   description: z.string().max(1000).default(''),
+  /** Whether the entries of the board become part of the template, and not only its columns. */
+  includeEntries: z.boolean().default(false),
   isShared: z.boolean().default(false),
 });
 

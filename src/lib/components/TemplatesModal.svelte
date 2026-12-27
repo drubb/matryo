@@ -117,7 +117,7 @@
       {#if templates.length === 0}
         <p class="py-6 text-center text-sm text-[var(--text-muted)]">
           No templates saved yet. Open any board and click <strong>Save as template</strong> to store
-          its column structure.
+          its columns, and its entries if you want.
         </p>
       {:else}
         {#each templates as tpl (tpl.id)}
@@ -143,6 +143,12 @@
                     <span class="text-xs text-[var(--text-muted)] italic">Empty (0 columns)</span>
                   {/if}
                 </div>
+                {#if tpl.entryCount > 0}
+                  <p class="mt-2 text-xs text-[var(--text-secondary)]">
+                    Contains {tpl.entryCount}
+                    {tpl.entryCount === 1 ? 'entry' : 'entries'}
+                  </p>
+                {/if}
                 {#if tpl.owner}
                   <p class="mt-2 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                     <Users class="h-3.5 w-3.5 shrink-0" />
@@ -155,11 +161,22 @@
                     <input
                       type="checkbox"
                       checked={tpl.isShared}
+                      aria-describedby={tpl.entryCount > 0 ? `template-hint-${tpl.id}` : undefined}
                       onchange={(e) => handleShare(tpl, e.currentTarget)}
                       class="h-3.5 w-3.5 rounded border-[var(--border)]"
                     />
                     Available to everyone<span class="sr-only">: {tpl.name}</span>
                   </label>
+                  {#if tpl.entryCount > 0}
+                    <p
+                      id={`template-hint-${tpl.id}`}
+                      class="mt-1 text-xs text-[var(--text-secondary)]"
+                    >
+                      {tpl.isShared
+                        ? 'Everyone can read its entries and download their files.'
+                        : 'If you tick this, everyone can read its entries and download their files.'}
+                    </p>
+                  {/if}
                 {/if}
               </div>
               {#if confirmingDeleteId !== tpl.id && (!tpl.owner || isAdmin)}

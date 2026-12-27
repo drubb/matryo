@@ -128,6 +128,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
     body: { action: 'delete', ids: ['ALICE_ENTRY'] },
     shared: WRITE,
   },
+  'POST /api/entries/[id]/duplicate': { scope: 'item', tokens: WRITERS, shared: CREATE },
   'GET /api/entries/[id]/stats': { scope: 'item', tokens: READERS, shared: READ },
   'GET /api/entries/[id]/comments': { scope: 'item', tokens: READERS, shared: READ },
   'POST /api/entries/[id]/comments': {
@@ -177,7 +178,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/templates': {
     scope: 'item',
     tokens: WRITERS,
-    body: { name: 'x', boardId: 'ALICE_BOARD' },
+    body: { name: 'x', boardId: 'ALICE_BOARD', includeEntries: true },
     shared: [201, 201],
   },
   // Taken back here, since a template for everyone is no secret. The test for those is further down.
@@ -405,6 +406,7 @@ const aliceData = () =>
       'activity',
       'entry_versions',
       'attachments',
+      'template_contents',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 

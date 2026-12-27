@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { BoardTemplate } from '#lib/types.js';
+import { uncheckTasks } from '#lib/markdown-summary.js';
 import { requireEntry, type Actor } from './access.js';
 import { parseTemplateColumns } from './boards.js';
+import { entriesIn, readBoardContent, type ContentColumn } from './content.js';
+import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEveryone } from './events.js';
 
@@ -17,10 +20,12 @@ interface RawTemplateRow {
   updated_at: string;
   username: string;
   display_name: string;
+  entry_count: number;
 }
 
-const SELECT_TEMPLATES = `SELECT t.*, u.username, u.display_name
-  FROM templates t JOIN users u ON u.id = t.user_id`;
+const SELECT_TEMPLATES = `SELECT t.*, u.username, u.display_name, COALESCE(c.entry_count, 0) AS entry_count
+  FROM templates t JOIN users u ON u.id = t.user_id
+  LEFT JOIN template_contents c ON c.template_id = t.id`;
 
 function mapTemplate(actor: Actor, row: RawTemplateRow): BoardTemplate {
   return {
@@ -28,6 +33,7 @@ function mapTemplate(actor: Actor, row: RawTemplateRow): BoardTemplate {
     name: row.name,
     description: row.description,
     columns: parseTemplateColumns(row.columns_json),
+    entryCount: Number(row.entry_count),
     isShared: Boolean(row.is_shared),
     owner:
       row.user_id === actor.id
@@ -71,7 +77,7 @@ export function createTemplateFromBoard(
   db: DatabaseSync,
   actor: Actor,
   apiBoardId: string,
-  input: { name: string; description?: string; isShared?: boolean },
+  input: { name: string; description?: string; includeEntries?: boolean; isShared?: boolean },
 ): BoardTemplate {
   const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
   const board = db
@@ -86,21 +92,57 @@ export function createTemplateFromBoard(
     .all(boardId) as Array<{ title: string }>;
   const columnTitles = colRows.map((c) => c.title);
 
-  const id = crypto.randomUUID();
-  db.prepare(
-    `INSERT INTO templates (id, user_id, name, description, columns_json, is_shared)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    actor.id,
-    input.name.trim(),
-    input.description ?? '',
-    JSON.stringify(columnTitles),
-    input.isShared ? 1 : 0,
-  );
-  if (input.isShared) notifyEveryone(db);
+  return withTransaction(db, () => {
+    const id = crypto.randomUUID();
+    db.prepare(
+      `INSERT INTO templates (id, user_id, name, description, columns_json, is_shared)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      actor.id,
+      input.name.trim(),
+      input.description ?? '',
+      JSON.stringify(columnTitles),
+      input.isShared ? 1 : 0,
+    );
+    if (input.includeEntries) {
+      const content = readBoardContent(db, boardId);
+      for (const entry of entriesIn(content)) {
+        // A new board starts from the beginning.
+        delete entry.dueDate;
+        entry.description = uncheckTasks(entry.description);
+      }
+      storeTemplateContent(db, id, content);
+    }
+    if (input.isShared) notifyEveryone(db);
+    return getTemplate(db, actor, id);
+  });
+}
 
-  return getTemplate(db, actor, id);
+export function storeTemplateContent(
+  db: DatabaseSync,
+  templateId: string,
+  columns: ContentColumn[],
+): void {
+  const entryCount = [...entriesIn(columns)].length;
+  if (entryCount === 0) return;
+  db.prepare(
+    'INSERT INTO template_contents (template_id, entry_count, columns_json) VALUES (?, ?, ?)',
+  ).run(templateId, entryCount, JSON.stringify(columns));
+}
+
+/** Reads the entries in the user's own templates, by the ID of the template. */
+export function readTemplateContents(
+  db: DatabaseSync,
+  userId: number,
+): Map<string, ContentColumn[]> {
+  const rows = db
+    .prepare(
+      `SELECT c.template_id, c.columns_json FROM template_contents c
+       JOIN templates t ON t.id = c.template_id WHERE t.user_id = ?`,
+    )
+    .all(userId) as Array<{ template_id: string; columns_json: string }>;
+  return new Map(rows.map((r) => [r.template_id, JSON.parse(r.columns_json) as ContentColumn[]]));
 }
 
 /** Offers a template to all users or takes that back. Boards made from it stay as they are. */

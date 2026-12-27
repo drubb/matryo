@@ -46,6 +46,7 @@ const SCOPES: Record<string, ApiTokenScope[]> = {
   'DELETE /api/entries/[id]': WRITE,
   'POST /api/entries/bulk': WRITE,
   'POST /api/entries/[id]/convert': WRITE,
+  'POST /api/entries/[id]/duplicate': WRITE,
   'POST /api/entries/[id]/comments': WRITE,
   'PATCH /api/entries/[id]/comments/[commentId]': WRITE,
   'DELETE /api/entries/[id]/comments/[commentId]': WRITE,

@@ -23,6 +23,7 @@ import {
 } from '../src/lib/server/boards.js';
 import {
   applyWorkspaceImport,
+  filesInExport,
   planImportedUploads,
   readZipExport,
   streamZipExport,
@@ -207,7 +208,7 @@ describe('export as a ZIP file', () => {
       const added = await writeImportedFiles(
         zip,
         folder,
-        data.attachments,
+        filesInExport(data),
         path.join(dir, 'files'),
       );
       return applyWorkspaceImport(target, actor, data, names, added);

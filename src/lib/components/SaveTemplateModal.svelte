@@ -6,6 +6,7 @@
     open = false,
     boardTitle = '',
     columnTitles = [],
+    entryCount,
     canShare,
     onSave,
     onClose,
@@ -13,15 +14,23 @@
     open: boolean;
     boardTitle: string;
     columnTitles: string[];
+    /** Number of entries directly on the board. */
+    entryCount: number;
     /** Whether there is anyone to offer the template to. */
     canShare: boolean;
-    onSave: (payload: { name: string; description: string; isShared: boolean }) => Promise<void>;
+    onSave: (payload: {
+      name: string;
+      description: string;
+      includeEntries: boolean;
+      isShared: boolean;
+    }) => Promise<void>;
     onClose: () => void;
   } = $props();
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let name = $state('');
   let description = $state('');
+  let includeEntries = $state(false);
   let isShared = $state(false);
   let saving = $state(false);
   let error = $state('');
@@ -45,6 +54,7 @@
         wasOpen = true;
         name = boardTitle;
         description = '';
+        includeEntries = false;
         isShared = false;
         error = '';
         saving = false;
@@ -71,7 +81,7 @@
     saving = true;
     error = '';
     try {
-      await onSave({ name: cleanName, description, isShared });
+      await onSave({ name: cleanName, description, includeEntries, isShared });
       dialogEl?.close();
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to save template';
@@ -170,10 +180,27 @@
             This board currently has no columns. Saving it creates an empty template.
           </p>
         {/if}
-        <p class="mt-2 text-xs text-[var(--text-muted)]">
-          Only column names and order are saved — cards and nested boards are not copied.
-        </p>
       </div>
+
+      {#if entryCount > 0}
+        <div>
+          <label
+            class="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]"
+          >
+            <input
+              type="checkbox"
+              bind:checked={includeEntries}
+              aria-describedby="template-entries-hint"
+              class="h-3.5 w-3.5 rounded border-[var(--border)]"
+            />
+            Include the {entryCount === 1 ? 'entry' : `${entryCount} entries`} on this board
+          </label>
+          <p id="template-entries-hint" class="mt-1 text-xs text-[var(--text-muted)]">
+            With labels, images, files, and everything inside boards and collections. Tasks are
+            unticked. Due dates, comments, people, and archived entries are left out.
+          </p>
+        </div>
+      {/if}
 
       {#if canShare}
         <div>
@@ -191,6 +218,11 @@
           <p id="template-shared-hint" class="mt-1 text-xs text-[var(--text-muted)]">
             All users can see it and use it for their boards. The board itself stays as private as
             it is.
+            {#if includeEntries}
+              <strong class="font-semibold text-[var(--text-primary)]">
+                This includes the entries: everyone can read their text and download their files.
+              </strong>
+            {/if}
           </p>
         </div>
       {/if}

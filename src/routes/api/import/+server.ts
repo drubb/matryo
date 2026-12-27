@@ -9,6 +9,7 @@ import { backupBeforeImport, getDb } from '#lib/server/db.js';
 import { DomainError } from '#lib/server/errors.js';
 import {
   applyWorkspaceImport,
+  filesInExport,
   imagesInJson,
   parseWorkspaceExport,
   planImportedUploads,
@@ -58,11 +59,12 @@ async function importZip(request: Request, user: SessionUser) {
       backupBeforeImport(db);
       const names = planImportedUploads(db, user, images);
       const importedUploads = await writeImportedUploads(images, names);
-      const files = await writeImportedFiles(zip, folder, data.attachments);
+      const attached = filesInExport(data);
+      const files = await writeImportedFiles(zip, folder, attached);
       return {
         ...applyWorkspaceImport(db, user, data, names, files),
         importedUploads,
-        importedFiles: data.attachments.length,
+        importedFiles: attached.length,
       };
     } finally {
       await zip.close();

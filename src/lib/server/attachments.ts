@@ -254,13 +254,15 @@ export function restoreAttachments(
   for (const a of rows) insert.run(a.id, a.entry_id, a.file, a.name, a.size, a.created_at);
 }
 
-/** Lists the files that entries of all users have, including removed ones and those in the trash. */
+/** Lists the files that entries of all users have, including removed ones, and those in the trash and in templates. */
 function referencedFiles(db: DatabaseSync): Set<string> {
   const rows = db
     .prepare(
       `SELECT file FROM attachments
        UNION
-       SELECT json_extract(a.value, '$.file') FROM trash t, json_each(t.payload_json, '$.attachments') a`,
+       SELECT json_extract(a.value, '$.file') FROM trash t, json_each(t.payload_json, '$.attachments') a
+       UNION
+       SELECT f.value FROM template_contents c, json_tree(c.columns_json) f WHERE f.key = 'file'`,
     )
     .all() as Array<{ file: string }>;
   return new Set(rows.map((r) => r.file));

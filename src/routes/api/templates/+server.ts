@@ -23,6 +23,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const template = createTemplateFromBoard(db, user, body.boardId, {
       name: body.name,
       description: body.description,
+      includeEntries: body.includeEntries,
       isShared: body.isShared,
     });
     return json(template, { status: 201 });

@@ -12,12 +12,19 @@ import {
   previewImageSchema,
 } from '#lib/types.js';
 import { cleanFileName, getFilesDir, maxAttachmentBytes } from './attachments.js';
+import {
+  entriesIn,
+  exportedColumnsSchema,
+  mapContent,
+  type ContentColumn,
+  type ExportedColumn,
+} from './content.js';
 import { DomainError } from './errors.js';
 import { ownBoardsParams, ROOT_BOARD_ID, toApiId, VISIBLE_BOARDS, type Actor } from './access.js';
 import { withTransaction } from './db.js';
 import { notifyEveryone, notifyOwnBoards } from './events.js';
 import { getPublicSettings, updateSettings } from './settings.js';
-import { countSharedTemplates } from './templates.js';
+import { countSharedTemplates, readTemplateContents, storeTemplateContent } from './templates.js';
 import { canReadUpload, registerUpload, syncEntryUploads } from './upload-access.js';
 import { renameUploadRefs, UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
 import { getUploadsDir } from './uploads.js';
@@ -79,6 +86,8 @@ const exportTemplateSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(1000).default(''),
   columns_json: z.string(),
+  /** The columns with everything in them. Absent for templates that only have columns. */
+  content: exportedColumnsSchema.optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -122,7 +131,12 @@ type ParsedWorkspace = z.infer<typeof workspaceExportSchema>;
 export type WorkspaceExport = Omit<ParsedWorkspace, 'uploads' | 'attachments'>;
 
 /** Reads everything below the user's Home. Boards that others share with them are left out. */
-export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport {
+export function exportWorkspace(
+  db: DatabaseSync,
+  actor: Actor,
+  /** Returns where an attached file is in the ZIP file. JSON files have none. */
+  pathOf?: (file: string, name: string) => string | undefined,
+): WorkspaceExport {
   const own = ownBoardsParams(actor);
   const OWN_ENTRIES = `SELECT e.id FROM entries e LEFT JOIN columns c ON c.id = e.column_id
     WHERE e.id IN (SELECT id FROM visible_boards) OR c.board_id IN (SELECT id FROM visible_boards)`;
@@ -146,6 +160,7 @@ export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport
        ORDER BY c.board_id ASC, c.position ASC, c.id ASC`,
     )
     .all(...own, actor.id) as unknown as WorkspaceExport['columns'];
+  const contents = readTemplateContents(db, actor.id);
   const templates = db
     .prepare(
       `SELECT id, name, description, columns_json, created_at, updated_at FROM templates
@@ -183,20 +198,48 @@ export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport
     settings: getPublicSettings(db, actor),
     entries: entries.map((e) => ({ ...e, id: toApiId(actor, e.id) })),
     columns: columns.map((c) => ({ ...c, board_id: toApiId(actor, c.board_id) })),
-    templates,
+    templates: templates.map((t) => {
+      const columns = contents.get(t.id);
+      return columns ? { ...t, content: exportContent(columns, pathOf) } : t;
+    }),
     labels,
     entry_labels: entryLabels,
     comments,
   };
 }
 
-/** Lists the images that own entries use, as far as the user can read them. */
+const exportContent = (
+  columns: ContentColumn[],
+  pathOf: (file: string, name: string) => string | undefined = () => undefined,
+): ExportedColumn[] =>
+  mapContent(columns, (entry) => {
+    const files = (entry.attachments ?? []).flatMap(({ file, name }) => {
+      const path = pathOf(file, name);
+      return path ? [{ path, name }] : [];
+    });
+    return {
+      type: entry.type,
+      title: entry.title,
+      description: entry.description,
+      url: entry.url,
+      previewImage: entry.previewImage,
+      siteName: entry.siteName,
+      embedUrl: entry.embedUrl,
+      labels: entry.labels,
+      attachments: files.length > 0 ? files : undefined,
+    };
+  });
+
+/** Lists the images that own entries and templates use, as far as the user can read them. */
 function imagesOf(db: DatabaseSync, actor: Actor, workspace: WorkspaceExport): string[] {
   const names = new Set<string>();
   for (const e of workspace.entries) {
     for (const name of uploadNamesIn(e.description, e.preview_image)) {
       if (canReadUpload(db, actor, name)) names.add(name);
     }
+  }
+  for (const columns of readTemplateContents(db, actor.id).values()) {
+    for (const entry of entriesIn(columns)) for (const name of entry.uploads ?? []) names.add(name);
   }
   return [...names].sort();
 }
@@ -233,7 +276,6 @@ export async function* streamZipExport(
   actor: Actor,
   dir = getUploadsDir(),
 ): AsyncGenerator<Buffer> {
-  const workspace = exportWorkspace(db, actor);
   const rows = db
     .prepare(
       `${VISIBLE_BOARDS}
@@ -253,16 +295,19 @@ export async function* streamZipExport(
 
   // Every file has a folder of its own, so files with the same name do not get in each other's way.
   const files = new Map<string, { source: string; name: string }>();
-  const attachments: ParsedWorkspace['attachments'] = [];
-  for (const { entry_id, file, name, created_at } of rows) {
+  /** One that is missing on the disk cannot be exported. */
+  const pathOf = (file: string, name: string): string | undefined => {
     const source = path.join(dir, 'files', file);
     if (!files.has(file) && existsSync(source)) {
       files.set(file, { source, name: `files/${file}/${name}` });
     }
-    // One that is missing on the disk cannot be exported.
-    const stored = files.get(file);
-    if (stored) attachments.push({ entry_id, path: stored.name, name, created_at });
-  }
+    return files.get(file)?.name;
+  };
+  const attachments = rows.flatMap(({ entry_id, file, name, created_at }) => {
+    const target = pathOf(file, name);
+    return target ? [{ entry_id, path: target, name, created_at }] : [];
+  });
+  const workspace = exportWorkspace(db, actor, pathOf);
 
   const items: ZipItem[] = [
     { name: JSON_IN_ZIP, content: Buffer.from(JSON.stringify({ ...workspace, attachments })) },
@@ -274,6 +319,14 @@ export async function* streamZipExport(
   for (const { source, name } of files.values()) items.push({ name, content: { path: source } });
   yield* writeZip(items);
 }
+
+/** Lists the attached files of all entries and templates in an export. */
+export const filesInExport = (data: ParsedWorkspace): Array<{ path: string; name: string }> => [
+  ...data.attachments,
+  ...data.templates.flatMap((t) =>
+    [...entriesIn(t.content ?? [])].flatMap((entry) => entry.attachments ?? []),
+  ),
+];
 
 /** Reads the data of a ZIP export, which can be in a folder if somebody has packed it again. */
 export async function readZipExport(
@@ -294,7 +347,7 @@ export async function readZipExport(
   const folder = file.slice(0, -JSON_IN_ZIP.length);
   const data = parseWorkspaceExport(raw);
   const maxBytes = maxAttachmentBytes();
-  for (const { path: file, name } of data.attachments) {
+  for (const { path: file, name } of filesInExport(data)) {
     if (!zip.has(folder + file)) {
       throw new DomainError(400, `Invalid export file: "${name}" is missing`);
     }
@@ -316,7 +369,7 @@ export async function readZipExport(
 export async function writeImportedFiles(
   zip: ZipReader,
   folder: string,
-  attachments: ParsedWorkspace['attachments'],
+  attachments: Array<{ path: string }>,
   dir = getFilesDir(),
 ): Promise<Map<string, ImportedFile>> {
   const files = new Map<string, ImportedFile>();
@@ -550,6 +603,36 @@ function assignIds(db: DatabaseSync, table: string, ids: string[]): (id: string)
   return (id) => map.get(id)!;
 }
 
+/** Files and images only become part of a template if the import brings them or allows them. */
+function importContent(
+  db: DatabaseSync,
+  actor: Actor,
+  columns: ExportedColumn[],
+  uploadNames: ReadonlyMap<string, string>,
+  files: ReadonlyMap<string, ImportedFile>,
+): ContentColumn[] {
+  return columns.map(({ title, entries }) => ({
+    title,
+    entries: entries.map(({ attachments = [], columns: inner, ...entry }) => {
+      const description = renameUploadRefs(entry.description, uploadNames);
+      const previewImage = entry.previewImage && renameUploadRefs(entry.previewImage, uploadNames);
+      return {
+        ...entry,
+        description,
+        previewImage,
+        uploads: [...uploadNamesIn(description, previewImage)].filter((name) =>
+          canReadUpload(db, actor, name),
+        ),
+        attachments: attachments.flatMap(({ path: source, name }) => {
+          const file = files.get(source);
+          return file ? [{ file: file.name, name: cleanFileName(name), size: file.size }] : [];
+        }),
+        columns: inner && importContent(db, actor, inner, uploadNames, files),
+      };
+    }),
+  }));
+}
+
 export function applyWorkspaceImport(
   db: DatabaseSync,
   actor: Actor,
@@ -722,6 +805,15 @@ export function applyWorkspaceImport(
     }
 
     for (const name of uploadNames.values()) registerUpload(db, name, actor.id);
+    for (const { id, content } of data.templates) {
+      if (content) {
+        storeTemplateContent(
+          db,
+          templateId(id),
+          importContent(db, actor, content, uploadNames, files),
+        );
+      }
+    }
     for (const e of data.entries) {
       if (uploadNamesIn(e.description, e.preview_image).size > 0) {
         syncEntryUploads(db, actor, entryId(e.id));

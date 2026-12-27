@@ -60,12 +60,18 @@ export function collectReferencedUploads(db: DatabaseSync): Set<string> {
   const trashed = db
     .prepare(`SELECT payload_json FROM trash WHERE payload_json LIKE '%/api/uploads/%'`)
     .all() as Array<{ payload_json: string }>;
+  const templates = db
+    .prepare(`SELECT columns_json FROM template_contents WHERE columns_json LIKE '%/api/uploads/%'`)
+    .all() as Array<{ columns_json: string }>;
   const referenced = new Set<string>();
   for (const row of [...rows, ...versions]) {
     for (const name of uploadNamesIn(row.description, row.preview_image)) referenced.add(name);
   }
   for (const row of trashed) {
     for (const name of uploadNamesIn(row.payload_json)) referenced.add(name);
+  }
+  for (const row of templates) {
+    for (const name of uploadNamesIn(row.columns_json)) referenced.add(name);
   }
   return referenced;
 }

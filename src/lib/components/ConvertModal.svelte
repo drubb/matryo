@@ -171,9 +171,14 @@
             {#if !needsNonEmptyTemplate}
               <option value="">Empty board (no columns)</option>
             {/if}
-            <TemplateOptions {templates} needsColumns={needsNonEmptyTemplate} />
+            <TemplateOptions {templates} needsColumns={needsNonEmptyTemplate} columnsOnly />
           </select>
 
+          {#if selectedTemplate && selectedTemplate.entryCount > 0}
+            <p class="mt-1.5 text-xs text-[var(--text-secondary)]">
+              Only the columns of this template are used, not its entries.
+            </p>
+          {/if}
           {#if selectedTemplate && selectedTemplate.columns.length > 0}
             <div class="mt-2.5 flex flex-wrap gap-1.5">
               {#each selectedTemplate.columns as colTitle, idx (idx)}

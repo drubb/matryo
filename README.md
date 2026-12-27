@@ -34,7 +34,7 @@ docker run -d \
 - A page with everything that is due or assigned to you, across all boards, and a feed of due dates for your calendar app
 - Actions for several entries at once: move, label, set a due date, archive, and delete
 - Archive, a trash that keeps deleted items for 30 days, and undo
-- Board templates and favorites
+- Duplicates, board templates with or without entries, and favorites
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing
 - Comments on cards and links
 - Earlier versions of every text, with a comparison

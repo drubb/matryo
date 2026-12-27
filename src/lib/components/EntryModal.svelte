@@ -4,6 +4,7 @@
     Archive,
     ArchiveRestore,
     Columns3,
+    CopyPlus,
     FileText,
     LayoutGrid,
     Link2,
@@ -48,6 +49,7 @@
     onCountsChanged,
     onSave,
     onArchive,
+    onDuplicate,
     onDelete,
     onClose,
   }: {
@@ -64,6 +66,7 @@
     onCountsChanged?: (entryId: string, counts: EntryCounts) => void;
     onSave: (patch: UpdateEntryPayload) => Promise<void>;
     onArchive?: (entry: EntrySummary, archived: boolean) => Promise<void>;
+    onDuplicate?: (entry: EntrySummary) => Promise<void>;
     onDelete?: (entry: EntrySummary) => void;
     onClose: () => void;
   } = $props();
@@ -450,6 +453,20 @@
       closeImmediately();
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to change the archive';
+    }
+  }
+
+  async function handleDuplicate() {
+    if (!entry || !onDuplicate || saving) return;
+    error = '';
+    saving = true;
+    try {
+      await onDuplicate(entry);
+      closeImmediately();
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Failed to duplicate the entry';
+    } finally {
+      saving = false;
     }
   }
 
@@ -907,7 +924,7 @@
                 title={`Delete ${entry.type}`}
               >
                 <Trash2 class="h-4 w-4" />
-                Delete
+                <span class="max-sm:sr-only">Delete</span>
               </button>
             {/if}
             {#if !isRoot && onArchive}
@@ -924,11 +941,25 @@
               >
                 {#if isArchived}
                   <ArchiveRestore class="h-4 w-4" aria-hidden="true" />
-                  Restore
+                  <span class="max-sm:sr-only">Restore</span>
                 {:else}
                   <Archive class="h-4 w-4" aria-hidden="true" />
-                  Archive
+                  <span class="max-sm:sr-only">Archive</span>
                 {/if}
+              </button>
+            {/if}
+            {#if !isRoot && !isArchived && onDuplicate}
+              <button
+                type="button"
+                disabled={isDirty || saving || attaching}
+                onclick={handleDuplicate}
+                title={isDirty
+                  ? 'Save or discard your changes first'
+                  : `Add a copy of this ${entry.type}`}
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <CopyPlus class="h-4 w-4" aria-hidden="true" />
+                <span class="max-sm:sr-only">Duplicate</span>
               </button>
             {/if}
           </div>

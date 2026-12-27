@@ -358,12 +358,26 @@
     viewEl?.querySelector<HTMLElement>('button[aria-label="Select entries"]')?.focus();
   }
 
-  async function saveTemplate(payload: { name: string; description: string; isShared: boolean }) {
+  async function saveTemplate(payload: {
+    name: string;
+    description: string;
+    includeEntries: boolean;
+    isShared: boolean;
+  }) {
     const saved = await apiRequest<BoardTemplate>('/api/templates', {
       method: 'POST',
       body: JSON.stringify({ boardId: board.id, ...payload }),
     });
     toasts.show(`Saved template “${saved.name}”`, 'success');
+    await invalidateAll();
+  }
+
+  async function duplicateEntry(entry: EntrySummary) {
+    const copy = await apiRequest<EntrySummary>(
+      `/api/entries/${encodeURIComponent(entry.id)}/duplicate`,
+      { method: 'POST' },
+    );
+    toasts.show(`Added “${copy.title}”`, 'success');
     await invalidateAll();
   }
 
@@ -621,6 +635,7 @@
   onCountsChanged={setCounts}
   onSave={saveEntry}
   onArchive={canManageEditing ? setArchived : undefined}
+  onDuplicate={canManageEditing ? duplicateEntry : undefined}
   onDelete={canManageEditing ? deleteEntry : undefined}
   onClose={() => (editingEntry = null)}
 />
@@ -671,6 +686,7 @@
   open={saveTemplateOpen}
   boardTitle={board.title}
   columnTitles={columns.map((c) => c.title)}
+  entryCount={allEntries.length}
   canShare={hasOtherUsers}
   onSave={saveTemplate}
   onClose={() => (saveTemplateOpen = false)}

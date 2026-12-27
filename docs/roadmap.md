@@ -12,7 +12,6 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 | 11  | Extension in the Chrome Web Store, plus Firefox                                   | Medium              | S to M | None            | Installing needs developer mode so far                 |
 | 12  | Offline reading in the installed app                                              | Medium              | M      | None            | No offline editing                                     |
 | 13  | OpenAPI for a supported subset                                                    | Medium              | M      | None            | Request schemas exist already                          |
-| 14  | [Duplicate and content templates](https://github.com/drubb/matryo/issues/14)      | Medium              | M      | None            | Copies must include attached files                     |
 | 18  | Recurring cards                                                                   | Medium              | M      | None            | Can use the job runner of the scheduled backups        |
 | 19  | Two-factor sign-in                                                                | Medium              | M      | None            | Design together with 21 if both are wanted             |
 | 20  | Public read-only links                                                            | Medium              | L      | None            | Must also cover access to attached files               |

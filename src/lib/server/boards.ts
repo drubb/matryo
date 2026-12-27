@@ -35,6 +35,7 @@ import {
 } from './access.js';
 import { clearActivity, logActivity } from './activity.js';
 import { removeStaleAssignees, setEntryAssignees } from './assignees.js';
+import { contentWriter, readEntryContent, type ContentColumn } from './content.js';
 import { withTransaction } from './db.js';
 import { isAllowedEmbedUrl } from '#lib/types.js';
 import { summarizeMarkdown } from '#lib/markdown-summary.js';
@@ -199,15 +200,23 @@ function compactEntry(entry: EntrySummary): EntrySummary {
   return { ...entry, description: entry.description.slice(0, COMPACT_TEXT_LENGTH) };
 }
 
-function getTemplateColumns(db: DatabaseSync, actor: Actor, templateId: string): string[] {
+function getTemplateColumns(db: DatabaseSync, actor: Actor, templateId: string): ContentColumn[] {
   const row = db
-    .prepare('SELECT columns_json FROM templates WHERE id = ? AND (user_id = ? OR is_shared = 1)')
-    .get(templateId, actor.id) as { columns_json: string } | undefined;
+    .prepare(
+      `SELECT t.columns_json, c.columns_json AS content FROM templates t
+       LEFT JOIN template_contents c ON c.template_id = t.id
+       WHERE t.id = ? AND (t.user_id = ? OR t.is_shared = 1)`,
+    )
+    .get(templateId, actor.id) as { columns_json: string; content: string | null } | undefined;
   if (!row) {
     throw new DomainError(404, 'Template not found');
   }
-  return parseTemplateColumns(row.columns_json);
+  if (row.content) return JSON.parse(row.content) as ContentColumn[];
+  return emptyColumns(parseTemplateColumns(row.columns_json));
 }
+
+const emptyColumns = (titles: readonly string[]): ContentColumn[] =>
+  titles.map((title) => ({ title, entries: [] }));
 
 export function parseTemplateColumns(json: string): string[] {
   try {
@@ -223,9 +232,11 @@ function resolveNewColumns(
   db: DatabaseSync,
   actor: Actor,
   templateId: string | null | undefined,
-): readonly string[] {
+): ContentColumn[] {
   if (templateId === null) return [];
-  return templateId === undefined ? DEFAULT_COLUMNS : getTemplateColumns(db, actor, templateId);
+  return templateId === undefined
+    ? emptyColumns(DEFAULT_COLUMNS)
+    : getTemplateColumns(db, actor, templateId);
 }
 
 /** Titles of the boards around a column, as far as the user can see them, and of the column. */
@@ -757,15 +768,8 @@ export function createEntry(
         `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, 'Items', 0)`,
       ).run(crypto.randomUUID(), id);
     } else if (input.type === 'board') {
-      const columnsToCreate = resolveNewColumns(db, actor, input.templateId);
-      if (columnsToCreate.length > 0) {
-        const insertCol = db.prepare(
-          `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`,
-        );
-        columnsToCreate.forEach((title, idx) => {
-          insertCol.run(crypto.randomUUID(), id, title, idx);
-        });
-      }
+      const columns = resolveNewColumns(db, actor, input.templateId);
+      contentWriter(db, actor, ownerIdOf(db, boardId)!).addColumns(id, columns);
     }
 
     syncEntryUploads(db, actor, id);
@@ -773,6 +777,50 @@ export function createEntry(
     logActivity(db, actor, boardId, 'created', entry, columnDetail(db, columnId));
     notifyEntry(db, id);
     return entry;
+  });
+}
+
+const COPY_SUFFIX = ' (copy)';
+const MAX_TITLE_LENGTH = 200;
+
+/** Adds a copy of an entry with everything inside it, right below the original. */
+export function duplicateEntry(db: DatabaseSync, actor: Actor, apiEntryId: string): EntrySummary {
+  return withTransaction(db, () => {
+    const entryId = requireEntry(db, actor, apiEntryId, 'editor');
+    const entry = db
+      .prepare(
+        `SELECT e.column_id, e.position, e.archived_at, c.board_id
+         FROM entries e LEFT JOIN columns c ON c.id = e.column_id WHERE e.id = ?`,
+      )
+      .get(entryId) as {
+      column_id: string | null;
+      position: number;
+      archived_at: string | null;
+      board_id: string;
+    };
+    if (!entry.column_id) throw new DomainError(400, 'Home cannot be duplicated');
+    requireManage(db, actor, entryId);
+    if (entry.archived_at) {
+      throw new DomainError(400, 'Restore this entry from the archive before you duplicate it');
+    }
+
+    const content = readEntryContent(db, entryId);
+    const title = content.title.slice(0, MAX_TITLE_LENGTH - COPY_SUFFIX.length).trimEnd();
+    content.title = title + COPY_SUFFIX;
+    db.prepare(
+      `UPDATE entries SET position = position + 1
+       WHERE column_id = ? AND archived_at IS NULL AND position > ?`,
+    ).run(entry.column_id, entry.position);
+    const id = contentWriter(db, actor, ownerIdOf(db, entryId)!).addEntry(
+      entry.column_id,
+      content,
+      entry.position + 1,
+    );
+
+    const copy = readEntry(db, actor, id);
+    logActivity(db, actor, entry.board_id, 'created', copy, columnDetail(db, entry.column_id));
+    notifyEntry(db, id);
+    return copy;
   });
 }
 
@@ -1169,7 +1217,7 @@ export function convertContainer(
         `UPDATE entries SET type = 'collection', updated_at = datetime('now') WHERE id = ?`,
       ).run(entryId);
     } else {
-      // Converting collection -> board
+      // Converting collection -> board. This only uses the columns of the template.
       const columnsToCreate = resolveNewColumns(db, actor, input.templateId);
 
       if (columnsToCreate.length === 0 && existingEntries.length > 0) {
@@ -1184,7 +1232,7 @@ export function convertContainer(
       const insertCol = db.prepare(
         `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`,
       );
-      columnsToCreate.forEach((title, idx) => {
+      columnsToCreate.forEach(({ title }, idx) => {
         const colId = crypto.randomUUID();
         newColIds.push(colId);
         insertCol.run(colId, entryId, title, idx);

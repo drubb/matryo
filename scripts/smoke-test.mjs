@@ -1559,6 +1559,72 @@ async function runUploadAndBrowserTests() {
       await context.close();
     });
 
+    await test('entries can be duplicated, and templates can contain entries', async () => {
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Recurring',
+      });
+      const [column] = (await api(`/api/boards/${board.id}`)).columns;
+      const card = await api(`/api/columns/${column.id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Checklist',
+        description: '- [x] one\n- [ ] two',
+      });
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      await page.click('button[aria-label="Edit card Checklist"]');
+      await page.waitForSelector('dialog[open] button[title="Add a copy of this card"]');
+      await page.click('dialog[open] button[title="Add a copy of this card"]');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await page.waitForSelector('button[aria-label="Edit card Checklist (copy)"]');
+      const [first] = (await api(`/api/boards/${board.id}`)).columns;
+      assert.deepEqual(
+        first.entries.map((e) => e.title),
+        ['Checklist', 'Checklist (copy)'],
+      );
+
+      await page.click('button[title="Save board as template"]');
+      const include = 'dialog[open] input[aria-describedby="template-entries-hint"]';
+      await page.waitForSelector(include);
+      await page.click(include);
+      await page.click('dialog[open] button[type="submit"]');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await api(`/api/entries/${card.id}`, 'DELETE');
+
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      await page.click('button[title="Add entry"]');
+      await page.click('button[aria-pressed][title="Board"]');
+      const option = await page.waitForFunction(() =>
+        [...document.querySelectorAll('select[aria-label="Board template"] option')].find((o) =>
+          o.textContent.trim().replace(/\s+/g, ' ').startsWith('Recurring (3 columns, 2 entries)'),
+        ),
+      );
+      await page.select(
+        'select[aria-label="Board template"]',
+        await option.evaluate((el) => el.value),
+      );
+      await page.type('main form [aria-label="Entry title"]', 'From template');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() =>
+        document.querySelector('main')?.textContent.includes('From template'),
+      );
+      const created = (await api(`/api/boards/${board.id}`)).columns
+        .flatMap((c) => c.entries)
+        .find((e) => e.title === 'From template');
+      const [copied] = (await api(`/api/boards/${created.id}`)).columns;
+      assert.deepEqual(
+        copied.entries.map((e) => [e.title, e.description]),
+        [
+          ['Checklist', '- [ ] one\n- [ ] two'],
+          ['Checklist (copy)', '- [ ] one\n- [ ] two'],
+        ],
+      );
+      for (const { id } of (await api('/api/templates')).templates.filter((t) => t.entryCount)) {
+        await api(`/api/templates/${id}`, 'DELETE');
+      }
+      await api(`/api/entries/${board.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
+    });
+
     await test('API tokens can be created, used, and revoked in the settings', async () => {
       await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.click('button[title="Open settings"]');

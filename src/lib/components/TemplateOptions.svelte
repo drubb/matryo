@@ -6,10 +6,13 @@
   let {
     templates,
     needsColumns = false,
+    columnsOnly = false,
   }: {
     templates: BoardTemplate[];
     /** Whether templates without columns cannot be chosen. */
     needsColumns?: boolean;
+    /** Whether the entries in templates are not used. */
+    columnsOnly?: boolean;
   } = $props();
 
   let own = $derived(templates.filter((t) => !t.owner));
@@ -19,7 +22,9 @@
 {#snippet option(tpl: BoardTemplate)}
   <option value={tpl.id} disabled={needsColumns && tpl.columns.length === 0}>
     {tpl.name}{tpl.owner ? ` by ${personName(tpl.owner)}` : ''} ({tpl.columns.length}
-    {tpl.columns.length === 1 ? 'column' : 'columns'})
+    {tpl.columns.length === 1 ? 'column' : 'columns'}{tpl.entryCount === 0 || columnsOnly
+      ? ''
+      : `, ${tpl.entryCount} ${tpl.entryCount === 1 ? 'entry' : 'entries'}`})
   </option>
 {/snippet}
 

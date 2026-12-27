@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 12;
+export const LATEST_SCHEMA_VERSION = 13;
 
 let singleton: DatabaseSync | null = null;
 
@@ -583,6 +583,21 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         );
         CREATE INDEX idx_attachments_entry ON attachments(entry_id);
         PRAGMA user_version = 12;
+      `);
+    });
+  }
+
+  // Migration v13: templates with entries. In a table of its own, since every page lists templates.
+  if (getSchemaVersion(db) < 13) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE template_contents (
+          template_id TEXT PRIMARY KEY REFERENCES templates(id) ON DELETE CASCADE,
+          entry_count INTEGER NOT NULL,
+          -- Columns with everything in them, see content.ts
+          columns_json TEXT NOT NULL
+        );
+        PRAGMA user_version = 13;
       `);
     });
   }

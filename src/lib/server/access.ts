@@ -125,7 +125,7 @@ export function canManage(db: DatabaseSync, actor: Actor, entryId: string): bool
 
 export function requireManage(db: DatabaseSync, actor: Actor, entryId: string): void {
   if (!canManage(db, actor, entryId)) {
-    throw new DomainError(403, 'Only its owner can move, archive, or delete this board');
+    throw new DomainError(403, 'Only its owner can move, archive, duplicate, or delete this board');
   }
 }
 

@@ -81,6 +81,10 @@ Drag cards, columns, boards, and collections by their handle, also between the b
 
 On a phone or tablet, put your finger on the handle and move it right away. Near the edge of the screen or of a column, the board scrolls along. For longer distances, it is easier to tap the pencil and choose the board and column in the dialog.
 
+### Duplicating
+
+**Duplicate** in the dialog of an entry adds a copy right below it. The copy of a board or collection contains everything inside it, up to 2000 entries. Labels, due dates, images, and files are copied as well. Comments, earlier versions, assigned people, favorites, and archived entries are not, and neither are the people a board inside it is shared with.
+
 ### Several entries at once
 
 Choose **Select** above a board, or press `X` while a card has the focus. Every entry then has a checkbox, and a click anywhere on it selects it. The checkbox in the header of a column selects all entries in it, and **Select all** those on the whole board. If you use the filter, only the entries it shows are selected and changed.
@@ -116,17 +120,19 @@ Single keys do nothing while you are typing or while a dialog is open. If they g
 
 Save the columns of a board, with their names and order, as a template. You can use it for new boards and when you turn a collection into a board.
 
-Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can take it back, and only you or an admin can delete it. Boards that were made from it stay as they are. The option appears as soon as there is a second account.
+If you tick **Include the entries on this board**, new boards also start with its cards, links, collections, and boards. That suits work that repeats, such as the checklist for a new project. All tasks are open again. Due dates and everything that a [duplicate](#duplicating) leaves out are missing. A collection that becomes a board only gets the columns. To change a template, save the board again and delete the old one.
+
+Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can take it back, and only you or an admin can delete it. Boards that were made from it stay as they are. If the template contains entries, all users can read them and download their files, even if they cannot see the board it was made from. The option appears as soon as there is a second account.
 
 ## Sharing boards
 
 Open a board and click **Share** to give other users access to it and everything inside it. Home itself cannot be shared.
 
-| Access   | Allows                                                                                                                              |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Can view | Open boards, cards, links, and the archive, and mark favorites                                                                      |
-| Can edit | Also create, change, move, and delete everything inside the board, but not move, archive, or delete the shared board itself         |
-| Owner    | Also share the board, take away access, and move items out of it. Boards belong to the user whose Home they are in, never to admins |
+| Access   | Allows                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Can view | Open boards, cards, links, and the archive, and mark favorites                                                                                    |
+| Can edit | Also create, change, move, duplicate, and delete everything inside the board, but not move, archive, duplicate, or delete the shared board itself |
+| Owner    | Also share the board, take away access, and move items out of it. Boards belong to the user whose Home they are in, never to admins               |
 
 - Shared boards appear under **Shared with me** in the sidebar and in the browser extension. You can leave them at any time.
 - Access given on a nested board adds to the access from the boards around it. It can be raised there, but not reduced.

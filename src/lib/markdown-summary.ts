@@ -64,6 +64,14 @@ export function setTaskChecked(source: string, index: number, checked: boolean):
   return lines.join('\n');
 }
 
+export function uncheckTasks(source: string): string {
+  const lines = source.split('\n');
+  for (const { lineIndex } of scanLines(lines).tasks) {
+    lines[lineIndex] = lines[lineIndex].replace(TASK_LINE_RE, '$1 $3');
+  }
+  return lines.join('\n');
+}
+
 export function toPlainText(source: string): string {
   return source
     .replace(FENCED_BLOCK_RE, ' ')

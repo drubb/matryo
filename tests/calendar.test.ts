@@ -60,7 +60,9 @@ describe('schema v10', () => {
       getUserByApiToken(db, token);
       const before = listApiTokens(db, me.id);
       expect(before[1]).toMatchObject({ name: 'Script', lastUsedAt: expect.any(String) });
-      db.exec('DROP TABLE attachments; DROP TABLE entry_versions; PRAGMA user_version = 9');
+      db.exec(
+        'DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions; PRAGMA user_version = 9',
+      );
       db.close();
       db = openDatabase(file);
       expect(listApiTokens(db, me.id)).toEqual(before);

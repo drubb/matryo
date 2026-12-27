@@ -36,7 +36,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 ## Key Paths
 
 - `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints that `src/lib/server/api-scopes.ts` lists for their scope), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, `/api/auth/{status,setup,login,invite,reset}`, and `/api/calendar/*` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 12), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 13), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
 - `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/events.ts` — Live updates (`/api/events`). `notifyEntry` announces a change to everyone who can see it, and `live.ts` in the browser reloads what is affected.
@@ -44,6 +44,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/bulk.ts` — One action for several entries (`/api/entries/bulk`), all or nothing. It uses `applyEntryUpdate` and `applyEntryDeletion` from `boards.ts`, which run inside a transaction of the caller. `board-selection.svelte.ts` holds the selection in the browser.
 - `src/lib/import-files.ts` — Reads Trello boards and bookmark files in the browser, whose time zone decides about due dates, and turns them into one format. `src/lib/server/import-content.ts` (`/api/import/content`) checks that format and adds it as a new board. It never changes what exists.
 - `src/lib/server/attachments.ts` — Files on cards and links, stored without their name in `uploads/files/`, so backups cover them. Several rows can share a file. `/api/attachments/[id]` sends them only as downloads and must never serve them with their own type. Uploads are the raw request body with the name in `X-File-Name`, written to the disk piece by piece.
+- `src/lib/server/content.ts` — Reads entries with everything inside them and adds them again, for duplicates and for templates with entries (`template_contents`). Files and images of a template have to stay on the disk, so the cleanup jobs look at its content too.
 - `src/lib/server/zip.ts`, `export.ts` — Exports as ZIP files, written and read without a library. `?format=zip` is what the settings offer. JSON has no attached files, but imports of it have to keep working.
 - `src/lib/server/versions.ts` — Texts of entries from before a change (`keepVersion`, 50 per entry). `actor.tokenName` tells changes with an API token apart. `text-diff.ts` compares versions in the browser.
 - `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
@@ -70,7 +71,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `attachments`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `bulk`, `calendar`, `collaboration`, `extension`, `import-content`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `bulk`, `calendar`, `collaboration`, `content`, `extension`, `import-content`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`).
 
 ## Conventions & Gotchas
 
