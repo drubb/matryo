@@ -1,15 +1,16 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Columns3, FileText, Home, Layers, LayoutGrid, Link2 } from '@lucide/svelte';
   import type { EntryType } from '#lib/types.js';
 
   let { type, isHome = false }: { type: EntryType | 'column'; isHome?: boolean } = $props();
 
   const ICONS = {
-    board: { icon: Columns3, label: 'Board' },
-    collection: { icon: LayoutGrid, label: 'Collection' },
-    column: { icon: Layers, label: 'Column' },
-    link: { icon: Link2, label: 'Link' },
-    card: { icon: FileText, label: 'Card' },
+    board: { icon: Columns3, label: m.board() },
+    collection: { icon: LayoutGrid, label: m.collection() },
+    column: { icon: Layers, label: m.column() },
+    link: { icon: Link2, label: m.link() },
+    card: { icon: FileText, label: m.card() },
   };
 
   let { icon: Icon, label } = $derived(isHome ? { icon: Home, label: 'Home' } : ICONS[type]);

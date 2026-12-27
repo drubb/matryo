@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { formatDueDate } from './due-date.js';
 import type { InboxItem } from './types.js';
 
@@ -5,16 +6,18 @@ import type { InboxItem } from './types.js';
 export function describeInboxItem(item: InboxItem): string {
   switch (item.kind) {
     case 'due':
-      return `Due ${formatDueDate(item.dueDate!)}`;
+      return m.due_on_date({ date: formatDueDate(item.dueDate!) });
     case 'assigned':
-      return `${item.person} assigned you`;
+      return m.person_assigned_you({ person: item.person });
     case 'commented':
       return item.count > 1
-        ? `${item.count} new comments, the last one by ${item.person}`
-        : `${item.person} commented`;
+        ? m.count_new_comments_the_last_one_by({ count: item.count, person: item.person })
+        : m.person_commented({ person: item.person });
     case 'shared':
-      return `${item.person} shared this ${item.entry.type} with you`;
+      return m.person_shared_this_type_with_you({ person: item.person, type: item.entry.type });
     case 'access':
-      return `${item.person} changed your access, you can ${item.canEdit ? 'edit' : 'view'} this ${item.entry.type} now`;
+      return (item.canEdit ? m.person_changed_your_access_edit : m.person_changed_your_access_view)(
+        { person: item.person, type: item.entry.type },
+      );
   }
 }

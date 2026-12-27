@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { apiRequest } from '#lib/api.js';
   import { forgetPush, pushSupport, turnOnPush, type PushSupport } from '#lib/push.js';
   import { formatDay } from '#lib/time.js';
@@ -7,10 +8,9 @@
   let { userId }: { userId: number } = $props();
 
   const HINTS: Record<Exclude<PushSupport, 'supported'>, string> = {
-    insecure: 'Push messages need an address with HTTPS.',
-    'needs-app':
-      'On an iPhone or iPad, add Matryo to the Home Screen first. Then turn messages on in the app.',
-    unsupported: 'This browser does not support push messages.',
+    insecure: m.push_messages_need_an_address_with_https(),
+    'needs-app': m.on_an_iphone_or_ipad_add_matryo(),
+    unsupported: m.this_browser_does_not_support_push_messages(),
   };
 
   let support = $state<PushSupport | null>(null);
@@ -35,7 +35,7 @@
       ({ publicKey, devices } = info);
       support = state;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load the devices';
+      error = err instanceof Error ? err.message : m.failed_to_load_the_devices();
     }
   }
 
@@ -48,7 +48,7 @@
       await change();
     } catch (err) {
       status = '';
-      error = err instanceof Error ? err.message : 'Failed to change push messages';
+      error = err instanceof Error ? err.message : m.failed_to_change_push_messages();
     } finally {
       busy = false;
     }
@@ -56,15 +56,14 @@
 
   const turnOn = () =>
     run(async () => {
-      status = 'Waiting for your browser…';
+      status = m.waiting_for_your_browser();
       const result = await turnOnPush(publicKey, userId);
       if (result) {
         devices = result;
-        status = 'Push messages are on for this device';
+        status = m.push_messages_are_on_for_this_device();
       } else {
         status = '';
-        error =
-          'Your browser blocks messages from this address. You can allow them in its settings.';
+        error = m.your_browser_blocks_messages_from_this_address();
       }
     });
 
@@ -76,7 +75,9 @@
       );
       if (device.isCurrent) await forgetPush();
       devices = res.devices;
-      status = `Push messages are off for ${device.isCurrent ? 'this device' : device.name}`;
+      status = device.isCurrent
+        ? m.push_messages_are_off_for_this_device()
+        : m.push_messages_are_off_for_name({ name: device.name });
       // The button is gone together with the device
       document.getElementById('push-toggle')?.focus();
     });
@@ -88,9 +89,9 @@
 <section class="space-y-3 border-t border-[var(--border)] pt-5 first:border-t-0 first:pt-0">
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
     <div class="min-w-0 flex-1 basis-56">
-      <h2 class="text-sm font-semibold text-[var(--text-primary)]">Push messages</h2>
+      <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.push_messages()}</h2>
       <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-        Show new items of the inbox on this device, also while Matryo is closed.
+        {m.show_new_items_of_the_inbox_on()}
       </p>
     </div>
     {#if support === 'supported'}
@@ -100,7 +101,7 @@
         onclick={() => (current ? remove(current) : turnOn())}
         class={buttonClass}
       >
-        {current ? 'Turn off' : 'Turn on'}
+        {current ? m.turn_off() : m.turn_on()}
       </button>
     {/if}
   </div>
@@ -119,18 +120,20 @@
         >
           <div class="min-w-0">
             <p class="text-sm font-medium wrap-anywhere text-[var(--text-primary)]">
-              {device.name}{device.isCurrent ? ' (this device)' : ''}
+              {device.name}{device.isCurrent ? m.this_device() : ''}
             </p>
-            <p class="text-xs text-[var(--text-secondary)]">Since {formatDay(device.createdAt)}</p>
+            <p class="text-xs text-[var(--text-secondary)]">
+              {m.since_day({ day: formatDay(device.createdAt) })}
+            </p>
           </div>
           {#if !device.isCurrent || support !== 'supported'}
             <button
               type="button"
               onclick={() => remove(device)}
-              aria-label={`Remove ${device.name}`}
+              aria-label={m.remove_name({ name: device.name })}
               class={buttonClass}
             >
-              Remove
+              {m.remove()}
             </button>
           {/if}
         </li>

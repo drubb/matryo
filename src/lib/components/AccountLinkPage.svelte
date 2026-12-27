@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import type { Snippet } from 'svelte';
   import MatryoLogo from './MatryoLogo.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
@@ -31,7 +32,7 @@
     try {
       await onSubmit();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Something went wrong';
+      error = err instanceof Error ? err.message : m.something_went_wrong();
     } finally {
       submitting = false;
     }
@@ -51,12 +52,10 @@
     <div class="mb-6 flex flex-col items-center text-center">
       <MatryoLogo size={42} />
       <h1 class="mt-3 text-xl font-bold tracking-tight text-[var(--text-primary)]">
-        {valid ? title : 'This link no longer works'}
+        {valid ? title : m.this_link_no_longer_works()}
       </h1>
       <p class="mt-1 text-sm text-[var(--text-secondary)]">
-        {valid
-          ? text
-          : 'It has expired or was already used. Ask an admin of this server for a new one.'}
+        {valid ? text : m.it_has_expired_or_was_already_used()}
       </p>
     </div>
 
@@ -76,7 +75,7 @@
           disabled={submitting}
           class="w-full cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
         >
-          {submitting ? 'Saving…' : submitLabel}
+          {submitting ? m.saving() : submitLabel}
         </button>
       </form>
     {:else}
@@ -84,7 +83,7 @@
         href="/login"
         class="block text-center text-sm font-medium text-[var(--accent)] underline underline-offset-2"
       >
-        Go to sign in
+        {m.go_to_sign_in()}
       </a>
     {/if}
   </main>

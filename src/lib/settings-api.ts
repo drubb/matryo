@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { invalidateAll } from '$app/navigation';
 import { apiRequest } from './api.js';
 import { toasts } from './toast.svelte.js';
@@ -9,6 +10,6 @@ export async function saveSettings(changes: Partial<AppSettings>): Promise<void>
     method: 'PATCH',
     body: JSON.stringify(changes),
   });
-  toasts.show('Settings saved', 'success');
+  toasts.show(m.settings_saved(), 'success');
   await invalidateAll();
 }

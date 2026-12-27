@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { BoardTemplate } from '#lib/types.js';
@@ -61,7 +62,7 @@ export function getTemplate(db: DatabaseSync, actor: Actor, templateId: string):
     .prepare(`${SELECT_TEMPLATES} WHERE t.id = ? AND (t.user_id = ? OR t.is_shared = 1)`)
     .get(templateId, actor.id) as unknown as RawTemplateRow | undefined;
   if (!row) {
-    throw new DomainError(404, 'Template not found');
+    throw new DomainError(404, m.template_not_found());
   }
   return mapTemplate(actor, row);
 }
@@ -79,12 +80,12 @@ export function createTemplateFromBoard(
   apiBoardId: string,
   input: { name: string; description?: string; includeEntries?: boolean; isShared?: boolean },
 ): BoardTemplate {
-  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
+  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', m.board_not_found());
   const board = db
     .prepare(`SELECT id FROM entries WHERE id = ? AND type = 'board'`)
     .get(boardId) as { id: string } | undefined;
   if (!board) {
-    throw new DomainError(404, 'Board not found');
+    throw new DomainError(404, m.board_not_found());
   }
 
   const colRows = db
@@ -154,7 +155,7 @@ export function updateTemplate(
 ): BoardTemplate {
   const template = getTemplate(db, actor, templateId);
   if (template.owner) {
-    throw new DomainError(403, 'Only the person who saved this template can change it');
+    throw new DomainError(403, m.only_the_owner_can_change_this_template());
   }
   if (template.isShared !== input.isShared) {
     db.prepare(`UPDATE templates SET is_shared = ?, updated_at = datetime('now') WHERE id = ?`).run(
@@ -175,7 +176,7 @@ export function deleteTemplate(
 ): void {
   const template = getTemplate(db, actor, templateId);
   if (template.owner && !options.isAdmin) {
-    throw new DomainError(403, 'Only the person who saved this template or an admin can delete it');
+    throw new DomainError(403, m.only_the_owner_or_an_admin_can_delete_this_template());
   }
   db.prepare('DELETE FROM templates WHERE id = ?').run(templateId);
   if (template.isShared) notifyEveryone(db);

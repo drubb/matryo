@@ -38,6 +38,7 @@ Open `http://localhost:5173`. On the first run, Matryo prints a one-time setup c
 | `pnpm lint`           | Lint scripts and extension (ESLint), `src/` and `tests/` (oxlint)    |
 | `pnpm format`         | Format all files with Prettier                                       |
 | `pnpm format:check`   | Check the formatting without changing files                          |
+| `pnpm messages`       | Regenerate `src/lib/paraglide/` from the texts in `messages/`        |
 | `pnpm extension:sync` | Copy the shared URL helpers from `src/lib/url.ts` into the extension |
 | `pnpm test:smoke`     | Run HTTP and browser smoke tests against the production build        |
 | `pnpm reset-password` | Print a password reset link for a username                           |

@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import fs from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { json } from '@sveltejs/kit';
@@ -12,7 +13,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   try {
     const attachment = openAttachment(getDb(), requireUser(locals), params.id);
     const file = await fs.open(attachment.path).catch(() => {
-      throw new DomainError(404, 'This file is missing on the server');
+      throw new DomainError(404, m.this_file_is_missing_on_the_server());
     });
     const { size } = await file.stat();
     const fallback = attachment.name.replace(/[^\x20-\x7e]|["\\%]/g, '_');

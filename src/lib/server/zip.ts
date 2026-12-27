@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { createReadStream, createWriteStream } from 'node:fs';
 import fs, { type FileHandle } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
@@ -164,7 +165,7 @@ export async function* writeZip(
   yield endRecords(records.length, size, offset, zip64From);
 }
 
-const invalid = (reason = 'This is not a valid ZIP file') => new DomainError(400, reason);
+const invalid = (reason: string = m.this_is_not_a_valid_zip_file()) => new DomainError(400, reason);
 
 /** A ZIP file on the disk. Close it after use. */
 export class ZipReader {
@@ -208,7 +209,7 @@ export class ZipReader {
 
   async #readAt(position: number, length: number): Promise<Buffer> {
     const { buffer, bytesRead } = await this.#file.read(Buffer.alloc(length), 0, length, position);
-    if (bytesRead < length) throw invalid('This ZIP file is incomplete');
+    if (bytesRead < length) throw invalid(m.this_zip_file_is_incomplete());
     return buffer;
   }
 
@@ -230,7 +231,7 @@ export class ZipReader {
       offset = Number(end64.readBigUInt64LE(48));
     }
     if (size > MAX_DIRECTORY_BYTES) throw invalid();
-    if (offset + size > total) throw invalid('This ZIP file is incomplete');
+    if (offset + size > total) throw invalid(m.this_zip_file_is_incomplete());
 
     const directory = await this.#readAt(offset, size);
     let at = 0;
@@ -256,9 +257,9 @@ export class ZipReader {
   /** Yields the content of a file. Stops with an error as soon as it has more than `maxBytes`. */
   async *#content(name: string, maxBytes: number): AsyncGenerator<Buffer> {
     const record = this.#records.get(name);
-    if (!record) throw invalid(`"${name}" is missing in the ZIP file`);
+    if (!record) throw invalid(m.name_is_missing_in_the_zip_file({ name }));
     if (record.method !== STORED && record.method !== DEFLATED) {
-      throw invalid(`"${name}" is compressed in a way that Matryo cannot read`);
+      throw invalid(m.name_is_compressed_in_a_way_that({ name }));
     }
     const header = await this.#readAt(record.offset, 30);
     if (header.readUInt32LE(0) !== LOCAL_HEADER) throw invalid();
@@ -272,19 +273,19 @@ export class ZipReader {
       try {
         for await (const chunk of (inflate ?? raw) as AsyncIterable<Buffer>) {
           size += chunk.length;
-          if (size > maxBytes) throw invalid(`"${name}" is too large`);
+          if (size > maxBytes) throw invalid(m.name_is_too_large({ name }));
           crc = crc32(chunk, crc);
           yield chunk;
         }
       } catch (err) {
         const { code = '' } = err as NodeJS.ErrnoException;
-        throw code.startsWith('Z_') ? invalid(`"${name}" is damaged`) : err;
+        throw code.startsWith('Z_') ? invalid(m.name_is_damaged({ name })) : err;
       } finally {
         raw.destroy();
         inflate?.destroy();
       }
     }
-    if (size !== record.size || crc !== record.crc) throw invalid(`"${name}" is damaged`);
+    if (size !== record.size || crc !== record.crc) throw invalid(m.name_is_damaged({ name }));
   }
 
   async read(name: string, maxBytes: number): Promise<Buffer> {

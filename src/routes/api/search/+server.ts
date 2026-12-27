@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
@@ -12,7 +13,7 @@ export const GET: RequestHandler = ({ url, locals }) => {
     const labels = url.searchParams.getAll('label');
     const input = searchSchema.safeParse({ ...Object.fromEntries(url.searchParams), labels });
     if (!input.success) {
-      throw new DomainError(400, input.error.issues[0]?.message ?? 'Validation failed');
+      throw new DomainError(400, input.error.issues[0]?.message ?? m.validation_failed());
     }
     const { q, limit, ...filters } = input.data;
     return json({ results: searchEntries(getDb(), user, q, filters, limit) });

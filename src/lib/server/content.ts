@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
@@ -104,7 +105,10 @@ function contentReader(db: DatabaseSync) {
 
   function readEntry(row: EntryRow): ContentEntry {
     if (++count > MAX_CONTENT_ENTRIES) {
-      throw new DomainError(400, `Only up to ${MAX_CONTENT_ENTRIES} entries can be copied at once`);
+      throw new DomainError(
+        400,
+        m.only_up_to_count_entries_can_be_copied({ count: MAX_CONTENT_ENTRIES }),
+      );
     }
     const entry: ContentEntry = {
       type: row.type,

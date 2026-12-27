@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { untrack } from 'svelte';
   import { Globe } from '@lucide/svelte';
   import { onImageError, onInvisibleImage } from '#lib/image-error.js';
@@ -67,7 +68,7 @@
       {@attach onInvisibleImage(() => (faviconBroken = true))}
     />
   {:else}
-    <span class="inline-flex shrink-0" title="Website link">
+    <span class="inline-flex shrink-0" title={m.website_link()}>
       <Globe class="h-5 w-5 text-[var(--accent)] opacity-75" aria-hidden="true" />
     </span>
   {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import type { Snippet } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -10,12 +11,12 @@
   let scrollEl = $state<HTMLDivElement | null>(null);
 
   const SECTIONS = [
-    { path: '/settings/appearance', label: 'Appearance', icon: Palette },
-    { path: '/settings/notifications', label: 'Notifications', icon: Bell },
-    { path: '/settings/account', label: 'Account', icon: UserRound },
-    { path: '/settings/tokens', label: 'API tokens', icon: KeyRound },
-    { path: '/settings/backup', label: 'Data & backup', icon: Database },
-    { path: '/settings/users', label: 'Users', icon: Users, isAdminOnly: true },
+    { path: '/settings/appearance', label: m.appearance(), icon: Palette },
+    { path: '/settings/notifications', label: m.notifications(), icon: Bell },
+    { path: '/settings/account', label: m.account(), icon: UserRound },
+    { path: '/settings/tokens', label: m.api_tokens(), icon: KeyRound },
+    { path: '/settings/backup', label: m.data_backup(), icon: Database },
+    { path: '/settings/users', label: m.users(), icon: Users, isAdminOnly: true },
   ];
 
   let sections = $derived(SECTIONS.filter((s) => !s.isAdminOnly || data.user.role === 'admin'));
@@ -26,9 +27,9 @@
 
 <div bind:this={scrollEl} class="kanban-scroll h-full overflow-y-auto">
   <div class="mx-auto max-w-4xl px-5 pt-4 pb-10">
-    <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">Settings</h1>
+    <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">{m.settings()}</h1>
     <div class="mt-4 gap-8 md:flex">
-      <nav aria-label="Settings" class="shrink-0 md:w-44">
+      <nav aria-label={m.settings()} class="shrink-0 md:w-44">
         <ul class="flex flex-wrap gap-1 md:flex-col">
           {#each sections as { path, label, icon: SectionIcon } (path)}
             {const isCurrent = $derived(page.url.pathname === path)}

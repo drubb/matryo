@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { beforeNavigate, invalidateAll } from '$app/navigation';
   import {
     Archive,
@@ -147,7 +148,7 @@
 
   beforeNavigate(({ cancel }) => {
     if (!isDirty) return;
-    if (!window.confirm('You have unsaved changes. Discard them and leave this page?')) {
+    if (!window.confirm(m.you_have_unsaved_changes_discard_them_and())) {
       cancel();
     }
   });
@@ -374,7 +375,7 @@
       siteName = urlChanged ? preview.siteName : (preview.siteName ?? siteName);
       embedUrl = urlChanged ? preview.embedUrl : (preview.embedUrl ?? deriveEmbedUrl(cleanUrl));
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to refresh preview';
+      error = err instanceof Error ? err.message : m.failed_to_refresh_preview();
     } finally {
       fetching = false;
     }
@@ -452,7 +453,7 @@
       initialSnapshot = makeSnapshot();
       error = '';
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load the entry';
+      error = err instanceof Error ? err.message : m.failed_to_load_the_entry();
     }
   }
 
@@ -463,7 +464,7 @@
       await onArchive(entry, archived);
       closeImmediately();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to change the archive';
+      error = err instanceof Error ? err.message : m.failed_to_change_the_archive();
     }
   }
 
@@ -475,7 +476,7 @@
       await onDuplicate(entry);
       closeImmediately();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to duplicate the entry';
+      error = err instanceof Error ? err.message : m.failed_to_duplicate_the_entry();
     } finally {
       saving = false;
     }
@@ -490,7 +491,7 @@
     if (uploading) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
-      error = 'Title is required';
+      error = m.title_is_required();
       return;
     }
     saving = true;
@@ -535,7 +536,7 @@
       closeImmediately();
     } catch (err) {
       conflict = err instanceof ApiError && err.status === 409;
-      error = err instanceof Error ? err.message : 'Failed to save changes';
+      error = err instanceof Error ? err.message : m.failed_to_save_changes();
     } finally {
       saving = false;
     }
@@ -569,28 +570,28 @@
         <div class="flex items-center gap-2">
           {#if entry.type === 'collection'}
             <span
-              title="Collection"
+              title={m.collection()}
               class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <LayoutGrid class="h-4 w-4" />
             </span>
           {:else if entry.type === 'board'}
             <span
-              title="Board"
+              title={m.board()}
               class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <Columns3 class="h-4 w-4" />
             </span>
           {:else if entry.type === 'link'}
             <span
-              title="Link"
+              title={m.link()}
               class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <Link2 class="h-4 w-4" />
             </span>
           {:else}
             <span
-              title="Card"
+              title={m.card()}
               class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
             >
               <FileText class="h-4 w-4" />
@@ -598,21 +599,21 @@
           {/if}
           <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
             {isRoot
-              ? 'Edit Home'
+              ? m.edit_home()
               : entry.type === 'collection'
-                ? 'Edit Collection'
+                ? m.edit_collection()
                 : entry.type === 'board'
-                  ? 'Edit Board'
+                  ? m.edit_board()
                   : entry.type === 'link'
-                    ? 'Edit Link'
-                    : 'Edit Card'}
+                    ? m.edit_link_heading()
+                    : m.edit_card()}
           </h1>
         </div>
         <button
           type="button"
           onclick={requestClose}
-          aria-label="Close dialog"
-          title="Close dialog"
+          aria-label={m.close_dialog()}
+          title={m.close_dialog()}
           class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <X class="h-4 w-4" />
@@ -641,7 +642,7 @@
                   for="entry-url"
                   class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  URL
+                  {m.url()}
                 </label>
                 <div class="flex items-center gap-2">
                   <input
@@ -657,7 +658,7 @@
                     type="button"
                     onclick={refreshPreview}
                     disabled={fetching || !linkUrl.trim()}
-                    title="Refresh metadata (fills empty fields without overwriting your text)"
+                    title={m.refresh_metadata_fills_empty_fields_without_overwriting()}
                     class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
                   >
                     {#if fetching}
@@ -665,7 +666,7 @@
                     {:else}
                       <RefreshCw class="h-3.5 w-3.5" />
                     {/if}
-                    <span class="lg:max-xl:sr-only">Refresh</span>
+                    <span class="lg:max-xl:sr-only">{m.refresh()}</span>
                   </button>
                 </div>
                 {#if pendingPreviewText}
@@ -673,13 +674,13 @@
                     role="status"
                     class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]"
                   >
-                    <span>Metadata refreshed. Your existing title and description were kept.</span>
+                    <span>{m.metadata_refreshed_your_existing_title_and_description()}</span>
                     <button
                       type="button"
                       onclick={applyPendingPreviewText}
                       class="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
                     >
-                      Apply fetched text
+                      {m.apply_fetched_text()}
                     </button>
                   </div>
                 {/if}
@@ -706,7 +707,7 @@
                 for="entry-title"
                 class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
               >
-                Title
+                {m.title()}
               </label>
               <input
                 id="entry-title"
@@ -716,7 +717,7 @@
                 required
                 maxlength="200"
                 autofocus
-                placeholder={entry.type === 'board' ? 'Board title' : 'Title'}
+                placeholder={entry.type === 'board' ? m.board_title() : m.title()}
                 class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
               />
             </div>
@@ -727,7 +728,7 @@
               for="entry-description"
               class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
             >
-              {entry.type === 'card' ? 'Description (Markdown)' : 'Description'}
+              {entry.type === 'card' ? m.description_markdown() : m.description()}
             </label>
             {#if entry.type === 'card'}
               <!-- Not before the text is there, which decides between reading and writing -->
@@ -741,7 +742,7 @@
                 rows="4"
                 bind:value={description}
                 maxlength="10000"
-                placeholder="Add details or notes..."
+                placeholder={m.add_details_or_notes()}
                 class="w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
               ></textarea>
             {/if}
@@ -759,7 +760,7 @@
               for="entry-due-date"
               class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
             >
-              Due date
+              {m.due_date()}
             </label>
             <input
               id="entry-due-date"
@@ -791,7 +792,7 @@
                   for="entry-location"
                   class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Board location
+                  {m.board_location()}
                 </label>
                 <select
                   id="entry-location"
@@ -813,7 +814,7 @@
                     for="entry-column"
                     class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Column
+                    {m.column()}
                   </label>
                   <select
                     id="entry-column"
@@ -835,7 +836,7 @@
                   for="entry-position"
                   class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Position
+                  {m.position()}
                 </label>
                 <select
                   id="entry-position"
@@ -854,13 +855,13 @@
                       </option>
                     {/each}
                   {:else}
-                    <option value="top">Top (first position)</option>
-                    <option value="bottom">Bottom (last position)</option>
+                    <option value="top">{m.top_first_position()}</option>
+                    <option value="bottom">{m.bottom_last_position()}</option>
                   {/if}
                 </select>
                 {#if isSorted && isSameBoard}
                   <p id="entry-position-hint" class="mt-1 text-xs text-[var(--text-secondary)]">
-                    This board is sorted. The position applies to its manual order.
+                    {m.this_board_is_sorted_the_position_applies()}
                   </p>
                 {/if}
               </div>
@@ -925,7 +926,7 @@
                 onclick={loadLatest}
                 class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
               >
-                Discard my changes and reload
+                {m.discard_my_changes_and_reload()}
               </button>
               <button
                 type="button"
@@ -933,7 +934,7 @@
                 onclick={() => save(true)}
                 class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:opacity-50"
               >
-                Save my changes anyway
+                {m.save_my_changes_anyway()}
               </button>
             </div>
           {/if}
@@ -944,7 +945,9 @@
         class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
       >
         {#if confirmingDiscard}
-          <p class="text-sm font-medium text-[var(--text-primary)]">Discard unsaved changes?</p>
+          <p class="text-sm font-medium text-[var(--text-primary)]">
+            {m.discard_unsaved_changes()}
+          </p>
           <div class="flex items-center gap-2">
             <button
               type="button"
@@ -952,14 +955,14 @@
               onclick={() => (confirmingDiscard = false)}
               class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
             >
-              Keep editing
+              {m.keep_editing()}
             </button>
             <button
               type="button"
               onclick={closeImmediately}
               class="cursor-pointer rounded-lg bg-[var(--danger)] px-3.5 py-1.5 text-sm font-medium text-[var(--danger-text)] transition-colors hover:opacity-90"
             >
-              Discard
+              {m.discard()}
             </button>
           </div>
         {:else}
@@ -974,10 +977,10 @@
                   }
                 }}
                 class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
-                title={`Delete ${entry.type}`}
+                title={m.delete_type({ type: entry.type })}
               >
                 <Trash2 class="h-4 w-4" />
-                <span class="max-sm:sr-only">Delete</span>
+                <span class="max-sm:sr-only">{m.delete()}</span>
               </button>
             {/if}
             {#if !isRoot && onArchive}
@@ -986,18 +989,18 @@
                 disabled={isDirty}
                 onclick={() => handleArchive(!isArchived)}
                 title={isDirty
-                  ? 'Save or discard your changes first'
+                  ? m.save_or_discard_your_changes_first()
                   : isArchived
-                    ? `Restore ${entry.type} from the archive`
-                    : `Archive ${entry.type}`}
+                    ? m.restore_type_from_the_archive({ type: entry.type })
+                    : m.archive_type({ type: entry.type })}
                 class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {#if isArchived}
                   <ArchiveRestore class="h-4 w-4" aria-hidden="true" />
-                  <span class="max-sm:sr-only">Restore</span>
+                  <span class="max-sm:sr-only">{m.restore()}</span>
                 {:else}
                   <Archive class="h-4 w-4" aria-hidden="true" />
-                  <span class="max-sm:sr-only">Archive</span>
+                  <span class="max-sm:sr-only">{m.archive()}</span>
                 {/if}
               </button>
             {/if}
@@ -1007,12 +1010,12 @@
                 disabled={isDirty || saving || attaching}
                 onclick={handleDuplicate}
                 title={isDirty
-                  ? 'Save or discard your changes first'
-                  : `Add a copy of this ${entry.type}`}
+                  ? m.save_or_discard_your_changes_first()
+                  : m.add_a_copy_of_this_type({ type: entry.type })}
                 class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CopyPlus class="h-4 w-4" aria-hidden="true" />
-                <span class="max-sm:sr-only">Duplicate</span>
+                <span class="max-sm:sr-only">{m.duplicate()}</span>
               </button>
             {/if}
           </div>
@@ -1022,14 +1025,14 @@
               onclick={requestClose}
               class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
             >
-              Cancel
+              {m.cancel()}
             </button>
             <button
               type="submit"
               disabled={saving || uploading || attaching}
               class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
             >
-              {uploading || attaching ? 'Uploading…' : saving ? 'Saving…' : 'Save'}
+              {uploading || attaching ? m.uploading() : saving ? m.saving() : m.save()}
             </button>
           </div>
         {/if}

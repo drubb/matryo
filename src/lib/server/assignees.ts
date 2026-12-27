@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { personName } from '#lib/people.js';
 import { canAccess, type Actor } from './access.js';
@@ -45,7 +46,7 @@ export function setEntryAssignees(
     const user = find.get(id) as AssignableUser | undefined;
     // One answer for both cases, so IDs of other accounts cannot be tried out.
     if (!user || !canSee(db, user, entryId)) {
-      throw new DomainError(400, 'Only people with access to this board can be assigned');
+      throw new DomainError(400, m.only_people_with_access_to_this_board());
     }
     insert.run(entryId, id);
     addInboxItem(db, { userId: id, actorId: actor.id, kind: 'assigned', entryId });

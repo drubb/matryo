@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { onDestroy, tick } from 'svelte';
   import { Download, LoaderCircle, Paperclip, Trash2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -60,7 +61,7 @@
       maxBytes = res.maxBytes;
       show(res.attachments);
     } catch (err) {
-      report(err, 'Failed to load the files');
+      report(err, m.failed_to_load_the_files());
     }
   }
 
@@ -81,12 +82,14 @@
     let count = 0;
     while (waiting.length > 0) {
       const [file] = waiting;
-      announcement = `Uploading ${file.name}`;
+      announcement = m.uploading_name({ name: file.name });
       try {
         if (file.size > maxBytes) {
-          throw new Error(`“${file.name}” is larger than ${formatFileSize(maxBytes)}`);
+          throw new Error(
+            m.name_is_larger_than_size({ name: file.name, size: formatFileSize(maxBytes) }),
+          );
         }
-        if (file.size === 0) throw new Error(`“${file.name}” is empty or a folder`);
+        if (file.size === 0) throw new Error(m.name_is_empty_or_a_folder({ name: file.name }));
         const added = await apiRequest<Attachment>(path, {
           method: 'POST',
           headers: {
@@ -99,11 +102,11 @@
         show([...(attachments ?? []).filter((a) => a.id !== added.id), added]);
         count += 1;
       } catch (err) {
-        report(err, `Failed to upload “${file.name}”`);
+        report(err, m.failed_to_upload_name({ name: file.name }));
       }
       waiting = waiting.slice(1);
     }
-    announcement = count === 0 ? '' : count === 1 ? 'File added' : `${count} files added`;
+    announcement = count === 0 ? '' : m.count_files_added({ count });
   }
 
   function chooseFiles(e: Event) {
@@ -134,18 +137,18 @@
       removed = attachment;
       await tick();
       undoEl?.focus();
-    }, 'Failed to remove the file');
+    }, m.failed_to_remove_the_file());
 
   const undo = () =>
     run(async () => {
       if (!removed) return;
       await apiRequest(`/api/attachments/${removed.id}/restore`, { method: 'POST' });
       removed = null;
-      announcement = 'The file is back';
+      announcement = m.the_file_is_back();
       await load(path);
       await tick();
       addEl?.focus();
-    }, 'Failed to restore the file');
+    }, m.failed_to_restore_the_file());
 
   // "Undo" is never disabled, since it gets the focus while the change is still being finished
   const iconButtonClass =
@@ -156,7 +159,7 @@
   <!-- Positioned, so the hidden status text cannot make the dialog around it scroll. -->
   <section class="relative space-y-2" aria-labelledby={`${uid}-heading`}>
     <h2 id={`${uid}-heading`} class="text-xs font-medium text-[var(--text-secondary)]">
-      Files{attachments?.length ? ` (${attachments.length})` : ''}
+      {m.files()}{attachments?.length ? ` (${attachments.length})` : ''}
     </h2>
     {#if attachments?.length}
       <ul
@@ -167,15 +170,18 @@
             <a
               href={`/api/attachments/${attachment.id}`}
               download={attachment.name}
-              title={`Download ${attachment.name}`}
+              title={m.download_name({ name: attachment.name })}
               class="group flex min-w-0 flex-1 items-center gap-2 rounded text-sm text-[var(--text-primary)] hover:text-[var(--accent)]"
             >
               <Download class="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
-              <span class="sr-only">{'Download '}</span>
+              <span class="sr-only">{m.download()}</span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate group-hover:underline">{attachment.name}</span>
                 <span class="block text-xs text-[var(--text-secondary)]">
-                  {formatFileSize(attachment.size)}, added {formatTime(attachment.createdAt)}
+                  {m.size_added_time({
+                    size: formatFileSize(attachment.size),
+                    time: formatTime(attachment.createdAt),
+                  })}
                 </span>
               </span>
             </a>
@@ -184,8 +190,8 @@
                 type="button"
                 disabled={busy}
                 onclick={() => remove(attachment)}
-                aria-label={`Remove ${attachment.name}`}
-                title="Remove"
+                aria-label={m.remove_name({ name: attachment.name })}
+                title={m.remove()}
                 class="{iconButtonClass} hover:text-[var(--danger)]"
               >
                 <Trash2 class="h-3.5 w-3.5" />
@@ -197,14 +203,14 @@
     {/if}
     {#if removed}
       <p class="flex flex-wrap items-center gap-x-2 text-xs text-[var(--text-secondary)]">
-        <span class="wrap-anywhere">Removed “{removed.name}”.</span>
+        <span class="wrap-anywhere">{m.removed_name({ name: removed.name })}</span>
         <button
           bind:this={undoEl}
           type="button"
           onclick={undo}
           class="cursor-pointer rounded font-semibold text-[var(--accent)] underline underline-offset-2"
         >
-          Undo
+          {m.undo()}
         </button>
       </p>
     {/if}
@@ -215,7 +221,9 @@
       <p class="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
         <LoaderCircle class="h-3.5 w-3.5 shrink-0 animate-spin" />
         <span class="truncate">
-          Uploading {waiting[0].name}{waiting.length > 1 ? ` and ${waiting.length - 1} more` : ''}…
+          {waiting.length > 1
+            ? m.uploading_name_and_count_more({ name: waiting[0].name, count: waiting.length - 1 })
+            : m.uploading_name_ellipsis({ name: waiting[0].name })}
         </span>
       </p>
     {/if}
@@ -228,10 +236,10 @@
           class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
         >
           <Paperclip class="h-3.5 w-3.5" />
-          Attach files
+          {m.attach_files()}
         </button>
         <span class="text-xs text-[var(--text-secondary)]">
-          Or drop them here, up to {formatFileSize(maxBytes)} each
+          {m.or_drop_them_here({ size: formatFileSize(maxBytes) })}
         </span>
         <input
           bind:this={inputEl}
@@ -244,7 +252,7 @@
       </div>
     {:else if canWrite && attachments && maxBytes === 0}
       <p class="text-xs text-[var(--text-secondary)]">
-        Attaching files is turned off on this server.
+        {m.attaching_files_is_turned_off_sentence()}
       </p>
     {/if}
     <p class="sr-only" role="status">{announcement}</p>

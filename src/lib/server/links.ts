@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AccountInvite, UserRole } from '#lib/types.js';
@@ -65,7 +66,7 @@ export function createInvite(
 export function createResetLink(db: DatabaseSync, userId: number): CreatedLink {
   return withTransaction(db, () => {
     if (!db.prepare('SELECT 1 AS hit FROM users WHERE id = ?').get(userId)) {
-      throw new DomainError(404, 'Account not found');
+      throw new DomainError(404, m.account_not_found());
     }
     db.prepare('DELETE FROM account_links WHERE user_id = ?').run(userId);
     return insertLink(
@@ -88,7 +89,7 @@ export function listInvites(db: DatabaseSync): AccountInvite[] {
 
 export function deleteInvite(db: DatabaseSync, id: string): void {
   const res = db.prepare(`DELETE FROM account_links WHERE id = ? AND kind = 'invite'`).run(id);
-  if (Number(res.changes) === 0) throw new DomainError(404, 'Invite not found');
+  if (Number(res.changes) === 0) throw new DomainError(404, m.invite_not_found());
 }
 
 /** Finds a link that still works. */
@@ -110,6 +111,6 @@ export function findLink(
 export function consumeLink(db: DatabaseSync, id: string): void {
   const res = db.prepare('DELETE FROM account_links WHERE id = ?').run(id);
   if (Number(res.changes) === 0) {
-    throw new DomainError(404, 'This link has expired or was already used');
+    throw new DomainError(404, m.this_link_has_expired_or_was_already());
   }
 }

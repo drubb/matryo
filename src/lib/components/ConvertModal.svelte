@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+  import { m } from '#lib/paraglide/messages.js';
   import { Columns3, Layers, LayoutGrid, X } from '@lucide/svelte';
   import type { BoardTemplate } from '#lib/types.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
@@ -80,7 +82,7 @@
 
     if (targetType === 'board' && needsNonEmptyTemplate) {
       if (!selectedTemplate || selectedTemplate.columns.length === 0) {
-        error = 'Choose a template with at least one column to hold existing entries.';
+        error = m.choose_a_template_with_at_least_one();
         return;
       }
     }
@@ -94,7 +96,7 @@
       });
       dialogEl?.close();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Conversion failed';
+      error = err instanceof Error ? err.message : m.conversion_failed();
     } finally {
       converting = false;
     }
@@ -112,7 +114,7 @@
     <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
       <div class="flex items-center gap-2">
         <span
-          title={targetType === 'collection' ? 'Collection' : 'Board'}
+          title={targetType === 'collection' ? m.collection() : m.board()}
           class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
         >
           {#if targetType === 'collection'}
@@ -123,15 +125,15 @@
         </span>
         <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
           {targetType === 'collection'
-            ? 'Convert Board to Collection'
-            : 'Convert Collection to Board'}
+            ? m.convert_board_to_collection_heading()
+            : m.convert_collection_to_board_heading()}
         </h1>
       </div>
       <button
         type="button"
         onclick={() => dialogEl?.close()}
-        aria-label="Close dialog"
-        title="Close dialog"
+        aria-label={m.close_dialog()}
+        title={m.close_dialog()}
         class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
       >
         <X class="h-4 w-4" />
@@ -141,18 +143,25 @@
     <div class="space-y-4 px-6 py-5">
       {#if targetType === 'collection'}
         <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
-          Convert <strong class="text-[var(--text-primary)]">{title}</strong> into a columnless grid
-          collection. All {entryCount}
-          {entryCount === 1 ? 'entry' : 'entries'} across its
-          {columnCount}
-          {columnCount === 1 ? 'column' : 'columns'} will be kept in order, and the column structure will
-          be removed.
+          <ParaglideMessage
+            message={m.convert_title_into_a_collection}
+            inputs={{ title, count: entryCount, columns: m.count_columns({ count: columnCount }) }}
+          >
+            {#snippet strong({ children })}<strong class="text-[var(--text-primary)]">
+                {@render children?.()}
+              </strong>{/snippet}
+          </ParaglideMessage>
         </p>
       {:else}
         <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
-          Convert <strong class="text-[var(--text-primary)]">{title}</strong> into a Kanban board.
-          Choose a template below — any existing entries ({entryCount}) will be placed into the
-          first column.
+          <ParaglideMessage
+            message={m.convert_title_into_a_kanban_board_choose}
+            inputs={{ title, entry_count: entryCount }}
+          >
+            {#snippet strong({ children })}<strong class="text-[var(--text-primary)]">
+                {@render children?.()}
+              </strong>{/snippet}
+          </ParaglideMessage>
         </p>
 
         <div>
@@ -160,7 +169,7 @@
             for="convert-template"
             class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
           >
-            Board template
+            {m.board_template()}
           </label>
           <select
             id="convert-template"
@@ -169,21 +178,21 @@
             class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
           >
             {#if !needsNonEmptyTemplate}
-              <option value="">Empty board (no columns)</option>
+              <option value="">{m.empty_board_no_columns()}</option>
             {/if}
             <TemplateOptions {templates} needsColumns={needsNonEmptyTemplate} columnsOnly />
           </select>
 
           {#if selectedTemplate && selectedTemplate.entryCount > 0}
             <p class="mt-1.5 text-xs text-[var(--text-secondary)]">
-              Only the columns of this template are used, not its entries.
+              {m.only_the_columns_of_this_template_are()}
             </p>
           {/if}
           {#if selectedTemplate && selectedTemplate.columns.length > 0}
             <div class="mt-2.5 flex flex-wrap gap-1.5">
               {#each selectedTemplate.columns as colTitle, idx (idx)}
                 <span
-                  title="Column"
+                  title={m.column()}
                   class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium {idx ===
                     0 && entryCount > 0
                     ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -201,8 +210,7 @@
 
           {#if needsNonEmptyTemplate && !templates.some((t) => t.columns.length > 0)}
             <p class="mt-2 text-xs text-[var(--danger)]">
-              No templates with columns exist yet. Save a board as a template first, or empty this
-              collection.
+              {m.no_templates_with_columns_exist_yet_save()}
             </p>
           {/if}
         </div>
@@ -226,7 +234,7 @@
         onclick={() => dialogEl?.close()}
         class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
       >
-        Cancel
+        {m.cancel()}
       </button>
       <button
         type="submit"
@@ -237,10 +245,10 @@
         class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
       >
         {converting
-          ? 'Converting…'
+          ? m.converting()
           : targetType === 'collection'
-            ? 'Convert to Collection'
-            : 'Convert to Board'}
+            ? m.convert_to_collection_button()
+            : m.convert_to_board_button()}
       </button>
     </div>
   </form>

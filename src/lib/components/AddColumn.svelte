@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Plus, X } from '@lucide/svelte';
 
   let { onAdd }: { onAdd: (title: string) => Promise<boolean> } = $props();
@@ -31,11 +32,11 @@
     <button
       type="button"
       onclick={() => (adding = true)}
-      title="Add column"
+      title={m.add_column()}
       class="flex w-full cursor-pointer items-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-column)]/50 px-4 py-3 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)]"
     >
       <Plus class="h-4 w-4" />
-      Add column
+      {m.add_column()}
     </button>
   {:else}
     <form
@@ -48,8 +49,8 @@
         type="text"
         required
         maxlength="120"
-        aria-label="Column title"
-        placeholder="Column title…"
+        aria-label={m.column_title()}
+        placeholder={m.column_title_placeholder()}
         onkeydown={(e) => {
           if (e.key === 'Escape') cancel();
         }}
@@ -61,13 +62,13 @@
           disabled={busy || !title.trim()}
           class="flex-1 cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
         >
-          {busy ? 'Adding…' : 'Add Column'}
+          {busy ? m.adding() : m.add_column_button()}
         </button>
         <button
           type="button"
           onclick={cancel}
-          aria-label="Cancel"
-          title="Cancel"
+          aria-label={m.cancel()}
+          title={m.cancel()}
           class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <X class="h-4 w-4" />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { onMount } from 'svelte';
   import { Monitor, Moon, Sun } from '@lucide/svelte';
   import { applyTheme, getSystemTheme, readStoredTheme, type ThemePreference } from '#lib/theme.js';
@@ -39,13 +40,13 @@
 <div
   class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-muted)] p-0.5"
   role="group"
-  aria-label="Theme preference"
+  aria-label={m.theme_preference()}
 >
   <button
     type="button"
     onclick={() => select('system')}
-    title={`System theme (currently ${systemTheme})`}
-    aria-label={`System theme (currently ${systemTheme})`}
+    title={m.system_theme_currently({ theme: systemTheme })}
+    aria-label={m.system_theme_currently({ theme: systemTheme })}
     aria-pressed={pref === 'system'}
     class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors {pref ===
     'system'
@@ -57,8 +58,8 @@
   <button
     type="button"
     onclick={() => select('light')}
-    title="Light theme"
-    aria-label="Light theme"
+    title={m.light_theme()}
+    aria-label={m.light_theme()}
     aria-pressed={pref === 'light'}
     class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors {pref ===
     'light'
@@ -70,8 +71,8 @@
   <button
     type="button"
     onclick={() => select('dark')}
-    title="Dark theme"
-    aria-label="Dark theme"
+    title={m.dark_theme()}
+    aria-label={m.dark_theme()}
     aria-pressed={pref === 'dark'}
     class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors {pref ===
     'dark'

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Archive, CalendarDays, FolderInput, Tag, Trash2 } from '@lucide/svelte';
   import type { BoardSelection } from '#lib/board-selection.svelte.js';
 
@@ -42,12 +43,12 @@
 
 <div
   role="group"
-  aria-label="Selected entries"
+  aria-label={m.selected_entries()}
   class="@container mx-5 mb-3 shrink-0 rounded-xl border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-3 py-2"
 >
   <div class="flex flex-wrap items-center gap-2">
     <span role="status" class="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-      {count} selected
+      {m.count_selected({ count })}
     </span>
     <button
       type="button"
@@ -55,19 +56,19 @@
       onclick={() => selection.set(selection.visible, !hasAll)}
       class="mr-auto cursor-pointer text-xs font-semibold text-[var(--accent)] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
     >
-      {hasAll ? 'Select none' : `Select all ${selection.visible.length}`}
+      {hasAll ? m.select_none() : m.select_all_count({ count: selection.visible.length })}
     </button>
-    {@render action(FolderInput, 'Move', onMove)}
-    {@render action(Tag, 'Labels', onLabel)}
-    {@render action(CalendarDays, 'Due date', onDue)}
-    {@render action(Archive, 'Archive', onArchive)}
+    {@render action(FolderInput, m.move(), onMove)}
+    {@render action(Tag, m.labels(), onLabel)}
+    {@render action(CalendarDays, m.due_date(), onDue)}
+    {@render action(Archive, m.archive(), onArchive)}
     {@render action(Trash2, 'Delete', onDelete, true)}
     <button
       type="button"
       onclick={onDone}
       class="shrink-0 cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)]"
     >
-      Done
+      {m.done()}
     </button>
   </div>
 </div>

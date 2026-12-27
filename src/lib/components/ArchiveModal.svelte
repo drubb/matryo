@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Archive, ArchiveRestore } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import type { ArchivedEntry } from '#lib/types.js';
@@ -32,7 +33,7 @@
     ).then(
       (res) => (entries = res.entries),
       (err: unknown) => {
-        error = err instanceof Error ? err.message : 'Failed to load the archive';
+        error = err instanceof Error ? err.message : m.failed_to_load_the_archive();
       },
     );
   });
@@ -43,12 +44,12 @@
       await onRestore?.(entry);
       entries = entries?.filter((e) => e.id !== entry.id) ?? null;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to restore';
+      error = err instanceof Error ? err.message : m.failed_to_restore();
     }
   }
 </script>
 
-<Modal {open} title="Archived entries" {onClose}>
+<Modal {open} title={m.archived_entries()} {onClose}>
   {#snippet icon()}<Archive class="h-4 w-4" />{/snippet}
   <div
     class="kanban-scroll max-h-[calc(var(--safe-height)*0.6)] space-y-2 overflow-y-auto px-6 py-5"
@@ -58,7 +59,7 @@
     {/if}
     {#if entries?.length === 0}
       <p class="py-6 text-center text-sm text-[var(--text-muted)]">
-        Nothing is archived on this board.
+        {m.nothing_is_archived_on_this_board()}
       </p>
     {:else if entries}
       <ul class="space-y-2">
@@ -70,7 +71,7 @@
             <button
               type="button"
               onclick={() => onEdit(entry)}
-              title={`Open ${entry.title}`}
+              title={m.open_title({ title: entry.title })}
               class="min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium text-[var(--text-primary)] hover:underline"
             >
               {entry.title}
@@ -78,11 +79,11 @@
             {#if onRestore}<button
                 type="button"
                 onclick={() => restore(entry)}
-                aria-label={`Restore ${entry.title}`}
+                aria-label={m.restore_title({ title: entry.title })}
                 class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
                 <ArchiveRestore class="h-3 w-3" aria-hidden="true" />
-                Restore
+                {m.restore()}
               </button>{/if}
           </li>
         {/each}

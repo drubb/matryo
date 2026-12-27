@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { History } from '@lucide/svelte';
   import { describeActivity } from '#lib/activity-text.js';
   import { apiRequest } from '#lib/api.js';
@@ -27,7 +28,7 @@
       items = before ? [...(items ?? []), ...res.items] : res.items;
       hasMore = res.hasMore;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load the activity';
+      error = err instanceof Error ? err.message : m.failed_to_load_the_activity();
     } finally {
       busy = false;
     }
@@ -41,7 +42,7 @@
   });
 </script>
 
-<Modal {open} title="Activity" {onClose}>
+<Modal {open} title={m.activity()} {onClose}>
   {#snippet icon()}<History class="h-4 w-4" />{/snippet}
   <div
     class="kanban-scroll max-h-[calc(var(--safe-height)*0.6)] space-y-3 overflow-y-auto px-6 py-5"
@@ -51,7 +52,7 @@
     {/if}
     {#if rows?.length === 0}
       <p class="py-6 text-center text-sm text-[var(--text-muted)]">
-        Nothing has happened here since the board was shared.
+        {m.nothing_has_happened_here_since_the_board()}
       </p>
     {:else if rows}
       <ol class="space-y-3">
@@ -86,7 +87,7 @@
           onclick={() => load(items?.at(-1)?.id)}
           class="w-full cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:opacity-50"
         >
-          Show earlier activity
+          {m.show_earlier_activity()}
         </button>
       {/if}
     {/if}

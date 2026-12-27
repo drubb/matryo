@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+  import { m } from '#lib/paraglide/messages.js';
   import { invalidateAll } from '$app/navigation';
   import { Download, Upload } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -51,20 +53,24 @@
         !Array.isArray(parsed.entries) ||
         !Array.isArray(parsed.columns)
       ) {
-        throw new Error('This file is not an export of Matryo.');
+        throw new Error(m.this_file_is_not_an_export_of());
       }
       pendingImport = {
         filename: file.name,
         body: text,
         type: 'application/json',
-        description: `${parsed.entries.length} entries, ${parsed.columns.length} columns, ${(parsed.templates ?? []).length} templates`,
+        description: [
+          m.count_entries({ count: parsed.entries.length }),
+          m.count_columns({ count: parsed.columns.length }),
+          m.count_templates({ count: (parsed.templates ?? []).length }),
+        ].join(', '),
       };
     } catch (err) {
       pendingImport = null;
       dataError =
         err instanceof Error && !(err instanceof SyntaxError)
           ? err.message
-          : 'This file is not an export of Matryo.';
+          : m.this_file_is_not_an_export_of();
     }
   }
 
@@ -85,11 +91,17 @@
         headers: { 'Content-Type': pendingImport.type },
         body: pendingImport.body,
       });
-      dataSuccess = `Imported ${res.entries} entries, ${res.columns} columns, ${res.templates} templates, ${res.importedUploads} images, and ${res.importedFiles} attached files.`;
+      dataSuccess = m.imported_summary({
+        entries: res.entries,
+        columns: res.columns,
+        templates: res.templates,
+        images: res.importedUploads,
+        files: res.importedFiles,
+      });
       pendingImport = null;
       await invalidateAll();
     } catch (err) {
-      dataError = err instanceof Error ? err.message : 'Import failed';
+      dataError = err instanceof Error ? err.message : m.import_failed();
     } finally {
       importing = false;
     }
@@ -98,15 +110,17 @@
 
 <section class="space-y-3">
   <div>
-    <h2 class="text-sm font-semibold text-[var(--text-primary)]">Data &amp; backup</h2>
+    <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.data_backup()}</h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      Export your boards as one ZIP file, including images and attached files. Before an import
-      replaces your workspace, the server saves a copy of the database under <code
-        class="rounded bg-[var(--bg-muted)] px-1 font-mono"
-      >
-        data/backups
-      </code>. Files above the server's
-      <code class="rounded bg-[var(--bg-muted)] px-1 font-mono">BODY_SIZE_LIMIT</code> are refused.
+      <ParaglideMessage message={m.export_your_boards_as_one_zip_file} inputs={{}}>
+        {#snippet code({ children })}<code class="rounded bg-[var(--bg-muted)] px-1 font-mono">
+            {@render children?.()}
+          </code>{/snippet}{#snippet code2({ children })}<code
+            class="rounded bg-[var(--bg-muted)] px-1 font-mono"
+          >
+            {@render children?.()}
+          </code>{/snippet}
+      </ParaglideMessage>
     </p>
   </div>
 
@@ -117,7 +131,7 @@
       class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)]"
     >
       <Download class="h-3.5 w-3.5" />
-      Export ZIP
+      {m.export_zip()}
     </a>
     <button
       type="button"
@@ -126,7 +140,7 @@
       class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] disabled:opacity-50"
     >
       <Upload class="h-3.5 w-3.5" />
-      Import ZIP or JSON
+      {m.import_zip_or_json()}
     </button>
     <input
       bind:this={importInputEl}
@@ -143,22 +157,21 @@
       class="space-y-2.5 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3"
     >
       <p class="text-xs leading-relaxed text-[var(--text-primary)]">
-        Replace all your boards, cards, links, labels, and templates with
-        <strong>{pendingImport.filename}</strong> ({pendingImport.description})? Your account
-        credentials and API tokens will not be changed.
+        <ParaglideMessage
+          message={m.replace_all_your_boards_cards_links_labels}
+          inputs={{ filename: pendingImport.filename, description: pendingImport.description }}
+        >
+          {#snippet strong({ children })}<strong>{@render children?.()}</strong>{/snippet}
+        </ParaglideMessage>
       </p>
       {#if sharedTemplateCount > 0}
         <p class="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">
-          You offer {sharedTemplateCount}
-          {sharedTemplateCount === 1 ? 'template' : 'templates'} to everyone. Imported templates are private
-          until you make them available again.
+          {m.you_offer_count_templates({ count: sharedTemplateCount })}
         </p>
       {/if}
       {#if sharedBoardCount > 0}
         <p class="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">
-          You share {sharedBoardCount}
-          {sharedBoardCount === 1 ? 'board' : 'boards'} with other people. They lose access, and you would
-          have to share the imported boards again.
+          {m.you_share_count_boards({ count: sharedBoardCount })}
         </p>
       {/if}
       <div class="flex items-center justify-end gap-2">
@@ -168,7 +181,7 @@
           onclick={() => (pendingImport = null)}
           class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)] disabled:opacity-50"
         >
-          Cancel
+          {m.cancel()}
         </button>
         <button
           type="button"
@@ -176,7 +189,7 @@
           onclick={confirmImport}
           class="cursor-pointer rounded-lg bg-[var(--danger)] px-3 py-1 text-xs font-medium text-[var(--danger-text)] hover:opacity-90 disabled:opacity-50"
         >
-          {importing ? 'Importing…' : 'Replace & Import'}
+          {importing ? m.importing() : m.replace_import()}
         </button>
       </div>
     </div>

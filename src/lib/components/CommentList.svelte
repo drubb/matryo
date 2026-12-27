@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { tick } from 'svelte';
   import { Pencil, Trash2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -45,7 +46,7 @@
       const res = await apiRequest<{ comments: EntryComment[] }>(url);
       if (url === path) show(res.comments);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load the comments';
+      error = err instanceof Error ? err.message : m.failed_to_load_the_comments();
     }
   }
 
@@ -87,8 +88,8 @@
       draft = '';
       // An update from the server may have brought it in already
       show([...(comments ?? []).filter((c) => c.id !== added.id), added]);
-      announcement = 'Comment added';
-    }, 'Failed to add the comment');
+      announcement = m.comment_added();
+    }, m.failed_to_add_the_comment());
   }
 
   async function saveEdit() {
@@ -101,9 +102,9 @@
         body: JSON.stringify({ body }),
       });
       show((comments ?? []).map((c) => (c.id === id ? changed : c)));
-      announcement = 'Comment saved';
+      announcement = m.comment_saved();
       await backTo('edit', id);
-    }, 'Failed to save the comment');
+    }, m.failed_to_save_the_comment());
   }
 
   async function remove(id: string) {
@@ -111,9 +112,9 @@
       await apiRequest(`${path}/${id}`, { method: 'DELETE' });
       show((comments ?? []).filter((c) => c.id !== id));
       confirming = null;
-      announcement = 'Comment deleted';
+      announcement = m.comment_deleted();
       draftEl?.focus();
-    }, 'Failed to delete the comment');
+    }, m.failed_to_delete_the_comment());
   }
 
   /** Sends what has been typed. Used when the dialog around the comments is saved. */
@@ -147,7 +148,7 @@
 <!-- Positioned, so the hidden status text cannot make the dialog around it scroll. -->
 <section aria-labelledby={`${uid}-heading`} class="relative">
   <h2 id={`${uid}-heading`} class="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-    Comments{comments?.length ? ` (${comments.length})` : ''}
+    {m.comments()}{comments?.length ? ` (${comments.length})` : ''}
   </h2>
   {#if comments?.length}
     <ul class="mb-3 space-y-2">
@@ -166,7 +167,7 @@
                   onclick={() => backTo('delete', comment.id)}
                   class={buttonClass}
                 >
-                  Keep
+                  {m.keep()}
                 </button>
                 <button
                   type="button"
@@ -175,7 +176,7 @@
                   onclick={() => remove(comment.id).catch(ignore)}
                   class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] hover:opacity-90 disabled:opacity-50"
                 >
-                  Delete for good
+                  {m.delete_for_good()}
                 </button>
               {:else if editing?.id !== comment.id}
                 {#if comment.canEdit}
@@ -184,8 +185,8 @@
                     type="button"
                     onclick={() =>
                       (editing = { id: comment.id, body: comment.body, original: comment.body })}
-                    aria-label="Edit comment"
-                    title="Edit comment"
+                    aria-label={m.edit_comment()}
+                    title={m.edit_comment()}
                     class={iconClass}
                   >
                     <Pencil class="h-3.5 w-3.5" />
@@ -196,8 +197,8 @@
                     id={`${uid}-delete-${comment.id}`}
                     type="button"
                     onclick={() => (confirming = comment.id)}
-                    aria-label={`Delete comment by ${comment.author}`}
-                    title="Delete comment"
+                    aria-label={m.delete_comment_by_author({ author: comment.author })}
+                    title={m.delete_comment()}
                     class={iconClass}
                   >
                     <Trash2 class="h-3.5 w-3.5" />
@@ -210,7 +211,7 @@
             <textarea
               rows="3"
               maxlength="5000"
-              aria-label="Comment text"
+              aria-label={m.comment_text()}
               bind:value={editing.body}
               onkeydown={(e) => {
                 if (e.key === 'Escape') {
@@ -224,7 +225,7 @@
               class="{fieldClass} mt-1"></textarea>
             <div class="mt-1.5 flex justify-end gap-2">
               <button type="button" onclick={() => backTo('edit', comment.id)} class={buttonClass}>
-                Cancel
+                {m.cancel()}
               </button>
               <button
                 type="button"
@@ -232,7 +233,7 @@
                 onclick={() => saveEdit().catch(ignore)}
                 class={buttonClass}
               >
-                Save comment
+                {m.save_comment()}
               </button>
             </div>
           {:else}
@@ -246,15 +247,15 @@
       {/each}
     </ul>
   {:else if comments && !canWrite}
-    <p class="text-sm text-[var(--text-secondary)]">No comments</p>
+    <p class="text-sm text-[var(--text-secondary)]">{m.no_comments()}</p>
   {/if}
   {#if canWrite}
     <textarea
       bind:this={draftEl}
       rows="2"
       maxlength="5000"
-      placeholder="Write a comment…"
-      aria-label="New comment"
+      placeholder={m.write_a_comment()}
+      aria-label={m.new_comment()}
       bind:value={draft}
       onkeydown={(e) => sendOnShortcut(e, sendDraft)}
       class={fieldClass}></textarea>
@@ -265,7 +266,7 @@
         onclick={() => sendDraft().catch(ignore)}
         class={buttonClass}
       >
-        Add comment
+        {m.add_comment()}
       </button>
     </div>
   {/if}

@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { invalidate, invalidateAll } from '$app/navigation';
 import { apiRequest } from './api.js';
 import { patchEntry } from './entry-api.svelte.js';
@@ -156,7 +157,7 @@ export class BoardState {
       await this.refresh();
       return true;
     } catch (err) {
-      toasts.showError(err, 'Failed to create column');
+      toasts.showError(err, m.failed_to_create_column());
       return false;
     }
   }
@@ -165,7 +166,7 @@ export class BoardState {
     return this.optimistic(
       () => this.replaceColumn(columnId, { title }),
       () => this.patchColumn(columnId, { title }),
-      { failure: 'Failed to rename column' },
+      { failure: m.failed_to_rename_column() },
     );
   }
 
@@ -174,7 +175,7 @@ export class BoardState {
     return this.optimistic(
       () => this.replaceColumn(column.id, { isFavorite }),
       () => this.patchColumn(column.id, { isFavorite }),
-      { failure: 'Failed to update favorite' },
+      { failure: m.failed_to_update_favorite() },
     );
   }
 
@@ -186,7 +187,7 @@ export class BoardState {
         else this.replaceEntry(entry.id, { isFavorite });
       },
       () => this.patchEntry(entry.id, { isFavorite }),
-      { failure: 'Failed to update favorite' },
+      { failure: m.failed_to_update_favorite() },
     );
   }
 
@@ -240,7 +241,7 @@ export class BoardState {
         for (const [other, votes] of this.#votes) this.replaceEntry(other, votes.before);
         this.#votes.clear();
         this.replaceEntry(id, before);
-        toasts.showError(err, 'Failed to change your vote');
+        toasts.showError(err, m.failed_to_change_your_vote());
       }
     }
   }
@@ -259,7 +260,7 @@ export class BoardState {
       );
       if (isContainerType(payload.type)) await this.refresh();
     } catch (err) {
-      toasts.showError(err, 'Failed to create entry');
+      toasts.showError(err, m.failed_to_create_entry());
       throw err;
     }
   }
@@ -271,7 +272,7 @@ export class BoardState {
     await this.optimistic(
       () => this.moveEntryLocally(entryId, destColumnId, position),
       () => this.patchEntry(entryId, { columnId: destColumnId, position }),
-      { failure: 'Failed to move entry', scope: this.scopeFor(source.entry) },
+      { failure: m.failed_to_move_entry(), scope: this.scopeFor(source.entry) },
     );
   }
 
@@ -282,7 +283,7 @@ export class BoardState {
     await this.optimistic(
       () => this.moveColumnLocally(columnId, target),
       () => this.patchColumn(columnId, { position: target }),
-      { failure: 'Failed to reorder column' },
+      { failure: m.failed_to_reorder_column() },
     );
   }
 
@@ -291,10 +292,10 @@ export class BoardState {
     try {
       await this.patchEntry(entryId, { columnId: column.id, position });
       const place = this.isCollection ? this.board.title : column.title;
-      toasts.show(`Moved item into “${place}”`, 'success');
+      toasts.show(m.moved_item_into_title({ title: place }), 'success');
       await this.refresh();
     } catch (err) {
-      toasts.showError(err, 'Failed to move entry');
+      toasts.showError(err, m.failed_to_move_entry());
     }
   }
 
@@ -309,11 +310,15 @@ export class BoardState {
         this.replaceEntry(target.id, { [counter]: (target[counter] ?? 0) + 1 });
       },
       () => this.patchEntry(entryId, { targetBoardId: target.id }),
-      { failure: 'Could not move entry into board' },
+      { failure: m.could_not_move_entry_into_board() },
     );
     if (moved) {
-      const what = source ? `“${source.entry.title}”` : 'item';
-      toasts.show(`Moved ${what} into “${target.title}”`, 'success');
+      toasts.show(
+        source
+          ? m.moved_entry_into_title({ entry: source.entry.title, title: target.title })
+          : m.moved_item_into_title({ title: target.title }),
+        'success',
+      );
     }
   }
 }

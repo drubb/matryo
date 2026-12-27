@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { onMount } from 'svelte';
   import { entryHref } from '#lib/hrefs.js';
   import { toIsoDate } from '#lib/due-date.js';
@@ -36,28 +37,28 @@
   <div class="mx-auto max-w-4xl px-5 pt-4 pb-10">
     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div class="min-w-0">
-        <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">My work</h1>
+        <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">{m.my_work()}</h1>
         <p class="mt-0.5 text-sm text-[var(--text-secondary)]">
-          Due dates from all boards, and what is assigned to you
+          {m.due_dates_from_all_boards_and_what()}
         </p>
       </div>
       {#if now && hasSharedWork}
         <label class="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-          Shared boards
+          {m.shared_boards()}
           <select
             bind:value={sharedWork}
             onchange={() => storeSharedWork(sharedWork)}
             class="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)]"
           >
-            <option value="all">All entries</option>
-            <option value="assigned">Only assigned to me</option>
+            <option value="all">{m.all_entries()}</option>
+            <option value="assigned">{m.only_assigned_to_me()}</option>
           </select>
         </label>
       {/if}
     </div>
 
     {#if !now}
-      <p class="mt-6 text-sm text-[var(--text-muted)]">Loading…</p>
+      <p class="mt-6 text-sm text-[var(--text-muted)]">{m.loading()}</p>
     {:else}
       {#each groups as group (group.id)}
         <section aria-labelledby="work-{group.id}" class="mt-6">
@@ -115,8 +116,8 @@
           class="mt-6 rounded-lg border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
         >
           {data.work.length > 0
-            ? 'The only entries are on shared boards and not assigned to you.'
-            : 'Nothing is due, and nothing is assigned to you.'}
+            ? m.the_only_entries_are_on_shared_boards()
+            : m.nothing_is_due_and_nothing_is_assigned()}
         </p>
       {/each}
     {/if}

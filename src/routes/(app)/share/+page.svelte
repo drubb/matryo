@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { onMount, tick } from 'svelte';
   import { goto, invalidateAll, replaceState } from '$app/navigation';
   import { apiRequest } from '#lib/api.js';
@@ -63,7 +64,7 @@
       savedEl?.focus();
       await invalidateAll();
     } catch (err) {
-      toasts.showError(err, 'Failed to save');
+      toasts.showError(err, m.failed_to_save());
       throw err; // Keeps the form open
     }
   }
@@ -77,7 +78,9 @@
 
 <div class="kanban-scroll h-full overflow-y-auto">
   <div class="mx-auto max-w-lg space-y-4 px-5 pt-4 pb-10">
-    <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">Save to Matryo</h1>
+    <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">
+      {m.save_to_matryo()}
+    </h1>
     {#if saved}
       <div
         bind:this={savedEl}
@@ -85,23 +88,23 @@
         role="status"
         class="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 text-sm wrap-anywhere text-[var(--text-primary)]"
       >
-        <p>Saved “{saved.title}” in {saved.place}.</p>
+        <p>{m.saved_title_in_place({ title: saved.title, place: saved.place })}</p>
         <p>
           <a
             href={saved.href}
             class="font-semibold text-[var(--accent)] underline underline-offset-2"
           >
-            Show it on the board
+            {m.show_it_on_the_board()}
           </a>
         </p>
       </div>
     {:else if targets.length === 0}
       <p class="text-sm text-[var(--text-secondary)]">
-        There is no board with a column yet. Add one on Home first.
+        {m.there_is_no_board_with_a_column()}
       </p>
     {:else if shared}
       <div>
-        <label for="share-board" class={labelClass}>Board</label>
+        <label for="share-board" class={labelClass}>{m.board()}</label>
         <select
           id="share-board"
           bind:value={boardId}
@@ -115,7 +118,7 @@
       </div>
       {#if columns.length > 0}
         <div>
-          <label for="share-column" class={labelClass}>Column</label>
+          <label for="share-column" class={labelClass}>{m.column()}</label>
           <select id="share-column" bind:value={columnId} class={fieldClass}>
             {#each columns as column (column.id)}
               <option value={column.id}>{column.title}</option>

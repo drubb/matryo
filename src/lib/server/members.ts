@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { personName } from '#lib/people.js';
 import type { BoardMember, BoardMembers, MemberRole, Person } from '#lib/types.js';
@@ -48,11 +49,11 @@ export function getPerson(db: DatabaseSync, id: number): Person {
 }
 
 function requireBoard(db: DatabaseSync, actor: Actor, apiBoardId: string): string {
-  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
+  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', m.board_not_found());
   const isBoard = db
     .prepare(`SELECT 1 AS hit FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
     .get(boardId);
-  if (!isBoard) throw new DomainError(404, 'Board not found');
+  if (!isBoard) throw new DomainError(404, m.board_not_found());
   return boardId;
 }
 
@@ -102,29 +103,32 @@ export function setBoardMember(
   withTransaction(db, () => {
     const boardId = requireBoard(db, actor, apiBoardId);
     if (!canAccess(db, actor, boardId, 'owner')) {
-      throw new DomainError(403, 'Only the owner can share this board');
+      throw new DomainError(403, m.only_the_owner_can_share_this_board());
     }
     if (toApiId(actor, boardId) === ROOT_BOARD_ID) {
-      throw new DomainError(400, 'Home cannot be shared. Share a board inside it instead.');
+      throw new DomainError(400, m.home_cannot_be_shared_share_a_board());
     }
-    if (userId === actor.id) throw new DomainError(400, 'This board already belongs to you');
+    if (userId === actor.id) throw new DomainError(400, m.this_board_already_belongs_to_you());
     const { members } = getBoardMembers(db, actor, boardId);
-    const own = members.filter((m) => m.person.id === userId);
+    const own = members.filter((member) => member.person.id === userId);
     if (own.length === 0 && !listPeople(db, actor).some((p) => p.id === userId)) {
-      throw new DomainError(404, 'Account not found');
+      throw new DomainError(404, m.account_not_found());
     }
-    const outer = own.find((m) => m.inherited);
+    const outer = own.find((member) => member.inherited);
     if (outer && (outer.role === 'editor' || role === 'viewer')) {
       throw new DomainError(
         400,
-        `${personName(outer.person)} already has this access through “${outer.via}”`,
+        m.person_already_has_this_access({
+          person: personName(outer.person),
+          via: outer.via!,
+        }),
       );
     }
     db.prepare(
       `INSERT INTO board_members (board_id, user_id, role) VALUES (?, ?, ?)
        ON CONFLICT (board_id, user_id) DO UPDATE SET role = excluded.role`,
     ).run(boardId, userId, role);
-    if (!own.some((m) => m.role === role)) {
+    if (!own.some((member) => member.role === role)) {
       const kind = own.length === 0 ? 'shared' : 'access';
       addInboxItem(db, { userId, actorId: actor.id, kind, entryId: boardId });
     }
@@ -142,14 +146,14 @@ export function removeBoardMember(
   withTransaction(db, () => {
     const boardId = requireBoard(db, actor, apiBoardId);
     if (userId !== actor.id && !canAccess(db, actor, boardId, 'owner')) {
-      throw new DomainError(403, 'Only the owner can remove other people');
+      throw new DomainError(403, m.only_the_owner_can_remove_other_people());
     }
     notifyEntry(db, boardId);
     const res = db
       .prepare('DELETE FROM board_members WHERE board_id = ? AND user_id = ?')
       .run(boardId, userId);
     if (Number(res.changes) === 0) {
-      throw new DomainError(404, 'This access was not given on this board');
+      throw new DomainError(404, m.this_access_was_not_given_on_this());
     }
     removeStalePeople(db, boardId);
   });
@@ -180,10 +184,10 @@ export function describeTransfer(db: DatabaseSync, entryIds: string[], newOwnerI
   const name = personName(getPerson(db, newOwnerId));
   return [
     entryIds.length === 1
-      ? `The target board belongs to ${name}. If you move “${title}” there, it belongs to ${name} too, and only ${name} can move it out again.`
-      : `The target board belongs to ${name}. If you move ${entryIds.length} entries there, they belong to ${name} too, and only ${name} can move them out again.`,
-    `Labels are kept where ${name} has one with the same name.`,
-    ...(isShared ? ['People you shared it with lose the access you gave them.'] : []),
+      ? m.the_target_board_belongs_to_name_one({ name, title })
+      : m.the_target_board_belongs_to_name_many({ name, count: entryIds.length }),
+    m.labels_are_kept_where_name_has_one({ name }),
+    ...(isShared ? [m.people_you_shared_it_with_lose_the()] : []),
   ].join(' ');
 }
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+  import { m } from '#lib/paraglide/messages.js';
   import { FileInput } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { boardHref } from '#lib/hrefs.js';
@@ -33,7 +35,7 @@
       // Links on a Trello board can have labels and comments that would be missing then
       skipExistingLinks = pending.source === 'bookmarks';
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Could not read this file';
+      error = err instanceof Error ? err.message : m.could_not_read_this_file();
     } finally {
       input.value = ''; // So the same file can be chosen again
     }
@@ -53,7 +55,7 @@
       pending = null;
       await onImported();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Import failed';
+      error = err instanceof Error ? err.message : m.import_failed();
     } finally {
       busy = false;
     }
@@ -65,10 +67,9 @@
 
 <div class="space-y-3">
   <div>
-    <h3 class="text-xs font-semibold text-[var(--text-primary)]">From other apps</h3>
+    <h3 class="text-xs font-semibold text-[var(--text-primary)]">{m.from_other_apps()}</h3>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      Add a Trello board (JSON) or the bookmarks of your browser (HTML) as a new board or collection
-      on Home. Everything you have stays as it is.
+      {m.add_a_trello_board_json_or_the()}
     </p>
   </div>
   <button
@@ -78,13 +79,13 @@
     class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] disabled:opacity-50"
   >
     <FileInput class="h-3.5 w-3.5" />
-    Import from Trello or bookmarks
+    {m.import_from_trello_or_bookmarks()}
   </button>
   <input
     bind:this={inputEl}
     type="file"
     accept="application/json,.json,text/html,.html,.htm"
-    aria-label="Trello or bookmarks file"
+    aria-label={m.trello_or_bookmarks_file()}
     data-content-import
     class="hidden"
     onchange={readFile}
@@ -95,12 +96,20 @@
       class="space-y-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/60 p-3 text-xs leading-relaxed text-[var(--text-primary)]"
     >
       <p class="wrap-anywhere">
-        Add the {pending.source === 'trello' ? 'Trello board' : 'bookmarks as the collection'}
-        <strong>{pending.payload.board.title}</strong> ({summary?.text})?
+        <ParaglideMessage
+          message={pending.source === 'trello'
+            ? m.add_trello_board_question
+            : m.add_bookmarks_question}
+          inputs={{ title: pending.payload.board.title, contents: summary?.text ?? '' }}
+        >
+          {#snippet strong({ children })}<strong>{@render children?.()}</strong>{/snippet}
+        </ParaglideMessage>
       </p>
       {#if pending.leftOut.length > 0}
         <p>
-          {pending.source === 'trello' ? 'Not included' : 'Left out'}: {pending.leftOut.join(', ')}.
+          {pending.source === 'trello' ? m.not_included() : m.left_out()}: {pending.leftOut.join(
+            ', ',
+          )}.
         </p>
       {/if}
       {#if hasLinks}
@@ -110,12 +119,12 @@
             bind:checked={skipExistingLinks}
             class="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
           />
-          Leave out links I have saved already
+          {m.leave_out_links_i_have_saved_already()}
         </label>
       {/if}
       <div class="flex items-center justify-end gap-2">
         <button type="button" disabled={busy} onclick={() => (pending = null)} class={buttonClass}>
-          Cancel
+          {m.cancel()}
         </button>
         <button
           type="button"
@@ -123,7 +132,7 @@
           onclick={run}
           class="cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
         >
-          {busy ? 'Importing…' : 'Import'}
+          {busy ? m.importing() : m.import()}
         </button>
       </div>
     </div>
@@ -139,15 +148,17 @@
   {/if}
   <p role="status" class="text-xs text-[var(--text-primary)] empty:hidden">
     {#if done}
-      Added {done.entries}
-      {done.entries === 1 ? 'entry' : 'entries'}{done.skippedLinks > 0
-        ? `, left out ${done.skippedLinks} ${done.skippedLinks === 1 ? 'link' : 'links'} you have saved already`
-        : ''}.
+      {done.skippedLinks > 0
+        ? m.added_entries_and_left_out_links({
+            entries: m.count_entries({ count: done.entries }),
+            count: done.skippedLinks,
+          })
+        : m.added_count_entries({ count: done.entries })}
       <a
         href={boardHref(done.boardId)}
         class="font-semibold text-[var(--accent)] underline underline-offset-2"
       >
-        Open “{done.title}”
+        {m.open_title_quoted({ title: done.title })}
       </a>
     {/if}
   </p>

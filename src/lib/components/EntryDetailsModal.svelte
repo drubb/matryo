@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { ExternalLink } from '@lucide/svelte';
   import type { EntryCounts, EntrySummary, Label } from '#lib/types.js';
   import type { VotingState } from '#lib/voting.js';
@@ -42,12 +43,12 @@
         >
           <span class="truncate">{entry.url}</span>
           <ExternalLink class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span class="sr-only">(opens in new tab)</span>
+          <span class="sr-only">{m.opens_in_new_tab_in_brackets()}</span>
         </a>
       {/if}
       <EntryMeta {entry} {labels} showAll />
       {#if !entry.description}
-        <p class="text-sm text-[var(--text-secondary)]">No description</p>
+        <p class="text-sm text-[var(--text-secondary)]">{m.no_description()}</p>
       {:else if entry.type === 'card'}
         <MarkdownPreview source={entry.description} />
       {:else}

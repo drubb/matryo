@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import dns from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
@@ -115,7 +116,7 @@ export function isPrivateIp(ip: string): boolean {
 export class PrivateAddressError extends DomainError {
   readonly origin: string;
 
-  constructor(url: URL, message = 'Local/private URLs cannot be fetched') {
+  constructor(url: URL, message = m.local_private_urls_cannot_be_fetched()) {
     super(400, message);
     this.origin = url.origin;
   }
@@ -132,10 +133,10 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarge
   try {
     u = new URL(rawUrl);
   } catch {
-    throw new DomainError(400, 'Invalid URL');
+    throw new DomainError(400, m.invalid_url());
   }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') {
-    throw new DomainError(400, 'Only http:// and https:// URLs are supported');
+    throw new DomainError(400, m.only_http_and_https_urls_are_supported());
   }
   const hostname = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local')) {
@@ -153,7 +154,7 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarge
   try {
     const records = await dns.lookup(hostname, { all: true });
     if (records.length === 0 || records.some((r) => isPrivateIp(r.address))) {
-      throw new PrivateAddressError(u, 'URL resolves to a private or unreachable address');
+      throw new PrivateAddressError(u, m.url_resolves_to_a_private_or_unreachable());
     }
     const first = records[0];
     return {
@@ -163,7 +164,7 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarge
     };
   } catch (err) {
     if (err instanceof DomainError) throw err;
-    throw new DomainError(502, `Could not resolve hostname: ${hostname}`);
+    throw new DomainError(502, m.could_not_resolve_hostname_hostname({ hostname }));
   }
 }
 
@@ -435,7 +436,7 @@ async function fetchWithSafeRedirects(
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
-      throw new DomainError(502, 'Could not fetch URL: Request timed out');
+      throw new DomainError(502, m.could_not_fetch_url_request_timed_out());
     }
 
     let page: FetchedPage;
@@ -445,8 +446,8 @@ async function fetchWithSafeRedirects(
       try {
         page = await pinnedRequest(target, headers, deadline);
       } catch (err) {
-        const reason = err instanceof Error ? err.message : 'Connection failed';
-        throw new DomainError(502, `Could not fetch URL: ${reason}`);
+        const reason = err instanceof Error ? err.message : m.connection_failed();
+        throw new DomainError(502, m.could_not_fetch_url_reason({ reason }));
       }
     } else {
       if (!skipDnsCheck) {
@@ -463,8 +464,8 @@ async function fetchWithSafeRedirects(
         });
       } catch (err) {
         clearTimeout(timer);
-        const reason = err instanceof Error ? err.message : 'Connection failed';
-        throw new DomainError(502, `Could not fetch URL: ${reason}`);
+        const reason = err instanceof Error ? err.message : m.connection_failed();
+        throw new DomainError(502, m.could_not_fetch_url_reason({ reason }));
       }
 
       page = {
@@ -503,16 +504,16 @@ async function fetchWithSafeRedirects(
 
     if (page.status >= 300 && page.status < 400 && page.location) {
       if (hop === MAX_REDIRECT_HOPS) {
-        throw new DomainError(502, 'Too many redirects');
+        throw new DomainError(502, m.too_many_redirects());
       }
       let nextUrl: URL;
       try {
         nextUrl = new URL(page.location, currentUrl);
       } catch {
-        throw new DomainError(502, 'Invalid redirect location');
+        throw new DomainError(502, m.invalid_redirect_location());
       }
       if (nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') {
-        throw new DomainError(400, 'Redirect to non-HTTP(S) URL is not allowed');
+        throw new DomainError(400, m.redirect_to_non_http_s_url_is());
       }
       currentUrl = nextUrl.toString();
       continue;
@@ -521,7 +522,7 @@ async function fetchWithSafeRedirects(
     return page;
   }
 
-  throw new DomainError(502, 'Too many redirects');
+  throw new DomainError(502, m.too_many_redirects());
 }
 
 export async function fetchBuiltinPreview(
@@ -553,7 +554,7 @@ export async function fetchBuiltinPreview(
           title:
             typeof data.title === 'string' && data.title.trim()
               ? data.title.trim().slice(0, 200)
-              : 'YouTube Video',
+              : m.youtube_video(),
           description:
             typeof data.author_name === 'string' && data.author_name.trim()
               ? data.author_name.trim()
@@ -589,7 +590,7 @@ export async function fetchBuiltinPreview(
           title:
             typeof data.title === 'string' && data.title.trim()
               ? data.title.trim().slice(0, 200)
-              : 'Vimeo Video',
+              : m.vimeo_video(),
           description:
             typeof data.description === 'string'
               ? data.description.trim().slice(0, 10000)
@@ -613,10 +614,10 @@ export async function fetchBuiltinPreview(
     if (page.status === 401 || page.status === 403 || page.status === 429) {
       throw new DomainError(
         502,
-        `Target site blocked automated preview fetch (HTTP ${page.status}). You can add the link manually instead.`,
+        m.target_site_blocked_automated_preview_fetch_http({ status: page.status }),
       );
     }
-    throw new DomainError(502, `Target site responded with HTTP ${page.status}`);
+    throw new DomainError(502, m.target_site_responded_with_http_status({ status: page.status }));
   }
 
   if (
@@ -644,8 +645,8 @@ export async function fetchBuiltinPreview(
     const body = await page.readBody({ maxBytes: MAX_HTML_BYTES, stopAfterHead: true });
     html = decodeHtml(body, page.contentType);
   } catch (err) {
-    const reason = err instanceof Error ? err.message : 'Connection failed';
-    throw new DomainError(502, `Could not fetch URL: ${reason}`);
+    const reason = err instanceof Error ? err.message : m.connection_failed();
+    throw new DomainError(502, m.could_not_fetch_url_reason({ reason }));
   }
   return parseOpenGraphHtml(page.url || targetUrl, html);
 }
@@ -670,11 +671,11 @@ export async function fetchRemoteImage(
 ): Promise<Buffer> {
   const page = await fetchWithSafeRedirects(imageUrl, IMAGE_REQUEST_HEADERS, fetchFn, skipDnsCheck);
   if (page.status < 200 || page.status >= 300) {
-    throw new DomainError(502, `Image server responded with HTTP ${page.status}`);
+    throw new DomainError(502, m.image_server_responded_with_http_status({ status: page.status }));
   }
   const body = await page.readBody({ maxBytes: MAX_IMAGE_BYTES + 1 });
   if (body.byteLength > MAX_IMAGE_BYTES) {
-    throw new DomainError(502, 'Image is larger than 5 MB');
+    throw new DomainError(502, m.image_is_larger_than_5_mb());
   }
   return body;
 }
@@ -683,7 +684,7 @@ export async function fetchRemoteImage(
 export async function fetchPageHead(pageUrl: string): Promise<{ url: string; html: string }> {
   const page = await fetchWithSafeRedirects(pageUrl, HTML_REQUEST_HEADERS, fetch, false);
   if (page.status < 200 || page.status >= 300) {
-    throw new DomainError(502, `Target site responded with HTTP ${page.status}`);
+    throw new DomainError(502, m.target_site_responded_with_http_status({ status: page.status }));
   }
   const body = await page.readBody({ maxBytes: MAX_HTML_BYTES, stopAfterHead: true });
   return { url: page.url || pageUrl, html: decodeHtml(body, page.contentType) };

@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Eye, EyeOff } from '@lucide/svelte';
 
   let {
     id,
-    label = 'Password',
+    label = m.password(),
     value = $bindable(),
   }: { id: string; label?: string; value: string } = $props();
 
@@ -23,14 +24,14 @@
       minlength="8"
       maxlength="256"
       bind:value
-      placeholder="At least 8 characters"
+      placeholder={m.at_least_8_characters()}
       class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] py-2 pr-10 pl-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
     />
     <button
       type="button"
       onclick={() => (visible = !visible)}
-      aria-label={visible ? 'Hide password' : 'Show password'}
-      title={visible ? 'Hide password' : 'Show password'}
+      aria-label={visible ? m.hide_password() : m.show_password()}
+      title={visible ? m.hide_password() : m.show_password()}
       class="absolute inset-y-0 right-0 inline-flex w-10 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
     >
       {#if visible}

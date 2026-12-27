@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Plus } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { LABEL_COLORS, type LabelColor } from '#lib/label-colors.js';
@@ -26,7 +27,7 @@
       name = '';
       color = LABEL_COLORS[(LABEL_COLORS.indexOf(color) + 1) % LABEL_COLORS.length];
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to create label';
+      error = err instanceof Error ? err.message : m.failed_to_create_label();
     } finally {
       busy = false;
     }
@@ -38,8 +39,8 @@
     type="text"
     bind:value={name}
     maxlength="40"
-    placeholder="New label…"
-    aria-label="New label name"
+    placeholder={m.new_label()}
+    aria-label={m.new_label_name()}
     onkeydown={(e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -48,7 +49,7 @@
     }}
     class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
   />
-  <LabelColorSelect bind:value={color} label="New label color" />
+  <LabelColorSelect bind:value={color} label={m.new_label_color()} />
   <button
     type="button"
     onclick={create}
@@ -56,7 +57,7 @@
     class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
   >
     <Plus class="h-3 w-3" aria-hidden="true" />
-    Add
+    {m.add()}
   </button>
 </div>
 {#if error}

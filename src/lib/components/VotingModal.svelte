@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { ThumbsUp } from '@lucide/svelte';
   import type { BoardVoting } from '#lib/types.js';
   import { MAX_VOTES } from '#lib/voting.js';
@@ -47,7 +48,7 @@
       await onSave({ enabled, limit: limited ? limit : null, stackable: limited && stackable });
       onClose();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to save';
+      error = err instanceof Error ? err.message : m.failed_to_save();
     }
     saving = false;
   }
@@ -58,7 +59,7 @@
   const checkboxClass = 'h-3.5 w-3.5 shrink-0 rounded border-[var(--border)]';
 </script>
 
-<Modal {open} title="Voting" {onClose}>
+<Modal {open} title={m.voting()} {onClose}>
   {#snippet icon()}<ThumbsUp class="h-4 w-4" />{/snippet}
   <form onsubmit={submit}>
     <div class="space-y-4 px-6 py-5">
@@ -70,11 +71,10 @@
             aria-describedby={`${uid}-enabled`}
             class={checkboxClass}
           />
-          Allow votes on this board
+          {m.allow_votes_on_this_board()}
         </label>
         <p id={`${uid}-enabled`} class={hintClass}>
-          Everyone who can open the board can vote for the cards and links on it, and can see who
-          voted. Boards inside it have their own settings.
+          {m.everyone_who_can_open_the_board_can()}
         </p>
       </div>
 
@@ -87,17 +87,17 @@
               aria-describedby={`${uid}-limited`}
               class={checkboxClass}
             />
-            Limit the votes of each person
+            {m.limit_the_votes_of_each_person()}
           </label>
           <p id={`${uid}-limited`} class={hintClass}>
-            Votes on archived entries do not count. If you lower the limit, existing votes stay.
+            {m.votes_on_archived_entries_do_not_count()}
           </p>
         </div>
         {#if limited}
           <div class="space-y-4 pl-5.5">
             <div class="flex items-center gap-2">
               <label for={`${uid}-limit`} class="text-sm text-[var(--text-primary)]">
-                Votes for each person
+                {m.votes_for_each_person()}
               </label>
               <input
                 id={`${uid}-limit`}
@@ -119,10 +119,10 @@
                   aria-describedby={`${uid}-stackable`}
                   class={checkboxClass}
                 />
-                Allow several votes for one entry
+                {m.allow_several_votes_for_one_entry()}
               </label>
               <p id={`${uid}-stackable`} class={hintClass}>
-                For example two votes for one card, and one for each of three others.
+                {m.for_example_two_votes_for_one_card()}
               </p>
             </div>
           </div>
@@ -143,7 +143,7 @@
           onclick={onReset}
           class="cursor-pointer rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
         >
-          Remove all votes
+          {m.remove_all_votes()}
         </button>
       {/if}
       <div class="ml-auto flex gap-2">
@@ -152,14 +152,14 @@
           onclick={onClose}
           class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
         >
-          Cancel
+          {m.cancel()}
         </button>
         <button
           type="submit"
           disabled={saving}
           class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
         >
-          Save
+          {m.save()}
         </button>
       </div>
     </div>

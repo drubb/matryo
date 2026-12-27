@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { z } from 'zod';
 import { LABEL_COLORS, type LabelColor } from './label-colors.js';
 import { MAX_VOTES } from './voting.js';
@@ -471,17 +472,24 @@ const withoutHiddenCharacters = (val: string) => !/\p{C}/u.test(val);
 const newUsernameSchema = z
   .string()
   .trim()
-  .min(2, 'Username must be at least 2 characters')
+  .min(2, { error: () => m.username_is_too_short() })
   .max(64)
-  .refine(withoutHiddenCharacters, 'Username contains characters that are not allowed');
+  .refine(withoutHiddenCharacters, {
+    error: () => m.username_contains_characters_that_are_not_allowed(),
+  });
 
 const displayNameSchema = z
   .string()
   .trim()
-  .max(80, 'Display name must be at most 80 characters')
-  .refine(withoutHiddenCharacters, 'Display name contains characters that are not allowed');
+  .max(80, { error: () => m.display_name_must_be_at_most_80() })
+  .refine(withoutHiddenCharacters, {
+    error: () => m.display_name_contains_characters_that_are_not(),
+  });
 
-const newPasswordSchema = z.string().min(8, 'Password must be at least 8 characters').max(256);
+const newPasswordSchema = z
+  .string()
+  .min(8, { error: () => m.password_must_be_at_least_8_characters() })
+  .max(256);
 
 const linkTokenSchema = z.string().min(1).max(128);
 
@@ -505,7 +513,7 @@ export const createInviteSchema = z.object({
 export const updateUserSchema = z
   .object({ role: z.enum(USER_ROLES).optional(), disabled: z.boolean().optional() })
   .refine((val) => val.role !== undefined || val.disabled !== undefined, {
-    message: 'Nothing to update',
+    error: () => m.nothing_to_update(),
   });
 
 export const setMemberSchema = z.object({ role: z.enum(MEMBER_ROLES) });
@@ -513,22 +521,36 @@ export const setMemberSchema = z.object({ role: z.enum(MEMBER_ROLES) });
 export const setupSchema = z.object({
   username: newUsernameSchema,
   password: newPasswordSchema,
-  setupCode: z.string().trim().min(1, 'Setup code is required').max(64),
+  setupCode: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.setup_code_is_required() })
+    .max(64),
 });
 
 export const loginSchema = z.object({
-  username: z.string().trim().min(1, 'Username is required').max(64),
-  password: z.string().min(1, 'Password is required').max(256),
+  username: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.username_is_required() })
+    .max(64),
+  password: z
+    .string()
+    .min(1, { error: () => m.password_is_required() })
+    .max(256),
 });
 
 export const updateAccountSchema = z
   .object({
-    currentPassword: z.string().min(1, 'Current password is required').max(256),
+    currentPassword: z
+      .string()
+      .min(1, { error: () => m.current_password_is_required() })
+      .max(256),
     username: newUsernameSchema.optional(),
     displayName: displayNameSchema.optional(),
     newPassword: z
       .string()
-      .min(8, 'New password must be at least 8 characters')
+      .min(8, { error: () => m.new_password_is_too_short() })
       .max(256)
       .optional(),
     revokeApiTokens: z.boolean().optional(),
@@ -536,38 +558,57 @@ export const updateAccountSchema = z
   .refine(
     (val) =>
       val.username !== undefined || val.displayName !== undefined || val.newPassword !== undefined,
-    { message: 'Enter a new username, display name or password' },
+    { error: () => m.enter_a_new_username_display_name_or() },
   );
 
 export const createApiTokenSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(60),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.name_is_required() })
+    .max(60),
   scope: z.enum(API_TOKEN_SCOPES),
   /** The moment the token stops working. The browser knows when the chosen day ends. */
   expiresAt: z.iso
-    .datetime('Enter a valid expiry date')
-    .refine((val) => new Date(val).getTime() > Date.now(), 'The expiry date has already passed')
+    .datetime({ error: () => m.enter_a_valid_expiry_date() })
+    .refine((val) => new Date(val).getTime() > Date.now(), {
+      error: () => m.the_expiry_date_has_already_passed(),
+    })
     .nullable()
     .default(null),
 });
 
 export const createColumnSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required').max(120),
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.title_is_required() })
+    .max(120),
 });
 
 export const updateColumnSchema = z
   .object({
-    title: z.string().trim().min(1, 'Title is required').max(120).optional(),
+    title: z
+      .string()
+      .trim()
+      .min(1, { error: () => m.title_is_required() })
+      .max(120)
+      .optional(),
     position: z.number().int().min(0).optional(),
     isFavorite: z.boolean().optional(),
   })
   .refine(
     (val) => val.title !== undefined || val.position !== undefined || val.isFavorite !== undefined,
-    { message: 'Nothing to update' },
+    { error: () => m.nothing_to_update() },
   );
 
 export const createTemplateSchema = z.object({
-  boardId: z.string().min(1, 'Board ID is required'),
-  name: z.string().trim().min(1, 'Template name is required').max(120),
+  boardId: z.string().min(1, { error: () => m.board_id_is_required() }),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.template_name_is_required() })
+    .max(120),
   description: z.string().max(1000).default(''),
   /** Whether the entries of the board become part of the template, and not only its columns. */
   includeEntries: z.boolean().default(false),
@@ -579,15 +620,18 @@ export const updateTemplateSchema = z.object({ isShared: z.boolean() });
 export const httpUrlSchema = z
   .string()
   .trim()
-  .url('Enter a valid URL starting with http:// or https://')
-  .refine((val) => {
-    try {
-      const u = new URL(val);
-      return u.protocol === 'http:' || u.protocol === 'https:';
-    } catch {
-      return false;
-    }
-  }, 'Only http:// and https:// URLs are supported');
+  .url({ error: () => m.enter_a_valid_url_starting_with_http() })
+  .refine(
+    (val) => {
+      try {
+        const u = new URL(val);
+        return u.protocol === 'http:' || u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { error: () => m.only_http_and_https_urls_are_supported() },
+  );
 
 function isTimeZone(value: string): boolean {
   try {
@@ -608,7 +652,11 @@ export const updateSettingsSchema = z.object({
   reminders: z.boolean().optional(),
   reminderDays: z.number().int().min(0).max(14).optional(),
   reminderHour: z.number().int().min(0).max(23).optional(),
-  timeZone: z.string().max(64).refine(isTimeZone, 'Unknown time zone').nullish(),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isTimeZone, { error: () => m.unknown_time_zone() })
+    .nullish(),
 });
 
 const base64UrlSchema = z
@@ -660,16 +708,15 @@ export function isAllowedEmbedUrl(val: string): boolean {
   }
 }
 
-const embedUrlSchema = httpUrlSchema.refine(
-  isAllowedEmbedUrl,
-  'Only YouTube and Vimeo embed URLs are supported',
-);
+const embedUrlSchema = httpUrlSchema.refine(isAllowedEmbedUrl, {
+  error: () => m.only_youtube_and_vimeo_embed_urls_are(),
+});
 
 const LOCAL_UPLOAD_RE = /^\/api\/uploads\/[0-9a-f-]{36}\.(?:png|jpg|webp|gif|avif)$/i;
 
 /** Preview images are remote URLs until the server has cached them under /api/uploads. */
 export const previewImageSchema = z.union([z.string().regex(LOCAL_UPLOAD_RE), httpUrlSchema], {
-  error: 'Enter a valid image URL',
+  error: () => m.enter_a_valid_image_url(),
 });
 
 export function isValidDueDate(val: string): boolean {
@@ -678,7 +725,9 @@ export function isValidDueDate(val: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(val);
 }
 
-export const dueDateSchema = z.string().refine(isValidDueDate, 'Enter a valid due date');
+export const dueDateSchema = z
+  .string()
+  .refine(isValidDueDate, { error: () => m.enter_a_valid_due_date() });
 
 export const searchSchema = z.object({
   q: z.string().default(''),
@@ -690,7 +739,11 @@ export const searchSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
-const labelNameSchema = z.string().trim().min(1, 'Label name is required').max(40);
+const labelNameSchema = z
+  .string()
+  .trim()
+  .min(1, { error: () => m.label_name_is_required() })
+  .max(40);
 
 export const createLabelSchema = z.object({
   name: labelNameSchema,
@@ -700,7 +753,7 @@ export const createLabelSchema = z.object({
 export const updateLabelSchema = z
   .object({ name: labelNameSchema.optional(), color: z.enum(LABEL_COLORS).optional() })
   .refine((val) => val.name !== undefined || val.color !== undefined, {
-    message: 'Nothing to update',
+    error: () => m.nothing_to_update(),
   });
 
 export const votingSchema = z
@@ -710,14 +763,18 @@ export const votingSchema = z
     stackable: z.boolean(),
   })
   .refine((v) => !v.stackable || v.limit !== null, {
-    message: 'Several votes for one entry need a limit',
+    error: () => m.several_votes_for_one_entry_need_a(),
   });
 
 export const setVotesSchema = z.object({ count: z.number().int().min(0).max(MAX_VOTES) });
 
 export const createEntrySchema = z.object({
   type: z.enum(['card', 'board', 'link', 'collection']),
-  title: z.string().trim().min(1, 'Title is required').max(200),
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.title_is_required() })
+    .max(200),
   description: z.string().max(50000).default(''),
   templateId: z.string().min(1).nullable().optional(),
   url: httpUrlSchema.nullable().optional(),
@@ -728,7 +785,12 @@ export const createEntrySchema = z.object({
 
 export const updateEntrySchema = z
   .object({
-    title: z.string().trim().min(1, 'Title is required').max(200).optional(),
+    title: z
+      .string()
+      .trim()
+      .min(1, { error: () => m.title_is_required() })
+      .max(200)
+      .optional(),
     description: z.string().max(50000).optional(),
     columnId: z.string().min(1).optional(),
     position: z.number().int().min(0).optional(),
@@ -752,7 +814,7 @@ export const updateEntrySchema = z
       Object.entries(val).some(
         ([k, v]) => k !== 'expectedRevision' && k !== 'transferOwnership' && v !== undefined,
       ),
-    { message: 'Nothing to update' },
+    { error: () => m.nothing_to_update() },
   );
 
 const importEntrySchema = z.object({
@@ -821,7 +883,7 @@ export const bulkSchema = z.discriminatedUnion('action', [
       transferOwnership: z.boolean().optional(),
     })
     .refine((val) => (val.columnId === undefined) !== (val.targetBoardId === undefined), {
-      message: 'Choose either a column or a board',
+      error: () => m.choose_either_a_column_or_a_board(),
     }),
   z.object({
     action: z.literal('label'),
@@ -845,8 +907,8 @@ export const commentSchema = z.object({
   body: z
     .string()
     .trim()
-    .min(1, 'Write something first')
-    .max(5000, 'Comments can have up to 5000 characters'),
+    .min(1, { error: () => m.write_something_first() })
+    .max(5000, { error: () => m.comments_can_have_up_to_5000_characters() }),
 });
 
 export type CreateEntryPayload = z.input<typeof createEntrySchema>;

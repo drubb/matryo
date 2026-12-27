@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Keyboard } from '@lucide/svelte';
   import Modal from './Modal.svelte';
 
@@ -21,31 +22,34 @@
     isSingleKey?: boolean;
     items: Array<{ keys: string[]; text: string }>;
   }> = [
-    { title: 'Everywhere', items: [{ keys: ['Ctrl + K', 'Cmd + K'], text: 'Search' }] },
+    { title: m.everywhere(), items: [{ keys: [m.ctrl_k(), 'Cmd + K'], text: m.search() }] },
     {
-      title: 'Single keys',
+      title: m.single_keys(),
       isSingleKey: true,
       items: [
-        { keys: ['/'], text: 'Search' },
-        { keys: ['N'], text: 'Add an entry to the current column, or to the first one' },
-        { keys: ['F'], text: 'Filter the board' },
-        { keys: ['X'], text: 'Select the current entry, and more of them. Esc ends this.' },
-        { keys: ['?'], text: 'Show this list' },
+        { keys: ['/'], text: m.search() },
+        { keys: ['N'], text: m.add_an_entry_to_the_current_column() },
+        { keys: ['F'], text: m.filter_the_board() },
+        { keys: ['X'], text: m.select_the_current_entry_and_more_of() },
+        { keys: ['?'], text: m.show_this_list() },
       ],
     },
     {
-      title: 'On a drag handle',
+      title: m.on_a_drag_handle(),
       items: [
-        { keys: ['Enter', 'Space'], text: 'Grab, and drop again' },
-        { keys: ['←', '↑', '↓', '→'], text: 'Move' },
-        { keys: ['Esc'], text: 'Cancel' },
+        { keys: ['Enter', m.space()], text: m.grab_and_drop_again() },
+        { keys: ['←', '↑', '↓', '→'], text: m.move() },
+        { keys: [m.esc()], text: m.cancel() },
       ],
     },
     {
-      title: 'In text fields',
+      title: m.in_text_fields(),
       items: [
-        { keys: ['Ctrl + ]', 'Ctrl + ['], text: 'Indent or outdent in the Markdown editor' },
-        { keys: ['Ctrl + Enter'], text: 'Send a comment' },
+        {
+          keys: [m.shortcut_indent(), m.shortcut_outdent()],
+          text: m.indent_or_outdent_in_the_markdown_editor(),
+        },
+        { keys: [m.ctrl_enter()], text: m.send_a_comment() },
       ],
     },
   ];
@@ -57,7 +61,7 @@
   }
 </script>
 
-<Modal {open} title="Keyboard shortcuts" {onClose}>
+<Modal {open} title={m.keyboard_shortcuts()} {onClose}>
   {#snippet icon()}<Keyboard class="h-4 w-4" />{/snippet}
 
   <div
@@ -76,7 +80,7 @@
               onchange={toggle}
               class="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
             />
-            Use single keys as shortcuts. Turn this off if you use speech input.
+            {m.use_single_keys_as_shortcuts_turn_this()}
           </label>
         {/if}
         <dl class="mt-2 space-y-1.5">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import {
     Columns3,
     FileText,
@@ -129,7 +130,7 @@
       return true;
     } catch (err) {
       if (requestedUrl === linkUrl.trim()) {
-        previewError = err instanceof Error ? err.message : 'Failed to fetch link preview';
+        previewError = err instanceof Error ? err.message : m.failed_to_fetch_link_preview();
         previewAttemptFailed = true;
       }
       return false;
@@ -248,12 +249,12 @@
   <button
     type="button"
     onclick={startOpen}
-    title="Add entry"
+    title={m.add_entry()}
     data-new-entry
     class="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card)]/70 hover:text-[var(--text-primary)]"
   >
     <Plus class="h-4 w-4" />
-    Add entry
+    {m.add_entry()}
   </button>
 {:else}
   <form
@@ -263,20 +264,20 @@
     <div
       class="grid grid-cols-2 gap-1 rounded-lg bg-[var(--bg-muted)] p-0.5"
       role="group"
-      aria-label="Entry type"
+      aria-label={m.entry_type()}
     >
       <button
         type="button"
         onclick={() => (type = 'card')}
         aria-pressed={type === 'card'}
-        title="Card"
+        title={m.card()}
         class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-xs font-medium transition-colors {type ===
         'card'
           ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
       >
         <FileText class="h-3 w-3" />
-        Card
+        {m.card()}
       </button>
       <button
         type="button"
@@ -287,40 +288,40 @@
           }
         }}
         aria-pressed={type === 'board'}
-        title="Board"
+        title={m.board()}
         class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-xs font-medium transition-colors {type ===
         'board'
           ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
       >
         <Columns3 class="h-3 w-3" />
-        Board
+        {m.board()}
       </button>
       <button
         type="button"
         onclick={() => (type = 'collection')}
         aria-pressed={type === 'collection'}
-        title="Collection"
+        title={m.collection()}
         class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-xs font-medium transition-colors {type ===
         'collection'
           ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
       >
         <LayoutGrid class="h-3 w-3" />
-        Collection
+        {m.collection()}
       </button>
       <button
         type="button"
         onclick={() => (type = 'link')}
         aria-pressed={type === 'link'}
-        title="Link"
+        title={m.link()}
         class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-xs font-medium transition-colors {type ===
         'link'
           ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
       >
         <Link2 class="h-3 w-3" />
-        Link
+        {m.link()}
       </button>
     </div>
 
@@ -328,10 +329,10 @@
       <div>
         <select
           bind:value={selectedTemplateId}
-          aria-label="Board template"
+          aria-label={m.board_template()}
           class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent)]"
         >
-          <option value="">Empty board (no columns)</option>
+          <option value="">{m.empty_board_no_columns()}</option>
           <TemplateOptions {templates} />
         </select>
         {#if selectedTemplate && selectedTemplate.columns.length > 0}
@@ -349,7 +350,7 @@
           bind:value={linkUrl}
           type="url"
           required
-          aria-label="Link URL"
+          aria-label={m.link_url()}
           placeholder="https://…"
           onkeydown={(e) => {
             if (e.key === 'Escape') cancel();
@@ -361,8 +362,8 @@
           type="button"
           onclick={fetchPreview}
           disabled={fetchingPreview || !linkUrl.trim()}
-          title="Fetch link preview"
-          aria-label="Fetch link preview"
+          title={m.fetch_link_preview()}
+          aria-label={m.fetch_link_preview()}
           class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
         >
           {#if fetchingPreview}
@@ -375,14 +376,14 @@
 
       <label
         class="inline-flex cursor-pointer items-center gap-1.5 px-0.5 text-xs text-[var(--text-secondary)]"
-        title="Strips known tracking parameters (utm_*, fbclid, gclid, etc.) while keeping functional parameters like ?id=... or ?v=..."
+        title={m.strips_known_tracking_parameters_utm_fbclid_gclid()}
       >
         <input
           type="checkbox"
           bind:checked={removeQueryParams}
           class="h-3.5 w-3.5 rounded border-[var(--border)]"
         />
-        Remove tracking parameters
+        {m.remove_tracking_parameters()}
       </label>
 
       {#if duplicates.length > 0}
@@ -390,7 +391,7 @@
           role="status"
           class="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-muted)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
         >
-          <p class="font-medium">You already saved this link:</p>
+          <p class="font-medium">{m.you_already_saved_this_link()}</p>
           <ul class="mt-1 space-y-0.5">
             {#each duplicates.slice(0, 3) as match (match.id)}
               <li class="truncate">
@@ -405,7 +406,7 @@
             {/each}
           </ul>
           {#if duplicates.length > 3}
-            <p class="mt-0.5">and {duplicates.length - 3} more</p>
+            <p class="mt-0.5">{m.and_count_more({ count: duplicates.length - 3 })}</p>
           {/if}
         </div>
       {/if}
@@ -431,7 +432,7 @@
             onclick={saveLinkWithoutPreview}
             class="cursor-pointer font-semibold underline hover:opacity-80"
           >
-            Add link without preview
+            {m.add_link_without_preview()}
           </button>
         </div>
       {/if}
@@ -444,14 +445,14 @@
       type="text"
       required={type !== 'link'}
       maxlength="200"
-      aria-label="Entry title"
+      aria-label={m.entry_title()}
       placeholder={type === 'board'
-        ? 'Board title…'
+        ? m.board_title_placeholder()
         : type === 'collection'
-          ? 'Collection title…'
+          ? m.collection_title()
           : type === 'link'
-            ? 'Title (auto-fetched from URL)…'
-            : 'Card title…'}
+            ? m.title_auto_fetched_from_url()
+            : m.card_title()}
       onkeydown={(e) => {
         if (e.key === 'Escape') cancel();
       }}
@@ -462,8 +463,8 @@
       bind:value={description}
       rows="2"
       maxlength="10000"
-      aria-label="Optional description"
-      placeholder="Optional description…"
+      aria-label={m.optional_description()}
+      placeholder={m.optional_description_placeholder()}
       onkeydown={(e) => {
         if (e.key === 'Escape') cancel();
       }}
@@ -477,22 +478,22 @@
         class="flex-1 cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
       >
         {#if submitting}
-          {type === 'link' ? 'Fetching & adding…' : 'Adding…'}
+          {type === 'link' ? m.fetching_adding() : m.adding()}
         {:else}
           {type === 'board'
-            ? 'Add Board'
+            ? m.add_board()
             : type === 'collection'
-              ? 'Add Collection'
+              ? m.add_collection()
               : type === 'link'
-                ? 'Add Link'
-                : 'Add Card'}
+                ? m.add_link()
+                : m.add_card()}
         {/if}
       </button>
       <button
         type="button"
         onclick={cancel}
-        aria-label="Cancel"
-        title="Cancel"
+        aria-label={m.cancel()}
+        title={m.cancel()}
         class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
       >
         <X class="h-4 w-4" />

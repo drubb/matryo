@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import type { Snippet } from 'svelte';
   import { X } from '@lucide/svelte';
   import { attachLightDismissFallback } from '#lib/dialog.js';
@@ -53,8 +54,8 @@
     <button
       type="button"
       onclick={() => dialogEl?.close()}
-      aria-label="Close dialog"
-      title="Close dialog"
+      aria-label={m.close_dialog()}
+      title={m.close_dialog()}
       class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
     >
       <X class="h-4 w-4" />

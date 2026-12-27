@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { EntryType, TrashItem } from '#lib/types.js';
@@ -324,7 +325,7 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
   const item = db
     .prepare('SELECT * FROM trash WHERE id = ? AND (user_id = ? OR deleted_by = ?)')
     .get(trashId, actor.id, actor.id) as RawTrashRow | undefined;
-  if (!item) throw new DomainError(404, 'This item is no longer in the trash');
+  if (!item) throw new DomainError(404, m.this_item_is_no_longer_in_the());
   const ownerRow = db.prepare('SELECT root_board_id FROM users WHERE id = ?').get(item.user_id) as {
     root_board_id: string;
   };
@@ -337,7 +338,7 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
     payload.entries.some((e) => entryExists.get(e.id)) ||
     payload.columns.some((c) => columnExists.get(c.id))
   ) {
-    throw new DomainError(409, `"${item.title}" already exists in the workspace`);
+    throw new DomainError(409, m.title_already_exists_in_the_workspace({ title: item.title }));
   }
 
   // Entries and columns reference each other, so check foreign keys at commit instead.
@@ -371,7 +372,7 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
     const columnId =
       originColumn?.id ?? firstColumnOf(db, originBoardId) ?? firstColumnOf(db, owner.rootBoardId);
     if (!columnId) {
-      throw new DomainError(400, 'Add a column to Home before restoring this item');
+      throw new DomainError(400, m.add_a_column_to_home_before_restoring());
     }
     boardId = (
       db.prepare('SELECT board_id FROM columns WHERE id = ?').get(columnId) as {
@@ -389,7 +390,7 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
   }
 
   if (!canAccess(db, actor, boardId, 'editor')) {
-    throw new DomainError(403, 'Only the owner of the board can restore this item now');
+    throw new DomainError(403, m.only_the_owner_of_the_board_can());
   }
 
   for (const row of payload.columns) insertRow(db, 'columns', row);
@@ -405,8 +406,8 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
     `INSERT INTO board_members (board_id, user_id, role, created_at)
      SELECT ?, id, ?, ? FROM users WHERE id = ? AND id != ?`,
   );
-  for (const m of payload.boardMembers ?? []) {
-    insertMember.run(m.board_id, m.role, m.created_at, m.user_id, owner.id);
+  for (const member of payload.boardMembers ?? []) {
+    insertMember.run(member.board_id, member.role, member.created_at, member.user_id, owner.id);
   }
 
   for (const a of payload.assignees ?? []) {
@@ -470,7 +471,7 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
 export function deleteTrashItem(db: DatabaseSync, actor: Actor, trashId: string): void {
   const res = db.prepare('DELETE FROM trash WHERE id = ? AND user_id = ?').run(trashId, actor.id);
   if (Number(res.changes) === 0) {
-    throw new DomainError(404, 'This item is no longer in the trash');
+    throw new DomainError(404, m.this_item_is_no_longer_in_the());
   }
 }
 

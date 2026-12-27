@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { personName } from '#lib/people.js';
 import type { EntryType, InboxItem, InboxKind } from '#lib/types.js';
@@ -196,7 +197,7 @@ function mapItem(db: DatabaseSync, actor: Actor, row: InboxRow): InboxItem {
     dueDate: row.due_date,
     person:
       row.username === null
-        ? 'Deleted account'
+        ? m.deleted_account()
         : personName({ username: row.username, displayName: row.display_name }),
     entry: {
       id: toApiId(actor, row.entry_id),

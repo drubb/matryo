@@ -1,3 +1,6 @@
+import { m } from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
+
 export type DueState = 'overdue' | 'today' | 'soon' | 'later';
 
 const SOON_DAYS = 7;
@@ -24,10 +27,30 @@ export function getDueState(dueDate: string, now = new Date()): DueState {
 export type DueFilter = 'any' | 'overdue' | 'week' | 'none';
 
 export const DUE_FILTERS: Array<{ value: DueFilter; label: string }> = [
-  { value: 'any', label: 'Any due date' },
-  { value: 'overdue', label: 'Overdue' },
-  { value: 'week', label: 'Due within 7 days' },
-  { value: 'none', label: 'No due date' },
+  {
+    value: 'any',
+    get label() {
+      return m.any_due_date();
+    },
+  },
+  {
+    value: 'overdue',
+    get label() {
+      return m.overdue();
+    },
+  },
+  {
+    value: 'week',
+    get label() {
+      return m.due_within_7_days();
+    },
+  },
+  {
+    value: 'none',
+    get label() {
+      return m.no_due_date();
+    },
+  },
 ];
 
 /** Turns a filter into calendar dates for the server, which does not know the local time zone. */
@@ -43,7 +66,7 @@ export function dueFilterRange(
 
 export function formatDueDate(dueDate: string, now = new Date()): string {
   const [year, month, day] = dueDate.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString('en', {
+  return new Date(year, month - 1, day).toLocaleDateString(getLocale(), {
     month: 'short',
     day: 'numeric',
     ...(year === now.getFullYear() ? {} : { year: 'numeric' }),

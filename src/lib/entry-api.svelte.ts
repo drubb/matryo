@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { ApiError, apiRequest, CancelledError } from './api.js';
 import type { BulkPayload, EntrySummary, UpdateEntryPayload } from './types.js';
 
@@ -36,7 +37,7 @@ async function sendWithTransfer<T>(send: (extra: { transferOwnership?: true }) =
     return await send({});
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 428) throw err;
-    if (!(await transferPrompt.ask(err.message))) throw new CancelledError('Nothing was changed');
+    if (!(await transferPrompt.ask(err.message))) throw new CancelledError(m.nothing_was_changed());
     return send({ transferOwnership: true });
   }
 }

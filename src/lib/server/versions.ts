@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { personName } from '#lib/people.js';
 import type { EntryVersion } from '#lib/types.js';
@@ -94,7 +95,7 @@ export function listVersions(db: DatabaseSync, actor: Actor, apiEntryId: string)
     replacedAt: r.created_at,
     replacedBy:
       r.username === null
-        ? 'Deleted account'
+        ? m.deleted_account()
         : personName({ username: r.username, displayName: r.display_name }),
     tokenName: r.token_name || null,
   }));
@@ -105,7 +106,7 @@ export function deleteVersions(db: DatabaseSync, actor: Actor, apiEntryId: strin
   withTransaction(db, () => {
     const entryId = requireEntry(db, actor, apiEntryId, 'editor');
     if (!canAccess(db, actor, entryId, 'owner')) {
-      throw new DomainError(403, 'Only the owner can delete earlier versions');
+      throw new DomainError(403, m.only_the_owner_can_delete_earlier_versions());
     }
     db.prepare('DELETE FROM entry_versions WHERE entry_id = ?').run(entryId);
     syncEntryUploads(db, actor, entryId);

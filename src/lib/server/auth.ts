@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Cookies } from '@sveltejs/kit';
@@ -54,7 +55,7 @@ export function hasAnyUser(db: DatabaseSync): boolean {
 
 export class SetupAlreadyCompletedError extends Error {
   constructor() {
-    super('Account has already been created');
+    super(m.account_has_already_been_created());
     this.name = 'SetupAlreadyCompletedError';
   }
 }
@@ -216,10 +217,10 @@ export async function updateUserAccount(
   const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as
     { password_hash: string } | undefined;
   if (!row) {
-    throw new DomainError(404, 'Account not found');
+    throw new DomainError(404, m.account_not_found());
   }
   if (!(await verifyPassword(currentPassword, row.password_hash))) {
-    throw new DomainError(403, 'Current password is incorrect');
+    throw new DomainError(403, m.current_password_is_incorrect());
   }
   const nextPassword =
     patch.newPassword ?? (needsPasswordRehash(row.password_hash) ? currentPassword : undefined);
@@ -227,7 +228,7 @@ export async function updateUserAccount(
 
   return withTransaction(db, () => {
     if (nextHash && !replacePasswordHash(db, userId, row.password_hash, nextHash)) {
-      throw new DomainError(409, 'The password was changed in the meantime. Try again.');
+      throw new DomainError(409, m.the_password_was_changed_in_the_meantime());
     }
 
     if (patch.username !== undefined) {
@@ -236,7 +237,7 @@ export async function updateUserAccount(
       const taken = db
         .prepare('SELECT 1 AS hit FROM users WHERE username_key = ? AND id != ?')
         .get(key, userId);
-      if (taken) throw new DomainError(409, 'This username is already taken');
+      if (taken) throw new DomainError(409, m.this_username_is_already_taken());
       db.prepare('UPDATE users SET username = ?, username_key = ? WHERE id = ?').run(
         username,
         key,
@@ -262,7 +263,7 @@ export async function updateUserAccount(
     }
 
     const user = getActiveUser(db, userId);
-    if (!user) throw new DomainError(404, 'Account not found');
+    if (!user) throw new DomainError(404, m.account_not_found());
     return user;
   });
 }
@@ -378,7 +379,7 @@ export function createApiToken(
 
 export function revokeApiToken(db: DatabaseSync, userId: number, id: string): void {
   const res = db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?').run(id, userId);
-  if (Number(res.changes) === 0) throw new DomainError(404, 'Token not found');
+  if (Number(res.changes) === 0) throw new DomainError(404, m.token_not_found());
 }
 
 export function revokeAllApiTokens(db: DatabaseSync, userId: number): void {

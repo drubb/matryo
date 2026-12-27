@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { tick } from 'svelte';
 import type { BoardDragDrop } from './board-dnd.svelte.js';
 import type { BoardSort } from './board-sort.svelte.js';
@@ -111,7 +112,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
 
   /** Collections have a single hidden column, so its name is left out of announcements. */
   #inColumn(column: ColumnWithEntries): string {
-    return this.#state.isCollection ? '' : ` in ${column.title}`;
+    return this.#state.isCollection ? '' : m.in_column({ title: column.title });
   }
 
   #markPosition(columnIndex: number, position: number): void {
@@ -149,9 +150,16 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       return false;
     }
     this.#markPosition(0, 0);
-    const place = isCollection ? board.title : `column ${columns[0].title}`;
+    const place = isCollection ? board.title : m.column_with_title({ title: columns[0].title });
     this.#controller.announce(
-      `Ready to drop ${item.title} in ${place}${this.#sort.active ? '' : ` at position 1 of ${columns[0].entries.length + 1}`}.`,
+      this.#sort.active
+        ? m.ready_to_drop_in_place({ title: item.title, place })
+        : m.ready_to_drop_in_place_at_position({
+            title: item.title,
+            place,
+            position: 1,
+            total: columns[0].entries.length + 1,
+          }),
     );
     return true;
   };
@@ -174,7 +182,11 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     if (target === index || target < 0 || target >= columns.length) return true;
     this.#move(active, () => this.#state.moveColumnLocally(active.id, target));
     this.#controller.announce(
-      `Moved column ${active.title} to position ${target + 1} of ${columns.length}.`,
+      m.moved_column_to_position({
+        title: active.title,
+        position: target + 1,
+        count: columns.length,
+      }),
     );
     return true;
   }
@@ -199,11 +211,17 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     this.#markPosition(this.#dropColumn + columnStep, this.#dropPosition + rowStep);
     const column = columns[this.#dropColumn];
     if (this.#sort.active) {
-      this.#controller.announce(`Ready to drop ${active.title}${this.#inColumn(column)}.`);
+      this.#controller.announce(
+        m.ready_to_drop_title_in_column({ title: active.title, in_column: this.#inColumn(column) }),
+      );
       return true;
     }
     this.#controller.announce(
-      `Drop position ${this.#dropPosition + 1} of ${column.entries.length + 1}${this.#inColumn(column)}.`,
+      m.drop_position({
+        position: this.#dropPosition + 1,
+        total: column.entries.length + 1,
+        in_column: this.#inColumn(column),
+      }),
     );
     return true;
   }
@@ -221,7 +239,12 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       if (target < 0 || target >= source.column.entries.length) return true;
       this.#move(active, () => this.#state.moveEntryLocally(active.id, source.column.id, target));
       this.#controller.announce(
-        `Moved ${active.title} to position ${target + 1} of ${source.column.entries.length}${this.#inColumn(source.column)}.`,
+        m.moved_title_to_position({
+          title: active.title,
+          position: target + 1,
+          count: source.column.entries.length,
+          in_column: this.#inColumn(source.column),
+        }),
       );
       return true;
     }
@@ -239,13 +262,20 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       // At the end of the column, or where the entry came from
       const place = target.id === active.originColumnId ? active.originIndex : Infinity;
       this.#move(active, () => this.#state.moveEntryLocally(active.id, target.id, place));
-      this.#controller.announce(`Moved ${active.title} to ${target.title}.`);
+      this.#controller.announce(
+        m.moved_title_to_column({ title: active.title, column: target.title }),
+      );
       return true;
     }
     const position = Math.min(source.index, target.entries.length);
     this.#move(active, () => this.#state.moveEntryLocally(active.id, target.id, position));
     this.#controller.announce(
-      `Moved ${active.title} to ${target.title}, position ${position + 1} of ${target.entries.length + 1}.`,
+      m.moved_title_to_column_position({
+        title: active.title,
+        column: target.title,
+        position: position + 1,
+        total: target.entries.length + 1,
+      }),
     );
     return true;
   }
@@ -259,7 +289,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
         active,
         index === active.originIndex,
         index,
-        `column ${active.title}`,
+        m.column_with_title({ title: active.title }),
         () => this.#state.patchColumn(active.id, { position: index }),
       );
       return;
@@ -295,8 +325,8 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
 
   #dropped(what: string, column: ColumnWithEntries, position: number): string {
     return this.#sort.active
-      ? `Dropped ${what}${this.#inColumn(column)}.`
-      : `Dropped ${what} at position ${position + 1}.`;
+      ? m.dropped_title_in_column({ title: what, in_column: this.#inColumn(column) })
+      : m.dropped_title_at_position({ title: what, position: position + 1 });
   }
 
   async #commit(
@@ -305,7 +335,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     index: number,
     what: string,
     send: () => Promise<unknown>,
-    done = `Dropped ${what} at position ${index + 1}.`,
+    done: string = m.dropped_title_at_position({ title: what, position: index + 1 }),
   ): Promise<void> {
     const previous = this.#snapshot;
     this.#snapshot = null;
@@ -314,8 +344,11 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       focusBoardHandle(active.kind, active.id);
       this.#controller.announce(
         active.kind === 'entry' && this.#sort.active
-          ? `${active.title} stayed where it was.`
-          : `${active.title} stayed in position ${active.originIndex + 1}.`,
+          ? m.title_stayed_where_it_was({ title: active.title })
+          : m.title_stayed_in_position({
+              title: active.title,
+              position: active.originIndex + 1,
+            }),
       );
       return;
     }
@@ -330,7 +363,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
         this.#state.columns = previous;
         this.handleReload();
       }
-      toasts.showError(err, `Failed to move ${what}`);
+      toasts.showError(err, m.failed_to_move_what({ what }));
     }
   }
 

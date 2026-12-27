@@ -937,7 +937,7 @@ async function runUploadAndBrowserTests() {
       const toast = () =>
         page.waitForFunction(() =>
           [...document.querySelectorAll('[role="status"]')].some((el) =>
-            el.textContent.includes('This board is sorted (title)'),
+            el.textContent.includes('This board is sorted (Title)'),
           ),
         );
       await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });

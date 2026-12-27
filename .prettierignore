@@ -4,3 +4,5 @@ node_modules/
 data/
 backups/
 pnpm-lock.yaml
+src/lib/paraglide/
+project.inlang/cache/

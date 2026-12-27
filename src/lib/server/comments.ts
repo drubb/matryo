@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { personName } from '#lib/people.js';
@@ -28,7 +29,7 @@ function authorOf(row: CommentRow): string {
   if (row.username !== null) {
     return personName({ username: row.username, displayName: row.display_name });
   }
-  return row.author_name ? `${row.author_name} (imported)` : 'Deleted account';
+  return row.author_name ? m.name_imported({ name: row.author_name }) : m.deleted_account();
 }
 
 function mapComment(
@@ -59,7 +60,7 @@ function readComment(
   const row = db
     .prepare(`${COMMENT_SELECT} WHERE c.id = ? AND c.entry_id = ?`)
     .get(commentId, entryId) as unknown as CommentRow | undefined;
-  if (!row) throw new DomainError(404, 'Comment not found');
+  if (!row) throw new DomainError(404, m.comment_not_found());
   return mapComment(db, actor, entryId, row);
 }
 
@@ -86,7 +87,7 @@ export function addComment(
       )
       .get(entryId) as { type: EntryType; title: string; board_id: string };
     if (entry.type !== 'card' && entry.type !== 'link') {
-      throw new DomainError(400, 'Only cards and links can have comments');
+      throw new DomainError(400, m.only_cards_and_links_can_have_comments());
     }
     const id = crypto.randomUUID();
     db.prepare('INSERT INTO comments (id, entry_id, user_id, body) VALUES (?, ?, ?, ?)').run(
@@ -112,7 +113,7 @@ export function updateComment(
   return withTransaction(db, () => {
     const entryId = requireEntry(db, actor, apiEntryId, 'editor');
     if (!readComment(db, actor, entryId, commentId).canEdit) {
-      throw new DomainError(403, 'Only the author can change this comment');
+      throw new DomainError(403, m.only_the_author_can_change_this_comment());
     }
     db.prepare(`UPDATE comments SET body = ?, updated_at = datetime('now') WHERE id = ?`).run(
       body,
@@ -132,10 +133,7 @@ export function deleteComment(
   withTransaction(db, () => {
     const entryId = requireEntry(db, actor, apiEntryId, 'editor');
     if (!readComment(db, actor, entryId, commentId).canDelete) {
-      throw new DomainError(
-        403,
-        'Only the author or the owner of the board can delete this comment',
-      );
+      throw new DomainError(403, m.only_the_author_or_the_owner_of());
     }
     db.prepare('DELETE FROM comments WHERE id = ?').run(commentId);
     notifyEntry(db, entryId, { details: true, sidebar: false });

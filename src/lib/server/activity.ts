@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { personName } from '#lib/people.js';
 import type { ActivityDetail, ActivityItem, ActivityKind, EntryType } from '#lib/types.js';
@@ -82,7 +83,7 @@ export function listActivity(
   apiBoardId: string,
   before: number | null = null,
 ): { items: ActivityItem[]; hasMore: boolean } {
-  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
+  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', m.board_not_found());
   const membership = canAccess(db, actor, boardId, 'owner')
     ? null
     : (db
@@ -129,7 +130,7 @@ export function listActivity(
       id: r.id,
       person:
         r.username === null
-          ? 'Deleted account'
+          ? m.deleted_account()
           : personName({ username: r.username, displayName: r.display_name }),
       kind: r.kind,
       type: r.subject_type,

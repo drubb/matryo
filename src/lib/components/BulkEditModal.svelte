@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { CalendarDays, FolderInput, Tag } from '@lucide/svelte';
   import { countEntries, type BulkChange } from '#lib/board-selection.svelte.js';
   import { collectMoveBoardOptions } from '#lib/dnd.js';
@@ -90,7 +91,11 @@
 
 <Modal
   open={kind !== null}
-  title={kind === 'label' ? 'Change labels' : kind === 'due' ? 'Set due date' : 'Move entries'}
+  title={kind === 'label'
+    ? m.change_labels()
+    : kind === 'due'
+      ? m.set_due_date()
+      : m.move_entries()}
   {onClose}
 >
   {#snippet icon()}
@@ -104,11 +109,11 @@
   {/snippet}
   <form onsubmit={submit} class="space-y-4 px-6 py-5">
     <p class="text-sm text-[var(--text-secondary)]">
-      This changes {countEntries(entries.length)}.
+      {m.this_changes_count_entries({ count_entries: countEntries(entries.length) })}
     </p>
     {#if kind === 'move'}
       <div>
-        <label for={`${uid}-board`} class={labelClass}>Board location</label>
+        <label for={`${uid}-board`} class={labelClass}>{m.board_location()}</label>
         <select
           id={`${uid}-board`}
           bind:value={boardId}
@@ -124,7 +129,7 @@
       </div>
       {#if columns.length > 0}
         <div>
-          <label for={`${uid}-column`} class={labelClass}>Column</label>
+          <label for={`${uid}-column`} class={labelClass}>{m.column()}</label>
           <select id={`${uid}-column`} bind:value={columnId} class="w-full {fieldClass}">
             {#each columns as column (column.id)}
               <option value={column.id}>{column.title}</option>
@@ -136,12 +141,12 @@
       {#if labels.length === 0}
         <p class="text-sm text-[var(--text-primary)]">
           {owner
-            ? `Only ${personName(owner)} can add labels to this board.`
-            : 'You have no labels yet. Create them with Manage labels in the sidebar.'}
+            ? m.only_owner_can_add_labels({ owner: personName(owner) })
+            : m.you_have_no_labels_yet_create_them()}
         </p>
       {:else}
         <fieldset class="min-w-0">
-          <legend class="sr-only">Labels</legend>
+          <legend class="sr-only">{m.labels()}</legend>
           <ul class="kanban-scroll max-h-[calc(var(--safe-height)*0.4)] space-y-2 overflow-y-auto">
             {#each labels as label (label.id)}
               {const count = $derived(countWith(label.id))}
@@ -157,7 +162,9 @@
                   />
                   <LabelChip {label} />
                   {#if change === undefined && count > 0 && count < entries.length}
-                    <span class="text-xs text-[var(--text-secondary)]">on {count}</span>
+                    <span class="text-xs text-[var(--text-secondary)]">
+                      {m.on_count({ count })}
+                    </span>
                   {/if}
                 </label>
               </li>
@@ -167,7 +174,7 @@
       {/if}
     {:else}
       <div>
-        <label for={`${uid}-due`} class={labelClass}>Due date</label>
+        <label for={`${uid}-due`} class={labelClass}>{m.due_date()}</label>
         <input id={`${uid}-due`} type="date" bind:value={dueDate} required class={fieldClass} />
       </div>
     {/if}
@@ -179,7 +186,7 @@
           onclick={() => onApply({ action: 'due', dueDate: null })}
           class="mr-auto cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Remove due date
+          {m.remove_due_date()}
         </button>
       {/if}
       <button
@@ -189,7 +196,7 @@
           (kind === 'move' && !target)}
         class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {kind === 'move' ? 'Move' : 'Save'}
+        {kind === 'move' ? m.move() : m.save()}
       </button>
     </div>
   </form>

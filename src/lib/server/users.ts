@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { UserAccount, UserRole } from '#lib/types.js';
 import { createSession, revokeAllApiTokens } from './auth.js';
@@ -35,7 +36,7 @@ function mapUser(db: DatabaseSync, row: UserRow): UserAccount {
 
 function getUserRow(db: DatabaseSync, id: number): UserRow {
   const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
-  if (!row) throw new DomainError(404, 'Account not found');
+  if (!row) throw new DomainError(404, m.account_not_found());
   return row;
 }
 
@@ -54,7 +55,7 @@ function assertOtherAdmin(db: DatabaseSync, user: UserRow): void {
       `SELECT 1 AS hit FROM users WHERE role = 'admin' AND disabled_at IS NULL AND id != ? LIMIT 1`,
     )
     .get(user.id);
-  if (!other) throw new DomainError(400, 'At least one active admin is required');
+  if (!other) throw new DomainError(400, m.at_least_one_active_admin_is_required());
 }
 
 export function updateUser(
@@ -127,5 +128,5 @@ export async function resetPassword(
 }
 
 function expiredLink(): DomainError {
-  return new DomainError(404, 'This link has expired or was already used');
+  return new DomainError(404, m.this_link_has_expired_or_was_already());
 }

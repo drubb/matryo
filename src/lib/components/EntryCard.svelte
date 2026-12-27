@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import {
     ExternalLink,
     FileCode2,
@@ -137,10 +138,10 @@
   let countsLabel = $derived.by(() => {
     const parts: string[] = [];
     if (cardCount > 0 || boardCount === 0) {
-      parts.push(`${cardCount} ${cardCount === 1 ? 'card' : 'cards'}`);
+      parts.push(m.count_cards({ count: cardCount }));
     }
     if (boardCount > 0) {
-      parts.push(`${boardCount} ${boardCount === 1 ? 'board' : 'boards'}`);
+      parts.push(m.count_boards({ count: boardCount }));
     }
     return parts.join(' · ');
   });
@@ -184,7 +185,7 @@
           type="checkbox"
           checked={isSelected}
           onchange={(e) => onSelect?.(entry, e.currentTarget.checked)}
-          aria-label={`Select ${entry.type} ${entry.title}`}
+          aria-label={m.select_type_title({ type: entry.type, title: entry.title })}
           class="absolute top-2 right-2 h-5 w-5 cursor-pointer accent-[var(--accent)]"
         />
       </label>
@@ -216,8 +217,8 @@
             <button
               type="button"
               onclick={() => (playing = false)}
-              aria-label="Close video player"
-              title="Close video player"
+              aria-label={m.close_video_player()}
+              title={m.close_video_player()}
               class="absolute top-1.5 right-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-black"
             >
               <X class="h-3.5 w-3.5" />
@@ -229,8 +230,10 @@
                 e.stopPropagation();
                 onEdit(entry);
               }}
-              aria-label={`${readOnly ? 'Show details of' : 'Edit'} link ${entry.title}`}
-              title={readOnly ? 'Show details' : 'Edit link'}
+              aria-label={readOnly
+                ? m.show_details_of_link_title({ title: entry.title })
+                : m.edit_link_title({ title: entry.title })}
+              title={readOnly ? m.show_details() : m.edit_link()}
               class="block h-full w-full cursor-pointer text-left focus-visible:outline-offset-[-2px]"
             >
               {#if entry.previewImage && !imageBroken}
@@ -256,8 +259,8 @@
                     e.stopPropagation();
                     playing = true;
                   }}
-                  aria-label={`Play ${entry.title}`}
-                  title="Play video"
+                  aria-label={m.play_title({ title: entry.title })}
+                  title={m.play_video()}
                   class="pointer-events-auto inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-text)] shadow-lg transition-transform hover:scale-105"
                 >
                   <Play class="ml-0.5 h-5 w-5 fill-current" />
@@ -282,9 +285,9 @@
                   onToggleKeyboardDrag?.(entry);
                 }
               }}
-              aria-label={`Drag ${entry.type} ${entry.title}`}
+              aria-label={m.drag_type_title({ type: entry.type, title: entry.title })}
               aria-pressed={isKeyboardDragging}
-              title="Drag to move, or press Enter/Space and use arrow keys"
+              title={m.drag_to_move_or_press_enter_space()}
               class="-mt-0.5 -ml-1.5 inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {isKeyboardDragging
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
                 : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
@@ -300,7 +303,7 @@
               class="block min-w-0 flex-1 text-left focus-visible:rounded"
             >
               <div class="flex items-start gap-1.5">
-                <span class="inline-flex h-5 shrink-0 items-center" title="Link">
+                <span class="inline-flex h-5 shrink-0 items-center" title={m.link()}>
                   <Link2 class="h-3.5 w-3.5 text-[var(--accent)]" />
                 </span>
                 <span
@@ -308,18 +311,18 @@
                   class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)] hover:underline"
                 >
                   {entry.title}
-                  <span class="sr-only"> (opens in new tab)</span>
+                  <span class="sr-only"> {m.opens_in_new_tab_in_brackets()}</span>
                 </span>
                 {#if entry.isFavorite}
                   <span
                     class="entry-favorite inline-flex h-5 shrink-0 items-center transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
-                    title="Favorite"
+                    title={m.favorite()}
                   >
                     <Star class="h-3.5 w-3.5 fill-current text-[var(--star)]" aria-hidden="true" />
                   </span>
-                  <span class="sr-only"> (favorite)</span>
+                  <span class="sr-only"> {m.favorite_in_brackets()}</span>
                 {/if}
-                <span class="inline-flex h-5 shrink-0 items-center" title="Opens in new tab">
+                <span class="inline-flex h-5 shrink-0 items-center" title={m.opens_in_new_tab()}>
                   <ExternalLink class="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
                 </span>
               </div>
@@ -346,15 +349,15 @@
             >
               <div class="flex items-start gap-1.5">
                 {#if isCollection}
-                  <span class="inline-flex h-5 shrink-0 items-center" title="Collection">
+                  <span class="inline-flex h-5 shrink-0 items-center" title={m.collection()}>
                     <LayoutGrid class="h-3.5 w-3.5 text-[var(--accent)]" />
                   </span>
                 {:else if isBoard}
-                  <span class="inline-flex h-5 shrink-0 items-center" title="Board">
+                  <span class="inline-flex h-5 shrink-0 items-center" title={m.board()}>
                     <Columns3 class="h-3.5 w-3.5 text-[var(--accent)]" />
                   </span>
                 {:else}
-                  <span class="inline-flex h-5 shrink-0 items-center" title="Card">
+                  <span class="inline-flex h-5 shrink-0 items-center" title={m.card()}>
                     <FileText class="h-3.5 w-3.5 text-[var(--accent)]" />
                   </span>
                 {/if}
@@ -367,11 +370,11 @@
                 {#if entry.isFavorite}
                   <span
                     class="entry-favorite inline-flex h-5 shrink-0 items-center transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
-                    title="Favorite"
+                    title={m.favorite()}
                   >
                     <Star class="h-3.5 w-3.5 fill-current text-[var(--star)]" aria-hidden="true" />
                   </span>
-                  <span class="sr-only"> (favorite)</span>
+                  <span class="sr-only"> {m.favorite_in_brackets()}</span>
                 {/if}
               </div>
 
@@ -402,23 +405,25 @@
                   >
                     {#if mdSummary.hasCode}
                       <span
-                        title="Contains code block"
+                        title={m.contains_code_block()}
                         class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5"
                       >
-                        <FileCode2 class="h-2.5 w-2.5" /> Code
+                        <FileCode2 class="h-2.5 w-2.5" />
+                        {m.code()}
                       </span>
                     {/if}
                     {#if mdSummary.hasMermaid}
                       <span
-                        title="Contains diagram"
+                        title={m.contains_diagram()}
                         class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5"
                       >
-                        <Workflow class="h-2.5 w-2.5" /> Diagram
+                        <Workflow class="h-2.5 w-2.5" />
+                        {m.diagram()}
                       </span>
                     {/if}
                     {#if mdSummary.imageCount > 0}
                       <span
-                        title={`${mdSummary.imageCount} ${mdSummary.imageCount === 1 ? 'image' : 'images'}`}
+                        title={m.count_images({ count: mdSummary.imageCount })}
                         class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5"
                       >
                         <ImageIcon class="h-2.5 w-2.5" />
@@ -451,9 +456,9 @@
                     {countsLabel}
                   </span>
                   {#if entry.isShared}
-                    <span class="inline-flex shrink-0" title="Shared">
+                    <span class="inline-flex shrink-0" title={m.shared()}>
                       <Users class="h-3.5 w-3.5" aria-hidden="true" />
-                      <span class="sr-only">Shared</span>
+                      <span class="sr-only">{m.shared()}</span>
                     </span>
                   {/if}
                 </div>
@@ -483,10 +488,10 @@
                   onToggleFavorite(entry);
                 }}
                 aria-label={entry.isFavorite
-                  ? `Remove ${entry.title} from favorites`
-                  : `Add ${entry.title} to favorites`}
+                  ? m.remove_title_from_favorites({ title: entry.title })
+                  : m.add_title_to_favorites({ title: entry.title })}
                 aria-pressed={Boolean(entry.isFavorite)}
-                title={entry.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                title={entry.isFavorite ? m.remove_from_favorites() : m.add_to_favorites()}
                 class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.isFavorite
                   ? 'text-[var(--star)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
@@ -508,9 +513,9 @@
                   e.stopPropagation();
                   onVote?.(entry, entry.myVotes > 0 ? 0 : 1);
                 }}
-                aria-label={`Vote for ${entry.title}`}
+                aria-label={m.vote_for_title({ title: entry.title })}
                 aria-pressed={entry.myVotes > 0}
-                title={entry.myVotes > 0 ? 'Take back your vote' : 'Vote'}
+                title={entry.myVotes > 0 ? m.take_back_your_vote() : m.vote()}
                 class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.myVotes >
                 0
                   ? 'text-[var(--accent)]'
@@ -527,8 +532,8 @@
                   e.stopPropagation();
                   onEdit(entry);
                 }}
-                aria-label={`Show details of link ${entry.title}`}
-                title="Show details"
+                aria-label={m.show_details_of_link_title({ title: entry.title })}
+                title={m.show_details()}
                 class="entry-minimal-only entry-open inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
               >
                 <Info class="h-3.5 w-3.5" />
@@ -540,8 +545,8 @@
                   e.stopPropagation();
                   onEdit(entry);
                 }}
-                aria-label={`Edit ${entry.type} ${entry.title}`}
-                title={`Edit ${entry.type}`}
+                aria-label={m.edit_type_title({ type: entry.type, title: entry.title })}
+                title={m.edit_type({ type: entry.type })}
                 class="entry-open inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
               >
                 <Pencil class="h-3.5 w-3.5" />
@@ -552,8 +557,8 @@
                   e.stopPropagation();
                   onDelete(entry);
                 }}
-                aria-label={`Delete ${entry.type} ${entry.title}`}
-                title={`Delete ${entry.type}`}
+                aria-label={m.delete_type_title({ type: entry.type, title: entry.title })}
+                title={m.delete_type({ type: entry.type })}
                 class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
               >
                 <Trash2 class="h-3.5 w-3.5" />
@@ -565,7 +570,7 @@
           <div
             class="pointer-events-none mt-2 flex items-center justify-center rounded-lg border border-dashed border-[var(--accent)] bg-[var(--bg-surface)]/90 py-1 text-xs font-semibold text-[var(--accent)]"
           >
-            Drop inside “{entry.title}”
+            {m.drop_inside_title({ title: entry.title })}
           </div>
         {/if}
       </div>

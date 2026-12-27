@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { invalidate } from '$app/navigation';
   import { CheckCheck } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -25,7 +26,7 @@
       });
       liveUpdates.inboxChanged();
     } catch (err) {
-      toasts.showError(err, 'Failed to mark this as read');
+      toasts.showError(err, m.failed_to_mark_this_as_read());
     }
   }
 </script>
@@ -34,9 +35,9 @@
   <div class="mx-auto max-w-4xl px-5 pt-4 pb-10">
     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div class="min-w-0">
-        <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">Inbox</h1>
+        <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">{m.inbox()}</h1>
         <p class="mt-0.5 text-sm text-[var(--text-secondary)]">
-          What concerns you, from the last 90 days
+          {m.what_concerns_you_from_the_last_90()}
         </p>
       </div>
       {#if data.items.length > 0}
@@ -50,7 +51,7 @@
             : 'cursor-default text-[var(--text-muted)]'}"
         >
           <CheckCheck class="h-3.5 w-3.5" />
-          Mark all as read
+          {m.mark_all_as_read()}
         </button>
       {/if}
     </div>
@@ -76,7 +77,7 @@
                   : 'bg-[var(--accent)]'}"
               ></span>
               <span class="min-w-0 flex-1">
-                {#if !item.isRead}<span class="sr-only">{'New: '}</span>{/if}
+                {#if !item.isRead}<span class="sr-only">{m.new()}</span>{/if}
                 <span class="block text-sm wrap-anywhere text-[var(--text-secondary)]">
                   {describeInboxItem(item)}
                 </span>
@@ -109,15 +110,14 @@
           data-sveltekit-keepfocus
           class="mt-4 block rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-center text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
         >
-          Show earlier items
+          {m.show_earlier_items()}
         </a>
       {/if}
     {:else}
       <p
         class="mt-6 rounded-lg border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
       >
-        Nothing here yet. You find out here when something is due, and when somebody assigns you,
-        comments on your entries, or shares a board with you.
+        {m.nothing_here_yet_you_find_out_here()}
       </p>
     {/if}
   </div>

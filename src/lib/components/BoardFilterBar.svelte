@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { ChevronDown, Tag, X } from '@lucide/svelte';
   import { VOTE_FILTERS, type BoardFilter } from '#lib/board-filter.svelte.js';
   import { DUE_FILTERS } from '#lib/due-date.js';
@@ -36,20 +37,20 @@
 
 <div
   role="search"
-  aria-label="Filter this board"
+  aria-label={m.filter_this_board()}
   class="flex shrink-0 flex-wrap items-center gap-2 px-5 pb-3"
 >
   <input
     bind:this={textEl}
     type="search"
     bind:value={filter.text}
-    placeholder="Filter entries…"
-    aria-label="Filter entries by text"
+    placeholder={m.filter_entries_placeholder()}
+    aria-label={m.filter_entries_by_text()}
     class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32 sm:w-44"
   />
   <select
     bind:value={filter.due}
-    aria-label="Filter by due date"
+    aria-label={m.filter_by_due_date()}
     class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32"
   >
     {#each DUE_FILTERS as option (option.value)}
@@ -59,11 +60,11 @@
   {#if people.length > 0 || filter.person !== 'any'}
     <select
       bind:value={filter.person}
-      aria-label="Filter by person"
+      aria-label={m.filter_by_person()}
       class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32 sm:max-w-44"
     >
-      <option value="any">Anyone</option>
-      <option value="none">Nobody assigned</option>
+      <option value="any">{m.anyone()}</option>
+      <option value="none">{m.nobody_assigned()}</option>
       {#each people as person (person.id)}
         <option value={String(person.id)}>{personName(person)}</option>
       {/each}
@@ -72,7 +73,7 @@
   {#if hasVoting || filter.votes !== 'any'}
     <select
       bind:value={filter.votes}
-      aria-label="Filter by votes"
+      aria-label={m.filter_by_votes()}
       class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32"
     >
       {#each VOTE_FILTERS as option (option.value)}
@@ -82,12 +83,12 @@
   {/if}
   {#if labels.length > 0}
     <Dropdown
-      label="Filter by labels"
+      label={m.filter_by_labels()}
       class="{fieldClass} inline-flex cursor-pointer items-center gap-1.5"
     >
       {#snippet button()}
         <Tag class="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-        Labels
+        {m.labels()}
         <ChevronDown class="h-3 w-3 text-[var(--text-secondary)]" />
       {/snippet}
       {#snippet children()}
@@ -96,7 +97,7 @@
             <button
               type="button"
               aria-pressed={filter.labelIds.includes(label.id)}
-              title={`Filter by label ${label.name}`}
+              title={m.filter_by_label_name({ name: label.name })}
               onclick={() => filter.toggleLabel(label.id)}
               class="inline-flex max-w-full cursor-pointer rounded-full"
             >
@@ -113,8 +114,8 @@
         <button
           type="button"
           onclick={() => filter.toggleLabel(label.id)}
-          aria-label={`Stop filtering by label ${label.name}`}
-          title="Remove from the filter"
+          aria-label={m.stop_filtering_by_label_name({ name: label.name })}
+          title={m.remove_from_the_filter()}
           class="-mr-0.5 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-70 hover:bg-[var(--text-primary)]/15 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-offset-0!"
         >
           <X class="h-3 w-3" />
@@ -124,14 +125,14 @@
   {/each}
   {#if filter.active}
     <span role="status" class="text-xs text-[var(--text-secondary)] tabular-nums">
-      {visibleCount} of {totalCount}
+      {m.count_of_total({ count: visibleCount, total: totalCount })}
     </span>
     <button
       type="button"
       onclick={() => filter.clear()}
       class="cursor-pointer text-xs font-semibold text-[var(--accent)] hover:underline"
     >
-      Clear filter
+      {m.clear_filter()}
     </button>
   {/if}
 </div>

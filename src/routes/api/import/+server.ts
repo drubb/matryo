@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -26,18 +27,17 @@ const MAX_JSON_BYTES = 256 * 1024 * 1024; // 256 MB
 /** ZIP files are not kept in memory, so the server's BODY_SIZE_LIMIT is what counts. */
 const MAX_ZIP_BYTES = Infinity;
 
-const tooLarge = () =>
-  new DomainError(413, 'Import file is larger than the BODY_SIZE_LIMIT of the server');
+const tooLarge = () => new DomainError(413, m.import_file_is_larger_than_the_body());
 
 async function importJson(request: Request, user: SessionUser) {
   if (Number(request.headers.get('content-length')) > MAX_JSON_BYTES) {
-    throw new DomainError(413, 'Import file exceeds the 256 MB limit.');
+    throw new DomainError(413, m.import_file_exceeds_the_256_mb_limit());
   }
   let raw: unknown;
   try {
     raw = await request.json();
   } catch (err) {
-    throw isPayloadTooLargeError(err) ? tooLarge() : new DomainError(400, 'Invalid JSON file');
+    throw isPayloadTooLargeError(err) ? tooLarge() : new DomainError(400, m.invalid_json_file());
   }
   const db = getDb();
   const data = parseWorkspaceExport(raw);

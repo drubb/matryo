@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { SvelteSet } from 'svelte/reactivity';
 import type { BoardState } from './board-state.svelte.js';
 import { changeEntries } from './entry-api.svelte.js';
@@ -13,7 +14,7 @@ export type BulkChange =
   | { action: 'delete' };
 
 export function countEntries(count: number): string {
-  return `${count} ${count === 1 ? 'entry' : 'entries'}`;
+  return m.count_entries({ count });
 }
 
 /** The mode in which several entries of the board can be selected and changed at once. */
@@ -66,7 +67,7 @@ export class BoardSelection {
       await this.#state.refresh();
       return { ids, trashIds };
     } catch (err) {
-      toasts.showError(err, 'Failed to change the entries');
+      toasts.showError(err, m.failed_to_change_the_entries());
       return false;
     } finally {
       this.busy = false;

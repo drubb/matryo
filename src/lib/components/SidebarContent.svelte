@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import {
     CalendarCheck,
     LayoutTemplate,
@@ -63,14 +64,19 @@
     hint: string;
     icon: typeof Settings;
   }> = [
-    { id: 'labels', label: 'Labels', hint: 'Manage labels', icon: Tag },
-    { id: 'templates', label: 'Templates', hint: 'Manage board templates', icon: LayoutTemplate },
-    { id: 'trash', label: 'Trash', hint: 'Restore deleted items', icon: Trash2 },
+    { id: 'labels', label: m.labels(), hint: m.manage_labels(), icon: Tag },
+    {
+      id: 'templates',
+      label: m.templates(),
+      hint: m.manage_board_templates(),
+      icon: LayoutTemplate,
+    },
+    { id: 'trash', label: m.trash(), hint: m.restore_deleted_items(), icon: Trash2 },
   ];
 
   let trees = $derived([
-    { title: 'Boards', nodes: filteredTree.filter((n) => !n.owner) },
-    { title: 'Shared with me', nodes: filteredTree.filter((n) => n.owner) },
+    { title: m.boards(), nodes: filteredTree.filter((n) => !n.owner) },
+    { title: m.shared_with_me(), nodes: filteredTree.filter((n) => n.owner) },
   ]);
 
   function favoriteHref(fav: FavoriteItem): string {
@@ -87,9 +93,9 @@
     <input
       type="search"
       bind:value={query}
-      placeholder="Search boards, cards & links…"
-      aria-label="Search boards, cards, and links"
-      title="Search boards, cards, and links"
+      placeholder={m.search_boards_cards_links()}
+      aria-label={m.search_boards_cards_and_links()}
+      title={m.search_boards_cards_and_links()}
       onkeydown={(e) => {
         if (e.key === 'Escape' && query) {
           e.preventDefault();
@@ -102,8 +108,8 @@
       <button
         type="button"
         onclick={() => (query = '')}
-        aria-label="Clear filter"
-        title="Clear filter"
+        aria-label={m.clear_filter()}
+        title={m.clear_filter()}
         class="absolute top-1/2 right-1.5 inline-flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
       >
         <X class="h-3 w-3" />
@@ -116,8 +122,8 @@
       onNavigate();
       onOpenPanel('search');
     }}
-    aria-label="Search with filters"
-    title="Search with filters"
+    aria-label={m.search_with_filters()}
+    title={m.search_with_filters()}
     class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
   >
     <SlidersHorizontal class="h-4 w-4" aria-hidden="true" />
@@ -127,7 +133,7 @@
 <div class="kanban-scroll flex-1 overflow-y-auto p-3">
   <a
     href="/my-work"
-    title="Due and assigned entries from all boards"
+    title={m.due_and_assigned_entries_from_all_boards()}
     aria-current={isMyWork ? 'page' : undefined}
     onclick={onNavigate}
     class="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors {isMyWork
@@ -135,17 +141,17 @@
       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
   >
     <CalendarCheck class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-    My work
+    {m.my_work()}
   </a>
   {#if favorites.length > 0}
     <div class="mb-4">
       <p
         class="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase"
       >
-        <span class="inline-flex shrink-0" title="Favorites">
+        <span class="inline-flex shrink-0" title={m.favorites()}>
           <Star class="h-3 w-3 fill-current text-[var(--star)]" aria-hidden="true" />
         </span>
-        Favorites
+        {m.favorites()}
       </p>
       <ul class="space-y-0.5">
         {#each favorites as fav (`${fav.kind}-${fav.id}`)}
@@ -164,8 +170,8 @@
             <button
               type="button"
               onclick={() => onUnfavorite(fav)}
-              aria-label={`Remove ${fav.title} from favorites`}
-              title="Remove from favorites"
+              aria-label={m.remove_title_from_favorites({ title: fav.title })}
+              title={m.remove_from_favorites()}
               class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--star)] opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 hover:bg-[var(--bg-surface)] [@media(hover:none)]:opacity-100"
             >
               <Star class="h-3 w-3 fill-current" />
@@ -181,9 +187,9 @@
       <p
         class="mb-1.5 flex items-center justify-between px-2 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase"
       >
-        <span>Matches</span>
+        <span>{m.matches()}</span>
         {#if searching}
-          <span class="font-normal normal-case">Searching…</span>
+          <span class="font-normal normal-case">{m.searching()}</span>
         {:else}
           <span class="tabular-nums">{searchResults.length}</span>
         {/if}
@@ -206,18 +212,18 @@
                 </div>
                 {#if hit.snippet}
                   <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-secondary)]">
-                    {hit.isComment ? 'Comment: ' : ''}{hit.snippet}
+                    {hit.isComment ? m.comment() : ''}{hit.snippet}
                   </p>
                 {/if}
                 <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-muted)]">
-                  {hit.archived ? 'Archived · ' : ''}{hit.location}
+                  {hit.archived ? m.archived() : ''}{hit.location}
                 </p>
               </a>
             </li>
           {/each}
         </ul>
       {:else if !searching}
-        <p class="px-2 py-1.5 text-xs text-[var(--text-muted)]">No matching cards or links</p>
+        <p class="px-2 py-1.5 text-xs text-[var(--text-muted)]">{m.no_matching_cards_or_links()}</p>
       {/if}
     </div>
   {/if}
@@ -257,7 +263,7 @@
   {/each}
   {#if filteredTree.length === 0}
     <p class="px-2 py-4 text-center text-sm text-[var(--text-muted)]">
-      No matching boards or columns
+      {m.no_matching_boards_or_columns()}
     </p>
   {/if}
 </div>
@@ -288,7 +294,7 @@
   {/each}
   <a
     href="/settings"
-    title="Open settings"
+    title={m.open_settings()}
     aria-current={isSettings ? 'page' : undefined}
     onclick={onNavigate}
     class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors {isSettings
@@ -296,6 +302,6 @@
       : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
   >
     <Settings class="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
-    Settings
+    {m.settings()}
   </a>
 </div>

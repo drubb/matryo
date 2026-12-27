@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { getContext, onMount, tick, untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
@@ -29,7 +30,7 @@
     Person,
     UpdateEntryPayload,
   } from '#lib/types.js';
-  import { canAddVotes, NO_VOTES_LEFT, type VotingState } from '#lib/voting.js';
+  import { canAddVotes, type VotingState } from '#lib/voting.js';
   import ActivityModal from './ActivityModal.svelte';
   import AddColumn from './AddColumn.svelte';
   import ArchiveModal from './ArchiveModal.svelte';
@@ -184,7 +185,7 @@
     try {
       editingEntry = await apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(entry.id)}`);
     } catch (err) {
-      toasts.showError(err, 'Could not open this entry');
+      toasts.showError(err, m.could_not_open_this_entry());
     }
   }
 
@@ -203,7 +204,7 @@
       boardState.board = { ...board, ...updated, type: board.type };
     } else if (!stillHere) {
       boardState.removeEntry(target.id);
-      toasts.show(`Moved “${updated.title}”`, 'success');
+      toasts.show(m.moved_title({ title: updated.title }), 'success');
     } else {
       // The new text replaces the shortened version, including its precomputed summary.
       boardState.replaceEntry(target.id, {
@@ -227,9 +228,9 @@
   async function restoreFromTrash(trashId: string, title: string) {
     try {
       await apiRequest(`/api/trash/${trashId}/restore`, { method: 'POST' });
-      toasts.show(`Restored “${title}”`, 'success');
+      toasts.show(m.restored_title({ title }), 'success');
     } catch (err) {
-      toasts.showError(err, 'Failed to restore');
+      toasts.showError(err, m.failed_to_restore());
     }
     await invalidateAll();
   }
@@ -242,19 +243,20 @@
       // Leave first: reloading the page of a deleted board would show an error.
       if (leaveBoard) await goto(parentHref);
     };
-    const deleted = await boardState.optimistic(apply, request, { failure: 'Failed to delete' });
+    const deleted = await boardState.optimistic(apply, request, { failure: m.failed_to_delete() });
     if (!deleted) return;
-    toasts.show(`Moved “${title}” to the trash`, 'success', {
-      label: 'Undo',
+    toasts.show(m.moved_title_to_the_trash({ title }), 'success', {
+      label: m.undo(),
       run: () => restoreFromTrash(trashId, title),
     });
   }
 
   function describeContents(stats: CascadeStats | null): string {
-    if (!stats) return 'everything inside it';
-    const items = `${stats.cards} ${stats.cards === 1 ? 'item' : 'items'}`;
-    const boards = `${stats.boards} ${stats.boards === 1 ? 'nested board/collection' : 'nested boards/collections'}`;
-    return `${items} and ${boards}`;
+    if (!stats) return m.everything_inside_it();
+    return m.items_and_boards({
+      items: m.count_items({ count: stats.cards }),
+      boards: m.count_nested_boards({ count: stats.boards }),
+    });
   }
 
   async function confirmDelete(
@@ -267,15 +269,24 @@
     const stats = await apiRequest<CascadeStats>(`${path}/stats`).catch(() => null);
     const isEmpty = stats !== null && stats.cards + stats.boards === 0;
     const restoring = owner
-      ? `It goes to the trash of ${personName(owner)}, who can restore it for 30 days.`
-      : 'You can restore it for 30 days.';
-    const sharing = isShared ? ' Until then, nobody you shared it with can open it.' : '';
+      ? m.it_goes_to_the_trash_of_person({ person: personName(owner) })
+      : m.you_can_restore_it_for_30_days();
+    const sharing = isShared ? m.until_then_nobody_you_shared_it_with() : '';
     pendingConfirm = {
-      title: `Delete ${kind}?`,
+      title: m.delete_kind_question({ kind }),
       message: isEmpty
-        ? `Move the empty ${kind} “${title}” to the trash?${sharing && ` ${restoring}${sharing}`}`
-        : `Move “${title}” to the trash along with ${describeContents(stats)}? ${restoring}${sharing}`,
-      confirmLabel: `Delete ${kind}`,
+        ? m.move_the_empty_kind_to_the_trash({
+            kind,
+            title,
+            note: sharing && ` ${restoring}${sharing}`,
+          })
+        : m.move_title_to_the_trash_along_with({
+            title,
+            contents: describeContents(stats),
+            restoring,
+            sharing,
+          }),
+      confirmLabel: m.delete_kind({ kind }),
       action,
     };
   }
@@ -307,11 +318,11 @@
     if (archived) boardState.removeEntry(entry.id);
     await boardState.refresh();
     if (!archived) return;
-    toasts.show(`Archived “${entry.title}”`, 'success', {
-      label: 'Undo',
+    toasts.show(m.archived_title({ title: entry.title }), 'success', {
+      label: m.undo(),
       run: async () => {
         await boardState.patchEntry(entry.id, { archived: false, position }).catch((err) => {
-          toasts.showError(err, 'Failed to restore');
+          toasts.showError(err, m.failed_to_restore());
         });
         await invalidateAll();
       },
@@ -324,31 +335,34 @@
     bulkEdit = null;
     const what = countEntries(done.ids.length);
     const undo = (path: string, body: object) => ({
-      label: 'Undo',
+      label: m.undo(),
       run: async () => {
         try {
           await apiRequest(path, { method: 'POST', body: JSON.stringify(body) });
-          toasts.show(`Restored ${what}`, 'success');
+          toasts.show(m.restored_what({ what }), 'success');
         } catch (err) {
-          toasts.showError(err, 'Failed to restore');
+          toasts.showError(err, m.failed_to_restore());
         }
         await invalidateAll();
       },
     });
     if (change.action === 'delete') {
       toasts.show(
-        `Moved ${what} to the trash`,
+        m.moved_what_to_the_trash({ what }),
         'success',
         undo('/api/trash/restore', { ids: done.trashIds }),
       );
     } else if (change.action === 'archive') {
       toasts.show(
-        `Archived ${what}`,
+        m.archived_what({ what }),
         'success',
         undo('/api/entries/bulk', { action: 'unarchive', ids: done.ids }),
       );
     } else {
-      toasts.show(`${change.action === 'move' ? 'Moved' : 'Changed'} ${what}`, 'success');
+      toasts.show(
+        change.action === 'move' ? m.moved_what({ what }) : m.changed_what({ what }),
+        'success',
+      );
     }
   }
 
@@ -359,13 +373,14 @@
     if (boards === 0) return action();
     const what = countEntries(selection.entries.length);
     pendingConfirm = {
-      title: `Delete ${what}?`,
-      message: `Move ${what} to the trash, including ${boards} ${boards === 1 ? 'board or collection' : 'boards or collections'} with everything inside? ${
+      title: m.delete_what({ what }),
+      message: [
+        m.move_selection_to_the_trash({ what, count: boards }),
         owner
-          ? `They go to the trash of ${personName(owner)}, who can restore them for 30 days.`
-          : 'You can restore them for 30 days.'
-      }`,
-      confirmLabel: 'Delete',
+          ? m.they_go_to_the_trash_of_person({ person: personName(owner) })
+          : m.you_can_restore_them_for_30_days(),
+      ].join(' '),
+      confirmLabel: m.delete(),
       action,
     };
   }
@@ -373,7 +388,7 @@
   /** The checkbox or button with the focus is gone afterwards. */
   function stopSelecting() {
     selection.stop();
-    viewEl?.querySelector<HTMLElement>('button[aria-label="Select entries"]')?.focus();
+    viewEl?.querySelector<HTMLElement>('[data-action="select"]')?.focus();
   }
 
   async function saveTemplate(payload: {
@@ -386,7 +401,7 @@
       method: 'POST',
       body: JSON.stringify({ boardId: board.id, ...payload }),
     });
-    toasts.show(`Saved template “${saved.name}”`, 'success');
+    toasts.show(m.saved_template_name({ name: saved.name }), 'success');
     await invalidateAll();
   }
 
@@ -395,24 +410,26 @@
       method: 'PUT',
       body: JSON.stringify(changed),
     });
-    toasts.show('Settings for votes saved', 'success');
+    toasts.show(m.settings_for_votes_saved(), 'success');
     await boardState.refresh('board');
   }
 
   function confirmRemovingVotes() {
     votingOpen = false;
     pendingConfirm = {
-      title: 'Remove all votes?',
-      message: `Remove all votes from the cards and links on “${board.title}”, also from archived ones${initialDetail.isShared ? ' and those of other people' : ''}? This cannot be undone.`,
-      confirmLabel: 'Remove votes',
+      title: m.remove_all_votes_question(),
+      message: initialDetail.isShared
+        ? m.remove_all_votes_of_everyone_message({ title: board.title })
+        : m.remove_all_votes_message({ title: board.title }),
+      confirmLabel: m.remove_votes(),
       action: async () => {
         try {
           await apiRequest(`/api/boards/${encodeURIComponent(board.id)}/votes`, {
             method: 'DELETE',
           });
-          toasts.show('Removed all votes', 'success');
+          toasts.show(m.removed_all_votes(), 'success');
         } catch (err) {
-          toasts.showError(err, 'Failed to remove the votes');
+          toasts.showError(err, m.failed_to_remove_the_votes());
         }
         await boardState.refresh('board');
       },
@@ -422,7 +439,7 @@
   async function vote(entry: EntrySummary, count: number) {
     const added = count - entry.myVotes;
     if (voting && added > 0 && !canAddVotes(voting, added)) {
-      toasts.show(NO_VOTES_LEFT, 'info');
+      toasts.show(m.you_have_no_votes_left_on_this_board(), 'info');
       return;
     }
     const button = document.activeElement as HTMLElement | null;
@@ -438,7 +455,7 @@
       `/api/entries/${encodeURIComponent(entry.id)}/duplicate`,
       { method: 'POST' },
     );
-    toasts.show(`Added “${copy.title}”`, 'success');
+    toasts.show(m.added_title({ title: copy.title }), 'success');
     await invalidateAll();
   }
 
@@ -454,7 +471,13 @@
         body: JSON.stringify(payload),
       },
     );
-    toasts.show(`Converted “${updated.board.title}” to ${payload.targetType}`, 'success');
+    toasts.show(
+      m.converted_title_to_type({
+        title: updated.board.title,
+        type: payload.targetType,
+      }),
+      'success',
+    );
     await invalidateAll();
   }
 
@@ -503,15 +526,15 @@
     <div
       class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-muted)] px-5 py-2 text-sm text-[var(--text-primary)]"
     >
-      This {board.type} is archived and hidden from the sidebar.
+      {m.this_type_is_archived_and_hidden_from({ type: board.type })}
       {#if initialDetail.canManage}<button
           type="button"
           onclick={() =>
-            setArchived(board, false).catch((err) => toasts.showError(err, 'Failed to restore'))}
+            setArchived(board, false).catch((err) => toasts.showError(err, m.failed_to_restore()))}
           class="inline-flex cursor-pointer items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
         >
           <ArchiveRestore class="h-3.5 w-3.5" aria-hidden="true" />
-          Restore
+          {m.restore()}
         </button>{/if}
     </div>
   {/if}
@@ -582,7 +605,7 @@
     <div
       class="kanban-scroll min-h-[min(22rem,100%)] flex-1 overflow-y-auto px-5 pt-1 pb-6"
       role="list"
-      aria-label={`${board.title} entries`}
+      aria-label={m.title_entries({ title: board.title })}
       ondragover={(e) => {
         if (!isLocked && e.dataTransfer?.types.includes('application/x-matryo-entry')) {
           e.preventDefault();
@@ -793,7 +816,7 @@
   open={pendingConfirm !== null}
   title={pendingConfirm?.title ?? ''}
   message={pendingConfirm?.message ?? ''}
-  confirmLabel={pendingConfirm?.confirmLabel ?? 'Confirm'}
+  confirmLabel={pendingConfirm?.confirmLabel ?? m.confirm()}
   destructive
   onConfirm={() => {
     const action = pendingConfirm?.action;

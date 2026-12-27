@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
@@ -50,7 +51,7 @@ import { moveToTrash } from './trash.js';
 import { syncEntryUploads } from './upload-access.js';
 import { hideVersions, keepVersion } from './versions.js';
 import { toVoting } from './votes.js';
-import { DEFAULT_COLUMNS } from './workspace.js';
+import { defaultColumns } from './workspace.js';
 
 export { DomainError };
 
@@ -221,7 +222,7 @@ function getTemplateColumns(db: DatabaseSync, actor: Actor, templateId: string):
     )
     .get(templateId, actor.id) as { columns_json: string; content: string | null } | undefined;
   if (!row) {
-    throw new DomainError(404, 'Template not found');
+    throw new DomainError(404, m.template_not_found());
   }
   if (row.content) return JSON.parse(row.content) as ContentColumn[];
   return emptyColumns(parseTemplateColumns(row.columns_json));
@@ -247,7 +248,7 @@ function resolveNewColumns(
 ): ContentColumn[] {
   if (templateId === null) return [];
   return templateId === undefined
-    ? emptyColumns(DEFAULT_COLUMNS)
+    ? emptyColumns(defaultColumns())
     : getTemplateColumns(db, actor, templateId);
 }
 
@@ -384,13 +385,13 @@ export function getBoardDetail(
   apiBoardId: string,
   options: { compact?: boolean } = {},
 ): BoardDetail {
-  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
+  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', m.board_not_found());
   const boardRow = db
     .prepare(`${ENTRY_SELECT} WHERE e.id = ? AND e.type IN ('board', 'collection')`)
     .get(actor.id, boardId) as unknown as RawEntryRow | undefined;
 
   if (!boardRow) {
-    throw new DomainError(404, 'Board not found');
+    throw new DomainError(404, m.board_not_found());
   }
 
   const colRows = db
@@ -572,15 +573,15 @@ export function createColumn(
   title: string,
 ): ColumnWithEntries {
   return withTransaction(db, () => {
-    const boardId = requireEntry(db, actor, apiBoardId, 'editor', 'Board not found');
+    const boardId = requireEntry(db, actor, apiBoardId, 'editor', m.board_not_found());
     const board = db
       .prepare(`SELECT id, type FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
       .get(boardId) as { id: string; type: 'board' | 'collection' } | undefined;
     if (!board) {
-      throw new DomainError(404, 'Board not found');
+      throw new DomainError(404, m.board_not_found());
     }
     if (board.type === 'collection') {
-      throw new DomainError(400, 'Collections do not have columns');
+      throw new DomainError(400, m.collections_do_not_have_columns());
     }
 
     const maxPos = db
@@ -702,7 +703,7 @@ export function deleteColumn(db: DatabaseSync, actor: Actor, columnId: string): 
       board_type: EntryType;
     };
     if (col.board_type === 'collection') {
-      throw new DomainError(400, 'Cannot delete a collection column');
+      throw new DomainError(400, m.cannot_delete_a_collection_column());
     }
     const owner = ownerOf(db, col.board_id)!;
     const trashId = moveToTrash(db, owner.id, actor.id, {
@@ -743,10 +744,10 @@ export function createEntry(
     const boardId = requireColumn(db, actor, columnId, 'editor');
 
     if (input.type === 'link' && !input.url) {
-      throw new DomainError(400, 'URL is required for link entries');
+      throw new DomainError(400, m.url_is_required_for_link_entries());
     }
     if (input.type === 'link' && input.embedUrl && !isAllowedEmbedUrl(input.embedUrl)) {
-      throw new DomainError(400, 'Only YouTube and Vimeo embed URLs are supported');
+      throw new DomainError(400, m.only_youtube_and_vimeo_embed_urls_are());
     }
 
     const maxPos = db
@@ -812,10 +813,10 @@ export function duplicateEntry(db: DatabaseSync, actor: Actor, apiEntryId: strin
       archived_at: string | null;
       board_id: string;
     };
-    if (!entry.column_id) throw new DomainError(400, 'Home cannot be duplicated');
+    if (!entry.column_id) throw new DomainError(400, m.home_cannot_be_duplicated());
     requireManage(db, actor, entryId);
     if (entry.archived_at) {
-      throw new DomainError(400, 'Restore this entry from the archive before you duplicate it');
+      throw new DomainError(400, m.restore_this_entry_before_duplicating());
     }
 
     const content = readEntryContent(db, entryId);
@@ -913,20 +914,17 @@ export function applyEntryUpdate(
     .get(entryId) as unknown as RawEntryRow;
 
   if (expectedRevision !== undefined && expectedRevision !== entry.revision) {
-    throw new DomainError(
-      409,
-      'This entry was changed somewhere else in the meantime. Reload it before saving again.',
-    );
+    throw new DomainError(409, m.this_entry_was_changed_somewhere_else_in());
   }
   if (entry.type === 'link') {
     if (input.url !== undefined && !input.url) {
-      throw new DomainError(400, 'URL is required for link entries');
+      throw new DomainError(400, m.url_is_required_for_link_entries());
     }
   } else if (input.url || input.previewImage || input.siteName || input.embedUrl) {
-    throw new DomainError(400, 'Only links can have a URL and preview data');
+    throw new DomainError(400, m.only_links_can_have_a_url_and());
   }
   if (input.embedUrl && !isAllowedEmbedUrl(input.embedUrl)) {
-    throw new DomainError(400, 'Only YouTube and Vimeo embed URLs are supported');
+    throw new DomainError(400, m.only_youtube_and_vimeo_embed_urls_are());
   }
 
   const content: Array<[column: keyof RawEntryRow, value: string | null | undefined]> = [
@@ -945,7 +943,7 @@ export function applyEntryUpdate(
     input.labelIds !== undefined &&
     setEntryLabels(db, ownerIdOf(db, entryId), entryId, input.labelIds);
   if (input.assigneeIds?.length && !entry.column_id) {
-    throw new DomainError(400, 'Nobody can be assigned to Home');
+    throw new DomainError(400, m.nobody_can_be_assigned_to_home());
   }
   const assigned =
     input.assigneeIds === undefined
@@ -991,7 +989,7 @@ export function applyEntryUpdate(
 
   if (input.archived !== undefined && input.archived !== Boolean(entry.archived_at)) {
     if (!entry.column_id) {
-      throw new DomainError(400, 'The root board cannot be archived');
+      throw new DomainError(400, m.the_root_board_cannot_be_archived());
     }
     requireManage(db, actor, entryId);
     if (input.archived) {
@@ -1025,11 +1023,11 @@ export function applyEntryUpdate(
 
   if (isMoving) {
     if (!entry.column_id) {
-      throw new DomainError(400, 'The root board cannot be moved');
+      throw new DomainError(400, m.the_root_board_cannot_be_moved());
     }
     requireManage(db, actor, entryId);
     if (input.archived ?? Boolean(entry.archived_at)) {
-      throw new DomainError(400, 'Restore this entry from the archive before moving it');
+      throw new DomainError(400, m.restore_this_entry_before_moving());
     }
 
     let destColumnId = entry.column_id;
@@ -1041,13 +1039,13 @@ export function applyEntryUpdate(
         actor,
         input.targetBoardId,
         'editor',
-        'Target board not found',
+        m.target_board_not_found(),
       );
       const targetBoard = db
         .prepare(`SELECT id FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
         .get(targetId) as { id: string } | undefined;
       if (!targetBoard) {
-        throw new DomainError(404, 'Target board not found');
+        throw new DomainError(404, m.target_board_not_found());
       }
       const firstCol = db
         .prepare(
@@ -1055,13 +1053,13 @@ export function applyEntryUpdate(
         )
         .get(targetBoard.id) as { id: string } | undefined;
       if (!firstCol) {
-        throw new DomainError(400, 'Target board has no columns to drop into');
+        throw new DomainError(400, m.target_board_has_no_columns_to_drop());
       }
       destColumnId = firstCol.id;
       destBoardId = targetBoard.id;
     } else if (input.columnId !== undefined) {
       destColumnId = input.columnId;
-      destBoardId = requireColumn(db, actor, input.columnId, 'editor', 'Target column not found');
+      destBoardId = requireColumn(db, actor, input.columnId, 'editor', m.target_column_not_found());
     } else {
       const currentCol = db
         .prepare('SELECT board_id FROM columns WHERE id = ?')
@@ -1071,10 +1069,7 @@ export function applyEntryUpdate(
 
     // Prevent moving a board or collection into itself or any descendant
     if (isContainerType(entry.type) && isDescendantOrSelf(db, destBoardId, entryId)) {
-      throw new DomainError(
-        400,
-        `Cannot move a ${entry.type} into itself or one of its nested items`,
-      );
+      throw new DomainError(400, m.cannot_move_a_type_into_itself_or({ type: entry.type }));
     }
 
     const oldColumnId = entry.column_id;
@@ -1082,7 +1077,7 @@ export function applyEntryUpdate(
     const ownerId = ownerIdOf(db, entryId);
     if (newOwnerId !== ownerId) {
       if (ownerId !== actor.id) {
-        throw new DomainError(403, 'Only the owner can move items out of a shared board');
+        throw new DomainError(403, m.only_the_owner_can_move_items_out());
       }
       if (!input.transferOwnership) {
         throw new DomainError(428, describeTransfer(db, [entryId], newOwnerId));
@@ -1182,15 +1177,21 @@ export function convertContainer(
   input: { targetType: 'board' | 'collection'; templateId?: string | null },
 ): BoardDetail {
   return withTransaction(db, () => {
-    const entryId = requireEntry(db, actor, apiEntryId, 'editor', 'Board or collection not found');
+    const entryId = requireEntry(
+      db,
+      actor,
+      apiEntryId,
+      'editor',
+      m.board_or_collection_not_found(),
+    );
     const entry = db.prepare('SELECT type FROM entries WHERE id = ?').get(entryId) as {
       type: EntryType;
     };
     if (!isContainerType(entry.type)) {
-      throw new DomainError(400, 'Only boards and collections can be converted');
+      throw new DomainError(400, m.only_boards_and_collections_can_be_converted());
     }
     if (entry.type === input.targetType) {
-      throw new DomainError(400, `Entry is already a ${input.targetType}`);
+      throw new DomainError(400, m.entry_is_already_a_type({ type: input.targetType }));
     }
 
     // Gather all existing direct entries in deterministic reading order BEFORE touching columns
@@ -1234,10 +1235,7 @@ export function convertContainer(
       const columnsToCreate = resolveNewColumns(db, actor, input.templateId);
 
       if (columnsToCreate.length === 0 && existingEntries.length > 0) {
-        throw new DomainError(
-          400,
-          'Select a template with at least one column to hold existing entries',
-        );
+        throw new DomainError(400, m.select_a_template_with_at_least_one());
       }
 
       // Insert new template columns FIRST so deleting the old hidden column never cascades entries
@@ -1350,7 +1348,7 @@ export function listArchivedEntries(
   actor: Actor,
   apiBoardId: string,
 ): ArchivedEntry[] {
-  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', 'Board not found');
+  const boardId = requireEntry(db, actor, apiBoardId, 'viewer', m.board_not_found());
   const rows = db
     .prepare(
       `SELECT e.id, e.type, e.title, e.archived_at
@@ -1453,7 +1451,7 @@ export function deleteEntry(db: DatabaseSync, actor: Actor, apiEntryId: string):
 export function applyEntryDeletion(db: DatabaseSync, actor: Actor, apiEntryId: string): string {
   const entryId = requireEntry(db, actor, apiEntryId, 'editor');
   if (entryId === actor.rootBoardId) {
-    throw new DomainError(400, 'The root board cannot be deleted');
+    throw new DomainError(400, m.the_root_board_cannot_be_deleted());
   }
   requireManage(db, actor, entryId);
   const entry = db
@@ -1473,7 +1471,7 @@ export function applyEntryDeletion(db: DatabaseSync, actor: Actor, apiEntryId: s
       }
     | undefined;
   if (!entry) {
-    throw new DomainError(404, 'Entry not found');
+    throw new DomainError(404, m.entry_not_found());
   }
   const owner = ownerOf(db, entryId)!;
   const trashId = moveToTrash(db, owner.id, actor.id, {

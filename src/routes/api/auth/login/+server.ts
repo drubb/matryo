@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { loginSchema } from '#lib/types.js';
@@ -15,16 +16,13 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     const body = await parseBody(request, loginSchema);
     const attempt = startLoginAttempt(getClientAddress(), body.username);
     if (!attempt) {
-      return json(
-        { error: 'Too many failed login attempts. Please wait a few minutes.' },
-        { status: 429 },
-      );
+      return json({ error: m.too_many_failed_login_attempts_please_wait() }, { status: 429 });
     }
 
     const db = getDb();
     const user = await authenticateUser(db, body.username, body.password);
     if (!user) {
-      return json({ error: 'Invalid username or password' }, { status: 401 });
+      return json({ error: m.invalid_username_or_password() }, { status: 401 });
     }
 
     attempt.succeed();

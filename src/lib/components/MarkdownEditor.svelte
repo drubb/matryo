@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { onMount, untrack } from 'svelte';
   import {
     Bold,
@@ -26,7 +27,7 @@
     id = 'md-editor',
     value = $bindable(''),
     uploading = $bindable(false),
-    placeholder = 'Write Markdown… Paste images directly, add ```code blocks```, or ```mermaid diagrams.',
+    placeholder = m.write_markdown_paste_images_directly_add_code(),
   }: {
     id?: string;
     value: string;
@@ -254,13 +255,13 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) {
-        throw new Error(data?.error || `Upload failed (${res.status})`);
+        throw new Error(data?.error || m.upload_failed_status({ status: res.status }));
       }
       const alt = (file.name || 'image').replace(/\.[^.]+$/, '').replace(/[[\]]/g, '');
       value = value.replace(token, `![${alt || 'image'}](${data.url})`);
     } catch (err) {
       value = value.replace(token, '');
-      uploadError = err instanceof Error ? err.message : 'Image upload failed';
+      uploadError = err instanceof Error ? err.message : m.image_upload_failed();
     } finally {
       activeUploads = Math.max(0, activeUploads - 1);
     }
@@ -316,17 +317,17 @@
     <div class="flex flex-wrap items-center gap-0.5 {mode === 'preview' ? 'hidden' : ''}">
       <button
         type="button"
-        title="Heading"
-        aria-label="Insert heading"
-        onclick={() => insertAround('## ', '', 'Heading')}
+        title={m.heading()}
+        aria-label={m.insert_heading()}
+        onclick={() => insertAround('## ', '', m.heading())}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Heading2 class="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
-        title="Bold"
-        aria-label="Bold"
+        title={m.bold()}
+        aria-label={m.bold()}
         onclick={() => insertAround('**', '**', 'bold')}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
@@ -334,8 +335,8 @@
       </button>
       <button
         type="button"
-        title="Italic"
-        aria-label="Italic"
+        title={m.italic()}
+        aria-label={m.italic()}
         onclick={() => insertAround('*', '*', 'italic')}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
@@ -343,8 +344,8 @@
       </button>
       <button
         type="button"
-        title="Inline code"
-        aria-label="Inline code"
+        title={m.inline_code()}
+        aria-label={m.inline_code()}
         onclick={() => insertAround('`', '`', 'code')}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
@@ -355,8 +356,8 @@
       >
         <select
           bind:value={selectedLang}
-          aria-label="Code block language"
-          title="Code block language"
+          aria-label={m.code_block_language()}
+          title={m.code_block_language()}
           class="h-7 cursor-pointer bg-transparent px-1.5 font-mono text-xs text-[var(--text-secondary)] focus:outline-none"
         >
           {#each CODE_LANGUAGES as lang (lang)}
@@ -365,19 +366,19 @@
         </select>
         <button
           type="button"
-          title="Wrap selection in code block (or unwrap if already inside one)"
-          aria-label="Wrap or unwrap code block"
+          title={m.wrap_selection_in_code_block_or_unwrap()}
+          aria-label={m.wrap_or_unwrap_code_block()}
           onclick={() => toggleCodeBlock(selectedLang)}
           class="inline-flex h-7 cursor-pointer items-center gap-1 border-l border-[var(--border)] px-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <FileCode2 class="h-3.5 w-3.5" />
-          <span class="hidden sm:inline">Fence</span>
+          <span class="hidden sm:inline">{m.fence()}</span>
         </button>
       </div>
       <button
         type="button"
-        title="Mermaid diagram"
-        aria-label="Insert Mermaid diagram"
+        title={m.mermaid_diagram()}
+        aria-label={m.insert_mermaid_diagram()}
         onclick={() => insertAtCursor('\n```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```\n')}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
@@ -385,35 +386,35 @@
       </button>
       <button
         type="button"
-        title="Quote"
-        aria-label="Insert quote"
-        onclick={() => insertAround('> ', '', 'Quote')}
+        title={m.quote()}
+        aria-label={m.insert_quote()}
+        onclick={() => insertAround('> ', '', m.quote())}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Quote class="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
-        title="List"
-        aria-label="Insert list"
-        onclick={() => insertAround('- ', '', 'List item')}
+        title={m.list()}
+        aria-label={m.insert_list()}
+        onclick={() => insertAround('- ', '', m.list_item())}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <List class="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
-        title="Link"
-        aria-label="Insert link"
-        onclick={() => insertAround('[', '](https://)', 'link text')}
+        title={m.link()}
+        aria-label={m.insert_link()}
+        onclick={() => insertAround('[', '](https://)', m.link_text())}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Link2 class="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
-        title="Upload image (or paste directly)"
-        aria-label="Upload image"
+        title={m.upload_image_or_paste_directly()}
+        aria-label={m.upload_image()}
         onclick={() => fileInputEl?.click()}
         disabled={uploading}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
@@ -438,46 +439,46 @@
       <div
         class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5"
         role="group"
-        aria-label="Editor view mode"
+        aria-label={m.editor_view_mode()}
       >
         <button
           type="button"
           onclick={() => (mode = 'write')}
           aria-pressed={mode === 'write'}
-          title="Write mode"
+          title={m.write_mode()}
           class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
           'write'
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
         >
           <PenLine class="h-3 w-3" />
-          Write
+          {m.write()}
         </button>
         <button
           type="button"
           onclick={() => (mode = 'split')}
           aria-pressed={mode === 'split'}
-          title="Split write and preview mode"
+          title={m.split_write_and_preview_mode()}
           class="inline-flex max-md:hidden cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
           'split'
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
         >
           <Columns2 class="h-3 w-3" />
-          Split
+          {m.split()}
         </button>
         <button
           type="button"
           onclick={() => (mode = 'preview')}
           aria-pressed={mode === 'preview'}
-          title="Preview mode"
+          title={m.preview_mode()}
           class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
           'preview'
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
         >
           <Eye class="h-3 w-3" />
-          Preview
+          {m.preview()}
         </button>
       </div>
 
@@ -486,8 +487,8 @@
         type="button"
         onclick={() => (fullscreen = !fullscreen)}
         aria-pressed={fullscreen}
-        aria-label={fullscreen ? 'Exit fullscreen editor' : 'Fullscreen editor'}
-        title={fullscreen ? 'Exit fullscreen (Esc)' : 'Expand to fullscreen'}
+        aria-label={fullscreen ? m.exit_fullscreen_editor() : m.fullscreen_editor()}
+        title={fullscreen ? m.exit_fullscreen_esc() : m.expand_to_fullscreen()}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border transition-colors {fullscreen
           ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
           : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'}"

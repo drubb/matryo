@@ -1,4 +1,7 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+  import { m } from '#lib/paraglide/messages.js';
   import { tick } from 'svelte';
   import { ChevronDown, ChevronRight } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -41,7 +44,7 @@
     try {
       versions = (await apiRequest<{ versions: EntryVersion[] }>(path)).versions;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to load earlier versions';
+      error = err instanceof Error ? err.message : m.failed_to_load_earlier_versions();
     }
   }
 
@@ -56,7 +59,9 @@
     selectedId = null;
     await tick();
     toggleEl?.focus();
-    announcement = `The form now has the text from before ${formatTime(version.replacedAt)}. Save it to keep it.`;
+    announcement = m.the_form_now_has_the_text_from({
+      time: formatTime(version.replacedAt),
+    });
   }
 
   async function keepAll() {
@@ -72,10 +77,10 @@
       await apiRequest(path, { method: 'DELETE' });
       versions = [];
       confirming = false;
-      announcement = 'Earlier versions deleted';
+      announcement = m.earlier_versions_deleted();
       toggleEl?.focus();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to delete earlier versions';
+      error = err instanceof Error ? err.message : m.failed_to_delete_earlier_versions();
     } finally {
       busy = false;
     }
@@ -106,13 +111,13 @@
         {:else if line.kind === 'old'}
           <p class="bg-[var(--danger-soft)] px-2 py-0.5">
             <span aria-hidden="true" class="mr-1.5">−</span><span class="sr-only">
-              {'Earlier: '}
+              {m.earlier()}
             </span>{line.text}
           </p>
         {:else if line.kind === 'new'}
           <p class="bg-[var(--accent-soft)] px-2 py-0.5">
             <span aria-hidden="true" class="mr-1.5">+</span><span class="sr-only">
-              {'Now: '}
+              {m.now()}
             </span>{line.text}
           </p>
         {:else}
@@ -139,7 +144,7 @@
       {:else}
         <ChevronRight class="h-3.5 w-3.5" />
       {/if}
-      Earlier versions{versions?.length ? ` (${versions.length})` : ''}
+      {m.earlier_versions()}{versions?.length ? ` (${versions.length})` : ''}
     </button>
   </h2>
   <div id={`${uid}-list`} hidden={!isOpen} class="mt-1.5">
@@ -153,24 +158,42 @@
               aria-expanded={selectedId === version.id}
               class="w-full cursor-pointer text-left text-xs wrap-anywhere text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              Before
-              <time datetime={isoTime(version.replacedAt)}>{formatTime(version.replacedAt)}</time>,
-              changed by
-              <span class="font-semibold text-[var(--text-primary)]">{version.replacedBy}</span>
-              {#if version.tokenName}
-                with the token “{version.tokenName}”
-              {/if}
+              {#snippet time({ children }: { children?: Snippet })}<time
+                  datetime={isoTime(version.replacedAt)}
+                >
+                  {@render children?.()}
+                </time>{/snippet}
+              {#snippet strong({ children }: { children?: Snippet })}<span
+                  class="font-semibold text-[var(--text-primary)]"
+                >
+                  {@render children?.()}
+                </span>{/snippet}
+              {#if version.tokenName}<ParaglideMessage
+                  message={m.before_time_changed_by_person_with_token}
+                  inputs={{
+                    time: formatTime(version.replacedAt),
+                    person: version.replacedBy,
+                    token: version.tokenName,
+                  }}
+                  {time}
+                  {strong}
+                />{:else}<ParaglideMessage
+                  message={m.before_time_changed_by_person}
+                  inputs={{ time: formatTime(version.replacedAt), person: version.replacedBy }}
+                  {time}
+                  {strong}
+                />{/if}
             </button>
             {#if selectedId === version.id}
               <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <div role="group" aria-label="Show" class="flex gap-1">
+                <div role="group" aria-label={m.show()} class="flex gap-1">
                   <button
                     type="button"
                     aria-pressed={view === 'changes'}
                     onclick={() => (view = 'changes')}
                     class={viewClass}
                   >
-                    Changes since then
+                    {m.changes_since_then()}
                   </button>
                   <button
                     type="button"
@@ -178,11 +201,11 @@
                     onclick={() => (view = 'text')}
                     class={viewClass}
                   >
-                    Text
+                    {m.text()}
                   </button>
                 </div>
                 <button type="button" onclick={() => use(version)} class={buttonClass}>
-                  Use this version
+                  {m.use_this_version()}
                 </button>
               </div>
               {#if view === 'text'}
@@ -202,14 +225,14 @@
                   </p>
                 {/if}
               {:else if isSameAsNow(version)}
-                <p class="mt-2 text-xs text-[var(--text-secondary)]">Same as now</p>
+                <p class="mt-2 text-xs text-[var(--text-secondary)]">{m.same_as_now()}</p>
               {:else}
                 {@render comparison(
-                  current.type === 'link' ? 'Title and URL' : 'Title',
+                  current.type === 'link' ? m.title_and_url() : m.title(),
                   fieldsOf(version),
                   fieldsOf({ title: current.title, url: current.url ?? null }),
                 )}
-                {@render comparison('Description', version.description, current.description)}
+                {@render comparison(m.description(), version.description, current.description)}
               {/if}
             {/if}
           </li>
@@ -218,9 +241,9 @@
       {#if canDelete}
         <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
           {#if confirming}
-            <span class="text-xs text-[var(--text-secondary)]">This cannot be undone.</span>
+            <span class="text-xs text-[var(--text-secondary)]">{m.this_cannot_be_undone()}</span>
             <button type="button" disabled={busy} onclick={keepAll} class={buttonClass}>
-              Keep
+              {m.keep()}
             </button>
             <button
               type="button"
@@ -229,7 +252,7 @@
               onclick={removeAll}
               class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] hover:opacity-90 disabled:opacity-50"
             >
-              Delete for good
+              {m.delete_for_good()}
             </button>
           {:else}
             <button
@@ -238,14 +261,14 @@
               onclick={() => (confirming = true)}
               class={buttonClass}
             >
-              Delete earlier versions
+              {m.delete_earlier_versions()}
             </button>
           {/if}
         </div>
       {/if}
     {:else if versions}
       <p class="text-sm text-[var(--text-secondary)]">
-        Nothing yet. Matryo keeps the text of an entry here when it is changed.
+        {m.nothing_yet_matryo_keeps_the_text_of()}
       </p>
     {/if}
     {#if error}

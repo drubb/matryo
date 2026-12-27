@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { tick } from 'svelte';
 import { invalidateAll } from '$app/navigation';
 import { apiRequest } from './api.js';
@@ -130,20 +131,18 @@ export class SidebarDragController implements KeyboardDragController {
       this.#enterStops(item);
       const label = this.#stops[this.#stopIndex]?.label ?? '';
       this.announce(
-        `Picked up ${item.title}. ${label} ` +
-          (isEntry
-            ? 'Arrow keys to move, Right to move onto open board, Enter or Space to drop, Escape to cancel.'
-            : 'Up/Down arrows to move, Enter or Space to drop, Escape to cancel.'),
+        m.picked_up_title_label({ title: item.title, label }) +
+          (isEntry ? m.arrow_keys_to_move_right_to_move() : m.up_down_arrows_to_move_enter_or()),
       );
       return;
     }
     this.#stops = [];
     this.sidebarDropTarget = null;
     this.announce(
-      `Picked up ${item.title}. ` +
+      m.picked_up_title({ title: item.title }) +
         (isEntry
-          ? 'Arrow keys to move (Left from first column enters sidebar), Enter or Space to drop, Escape to cancel.'
-          : 'Left/Right arrows to reorder, Enter or Space to drop, Escape to cancel.'),
+          ? m.arrow_keys_to_move_left_from_first()
+          : m.left_right_arrows_to_reorder_enter_or()),
     );
   };
 
@@ -183,13 +182,11 @@ export class SidebarDragController implements KeyboardDragController {
       this.zone = 'sidebar';
       this.#enterStops(item);
       if (this.#stops.length === 0) {
-        this.announce(
-          `No valid drop targets in sidebar for ${item.title}. Press Escape to cancel.`,
-        );
+        this.announce(m.no_valid_drop_targets_in_sidebar_for({ title: item.title }));
         return;
       }
       this.announce(
-        `In sidebar. ${this.#stops[this.#stopIndex].label}. Use Up/Down arrows, Right to return to board, Enter/Space to drop, Escape to cancel.`,
+        m.in_sidebar_label_use_up_down_arrows({ label: this.#stops[this.#stopIndex].label }),
       );
     })();
   };
@@ -199,7 +196,7 @@ export class SidebarDragController implements KeyboardDragController {
     if (!current) return;
     this.#bridge?.cancelBoardDrag();
     this.#reset();
-    this.announce(`Cancelled moving ${current.title}.`);
+    this.announce(m.cancelled_moving_title({ title: current.title }));
     if (options?.restoreFocus ?? true) await this.#restoreFocus(current);
   };
 
@@ -218,18 +215,18 @@ export class SidebarDragController implements KeyboardDragController {
     const label = this.#stops[this.#stopIndex]?.label ?? '';
     this.#reset();
     if (!target) {
-      this.announce(`No drop target selected for ${current.title}.`);
+      this.announce(m.no_drop_target_selected_for_title({ title: current.title }));
       await this.#restoreFocus(current);
       return;
     }
     const hasMovedOn = watchFocus();
     try {
       await this.#moveTo(current.kind, current.id, target);
-      this.announce(`Dropped ${current.title}: ${label}.`);
+      this.announce(m.dropped_title_label({ title: current.title, label }));
       await tick();
       if (!this.active && !hasMovedOn()) this.#focusHandle(current.kind, current.id);
     } catch (err) {
-      toasts.showError(err, 'Move failed');
+      toasts.showError(err, m.move_failed());
       if (!this.active && !hasMovedOn()) await this.#restoreFocus(current);
     }
   };
@@ -262,9 +259,9 @@ export class SidebarDragController implements KeyboardDragController {
     if (kind !== 'entry' || itemId === target.id) return;
 
     if (target.kind === 'column') {
-      await moveEntry({ columnId: target.id }, 'Moved entry into column');
+      await moveEntry({ columnId: target.id }, m.moved_entry_into_column());
     } else if (target.mode === 'nest') {
-      await moveEntry({ targetBoardId: target.id }, 'Moved entry into board');
+      await moveEntry({ targetBoardId: target.id }, m.moved_entry_into_board());
     } else if (target.columnId) {
       const dragged = findBoardNode(tree, itemId);
       const current = dragged?.parentColumnId === target.columnId ? dragged.position : null;
@@ -286,7 +283,7 @@ export class SidebarDragController implements KeyboardDragController {
     try {
       await this.#moveTo(kind, itemId, target);
     } catch (err) {
-      toasts.showError(err, 'Move failed');
+      toasts.showError(err, m.move_failed());
     }
   };
 

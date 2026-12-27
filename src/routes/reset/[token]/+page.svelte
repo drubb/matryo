@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { apiRequest } from '#lib/api.js';
@@ -19,11 +20,11 @@
 </script>
 
 <AccountLinkPage
-  title="Choose a new password"
-  text="This signs you out on all devices and revokes your browser extension token."
+  title={m.choose_a_new_password()}
+  text={m.this_signs_you_out_on_all_devices()}
   valid={data.valid}
   submitLabel="Save password"
   onSubmit={submit}
 >
-  <PasswordInput id="password" label="New password" bind:value={password} />
+  <PasswordInput id="password" label={m.new_password()} bind:value={password} />
 </AccountLinkPage>

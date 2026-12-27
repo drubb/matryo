@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+  import { m } from '#lib/paraglide/messages.js';
   import { onMount } from 'svelte';
   import { Check, Copy, Trash2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -11,23 +13,23 @@
   const SCOPES: Array<{ value: ApiTokenScope; label: string; hint: string }> = [
     {
       value: 'extension',
-      label: 'Browser extension',
-      hint: 'Can open your boards, and add and change cards and links.',
+      label: m.browser_extension(),
+      hint: m.can_open_your_boards_and_add_and(),
     },
     {
       value: 'read',
-      label: 'Read only',
-      hint: 'Can read everything on your boards, including shared ones, and export your data. A good choice for AI assistants.',
+      label: m.read_only(),
+      hint: m.can_read_everything_on_your_boards_including(),
     },
     {
       value: 'write',
-      label: 'Read and write',
-      hint: 'Can also change and delete boards and everything on them. Cannot share boards or empty the trash.',
+      label: m.read_and_write(),
+      hint: m.can_also_change_and_delete_boards_and(),
     },
     {
       value: 'calendar',
-      label: 'Calendar feed',
-      hint: 'Creates an address that shows everything with a due date in a calendar app, and nothing else.',
+      label: m.calendar_feed(),
+      hint: m.creates_an_address_that_shows_everything_with(),
     },
   ];
   const today = toIsoDate(new Date());
@@ -64,7 +66,7 @@
     try {
       await action();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Something went wrong';
+      error = err instanceof Error ? err.message : m.something_went_wrong();
     } finally {
       busy = false;
     }
@@ -107,18 +109,23 @@
       await navigator.clipboard.writeText(secret);
       copied = true;
     } catch {
-      error = 'Could not copy automatically. Select the text and copy it manually.';
+      error = m.could_not_copy_automatically_select_the_text();
     }
   }
 
   function describe(token: ApiToken): string {
     const { label } = SCOPES.find((s) => s.value === token.scope)!;
-    const expiry = token.isExpired ? 'expired' : 'expires';
     return [
       label,
-      `created ${formatDay(token.createdAt)}`,
-      ...(token.expiresAt ? [`${expiry} ${formatDay(token.expiresAt)}`] : []),
-      token.lastUsedAt ? `last used ${formatDay(token.lastUsedAt)}` : 'never used',
+      m.created_day({ day: formatDay(token.createdAt) }),
+      ...(token.expiresAt
+        ? [
+            token.isExpired
+              ? m.expired_day({ day: formatDay(token.expiresAt) })
+              : m.expires_day({ day: formatDay(token.expiresAt) }),
+          ]
+        : []),
+      token.lastUsedAt ? m.last_used_day({ day: formatDay(token.lastUsedAt) }) : m.never_used(),
     ].join(' · ');
   }
 
@@ -131,10 +138,9 @@
 
 <section class="space-y-3">
   <div>
-    <h2 class="text-sm font-semibold text-[var(--text-primary)]">API tokens</h2>
+    <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.api_tokens()}</h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      The browser extension, scripts, AI assistants, and calendar apps use a token instead of your
-      password. Create one for each, so you can revoke it without affecting the others.
+      {m.the_browser_extension_scripts_ai_assistants_and()}
     </p>
   </div>
 
@@ -143,8 +149,9 @@
       class="space-y-2 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/40 p-3"
     >
       <label for="created-api-token" class="block text-xs font-medium text-[var(--text-primary)]">
-        {isCalendar ? 'Address of the calendar' : 'New token'} “{shownToken.name}”. Copy it now, it
-        is not shown again.
+        {isCalendar
+          ? m.address_of_calendar_copy_now({ name: shownToken.name })
+          : m.new_token_copy_now({ name: shownToken.name })}
       </label>
       <div class="flex items-center gap-2">
         <input
@@ -158,10 +165,10 @@
         <button type="button" onclick={copy} class={buttonClass}>
           {#if copied}
             <Check class="h-3.5 w-3.5 text-[var(--accent)]" />
-            Copied
+            {m.copied()}
           {:else}
             <Copy class="h-3.5 w-3.5" />
-            Copy
+            {m.copy()}
           {/if}
         </button>
       </div>
@@ -174,19 +181,18 @@
               onchange={() => (copied = false)}
               class="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
             />
-            On shared boards, only include what is assigned to me
+            {m.on_shared_boards_only_include_what_is()}
           </label>
         {/if}
         <p class="text-xs text-[var(--text-secondary)]">
-          Subscribe to this address in your calendar app. Everyone who knows it can see your due
-          dates, so keep it to yourself.
+          {m.subscribe_to_this_address_in_your_calendar()}
         </p>
       {/if}
     </div>
   {/if}
 
   {#if tokens.length > 0}
-    <ul aria-label="API tokens" class="space-y-2">
+    <ul aria-label={m.api_tokens()} class="space-y-2">
       {#each tokens as token (token.id)}
         <li class="rounded-lg border border-[var(--border)] px-3 py-2">
           <div class="flex items-center gap-2">
@@ -204,8 +210,8 @@
               type="button"
               disabled={busy}
               onclick={() => (revoking = token.id)}
-              aria-label={`Revoke token ${token.name}`}
-              title="Revoke token"
+              aria-label={m.revoke_token_name({ name: token.name })}
+              title={m.revoke_token()}
               class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
             >
               <Trash2 class="h-4 w-4" />
@@ -216,12 +222,16 @@
               class="mt-2 space-y-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3"
             >
               <p class="text-xs text-[var(--text-primary)]">
-                Revoke <strong>{token.name}</strong>? Whatever uses this token loses access right
-                away.
+                <ParaglideMessage
+                  message={m.revoke_name_whatever_uses_this_token_loses}
+                  inputs={{ name: token.name }}
+                >
+                  {#snippet strong({ children })}<strong>{@render children?.()}</strong>{/snippet}
+                </ParaglideMessage>
               </p>
               <div class="flex justify-end gap-2">
                 <button type="button" onclick={() => (revoking = null)} class={buttonClass}>
-                  Cancel
+                  {m.cancel()}
                 </button>
                 <button
                   type="button"
@@ -229,7 +239,7 @@
                   onclick={() => revoke(token)}
                   class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-text)] hover:opacity-90"
                 >
-                  Revoke
+                  {m.revoke()}
                 </button>
               </div>
             </div>
@@ -242,7 +252,7 @@
   <form onsubmit={create} class="space-y-3">
     <div class="grid gap-3 sm:grid-cols-2">
       <div class="sm:col-span-2">
-        <label for="api-token-name" class={labelClass}>Name</label>
+        <label for="api-token-name" class={labelClass}>{m.name()}</label>
         <input
           id="api-token-name"
           type="text"
@@ -250,12 +260,12 @@
           required
           maxlength="60"
           autocomplete="off"
-          placeholder="Where you use it, such as Chrome at work"
+          placeholder={m.where_you_use_it_such_as_chrome()}
           class="{fieldClass} w-full"
         />
       </div>
       <div>
-        <label for="api-token-scope" class={labelClass}>Access</label>
+        <label for="api-token-scope" class={labelClass}>{m.access()}</label>
         <select
           id="api-token-scope"
           bind:value={scope}
@@ -268,7 +278,7 @@
         </select>
       </div>
       <div>
-        <label for="api-token-expiry" class={labelClass}>Last day (optional)</label>
+        <label for="api-token-expiry" class={labelClass}>{m.last_day_optional()}</label>
         <input
           id="api-token-expiry"
           type="date"
@@ -295,7 +305,7 @@
         disabled={busy || !name.trim()}
         class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Create token
+        {m.create_token()}
       </button>
     </div>
   </form>

@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -19,7 +20,6 @@ const DEFAULT_MAX_MB = 25;
 const HIGHEST_MAX_MB = 4000;
 const MAX_NAME_LENGTH = 200;
 export const MAX_ATTACHMENTS = 100;
-const NOT_FOUND = 'File not found';
 /** Codes of errors that mean that the browser went away. */
 const INTERRUPTED = new Set(['ABORT_ERR', 'ECONNRESET', 'ERR_STREAM_PREMATURE_CLOSE']);
 /** Removed files can be put back for this long. */
@@ -108,10 +108,10 @@ function requireTarget(db: DatabaseSync, actor: Actor, apiEntryId: string): Targ
     )
     .get(id) as Omit<Target, 'id'> & { count: number };
   if (entry.type !== 'card' && entry.type !== 'link') {
-    throw new DomainError(400, 'Only cards and links can have files');
+    throw new DomainError(400, m.only_cards_and_links_can_have_files());
   }
   if (entry.count >= MAX_ATTACHMENTS) {
-    throw new DomainError(400, `An entry can have up to ${MAX_ATTACHMENTS} files`);
+    throw new DomainError(400, m.an_entry_can_have_up_to_files({ max: MAX_ATTACHMENTS }));
   }
   return { id, type: entry.type, title: entry.title, boardId: entry.boardId };
 }
@@ -122,7 +122,7 @@ function announce(db: DatabaseSync, actor: Actor, target: Target, kind: Activity
 }
 
 const tooLarge = (maxBytes: number) =>
-  new DomainError(413, `Files can have up to ${Math.floor(maxBytes / MB)} MB`);
+  new DomainError(413, m.files_can_have_up_to_size({ size: Math.floor(maxBytes / MB) }));
 
 /** Writes a request body to a new file without keeping it in memory. */
 export async function receiveFile(
@@ -131,7 +131,7 @@ export async function receiveFile(
   maxBytes: number,
   onTooLarge: () => Error = () => tooLarge(maxBytes),
 ): Promise<number> {
-  if (!body) throw new DomainError(400, 'The file is empty');
+  if (!body) throw new DomainError(400, m.the_file_is_empty());
   await fs.mkdir(path.dirname(target), { recursive: true });
   let size = 0;
   // Opened first, or the file could appear after a failed upload was cleaned up
@@ -149,15 +149,15 @@ export async function receiveFile(
       },
       handle.createWriteStream(),
     );
-    if (size === 0) throw new DomainError(400, 'The file is empty');
+    if (size === 0) throw new DomainError(400, m.the_file_is_empty());
   } catch (err) {
     await handle.close();
     await fs.rm(target, { force: true });
     if (isPayloadTooLargeError(err) && !(err instanceof DomainError)) {
-      throw new DomainError(413, 'This file is larger than the BODY_SIZE_LIMIT of the server');
+      throw new DomainError(413, m.this_file_is_larger_than_the_body());
     }
     if (INTERRUPTED.has((err as NodeJS.ErrnoException).code ?? '')) {
-      throw new DomainError(400, 'The upload was interrupted');
+      throw new DomainError(400, m.the_upload_was_interrupted());
     }
     throw err;
   }
@@ -174,7 +174,7 @@ export async function addAttachment(
 ): Promise<Attachment> {
   requireTarget(db, actor, apiEntryId);
   const maxBytes = maxAttachmentBytes();
-  if (maxBytes === 0) throw new DomainError(403, 'Attaching files is turned off on this server');
+  if (maxBytes === 0) throw new DomainError(403, m.attaching_files_is_turned_off());
   if ((file.declaredSize ?? 0) > maxBytes) throw tooLarge(maxBytes);
 
   const fileId = crypto.randomUUID();
@@ -212,8 +212,8 @@ export function openAttachment(
   dir = getFilesDir(),
 ): { name: string; path: string } {
   const row = readAttachment(db, id);
-  if (!row || row.deleted_at) throw new DomainError(404, NOT_FOUND);
-  requireEntry(db, actor, row.entry_id, 'viewer', NOT_FOUND);
+  if (!row || row.deleted_at) throw new DomainError(404, m.file_not_found());
+  requireEntry(db, actor, row.entry_id, 'viewer', m.file_not_found());
   return { name: row.name, path: path.join(dir, row.file) };
 }
 
@@ -226,8 +226,8 @@ export function setAttachmentRemoved(
 ): Attachment {
   return withTransaction(db, () => {
     const row = readAttachment(db, id);
-    if (!row) throw new DomainError(404, NOT_FOUND);
-    const entryId = requireEntry(db, actor, row.entry_id, 'editor', NOT_FOUND);
+    if (!row) throw new DomainError(404, m.file_not_found());
+    const entryId = requireEntry(db, actor, row.entry_id, 'editor', m.file_not_found());
     if (removed !== (row.deleted_at !== null)) {
       const entry = db
         .prepare(

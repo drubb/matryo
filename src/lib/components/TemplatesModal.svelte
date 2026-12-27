@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+  import { m } from '#lib/paraglide/messages.js';
   import { Layers, LayoutTemplate, Trash2, Users, X } from '@lucide/svelte';
   import type { BoardTemplate } from '#lib/types.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
@@ -91,20 +93,20 @@
     <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
       <div class="flex items-center gap-2">
         <span
-          title="Board templates"
+          title={m.board_templates()}
           class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
         >
           <LayoutTemplate class="h-4 w-4" />
         </span>
         <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
-          Board Templates
+          {m.board_templates_heading()}
         </h1>
       </div>
       <button
         type="button"
         onclick={() => dialogEl?.close()}
-        aria-label="Close dialog"
-        title="Close dialog"
+        aria-label={m.close_dialog()}
+        title={m.close_dialog()}
         class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
       >
         <X class="h-4 w-4" />
@@ -116,8 +118,13 @@
     >
       {#if templates.length === 0}
         <p class="py-6 text-center text-sm text-[var(--text-muted)]">
-          No templates saved yet. Open any board and choose <strong>Save as template</strong> under
-          <strong>More</strong> to store its columns, and its entries if you want.
+          <ParaglideMessage message={m.no_templates_saved_yet_open_any_board} inputs={{}}>
+            {#snippet strong({ children })}<strong>
+                {@render children?.()}
+              </strong>{/snippet}{#snippet strong2({ children })}<strong>
+                {@render children?.()}
+              </strong>{/snippet}
+          </ParaglideMessage>
         </p>
       {:else}
         {#each templates as tpl (tpl.id)}
@@ -137,7 +144,7 @@
                   {#if tpl.columns.length > 0}
                     {#each tpl.columns as colTitle, idx (idx)}
                       <span
-                        title="Column"
+                        title={m.column()}
                         class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]"
                       >
                         <Layers class="h-3 w-3 opacity-70" />
@@ -145,19 +152,20 @@
                       </span>
                     {/each}
                   {:else}
-                    <span class="text-xs text-[var(--text-muted)] italic">Empty (0 columns)</span>
+                    <span class="text-xs text-[var(--text-muted)] italic">
+                      {m.empty_0_columns()}
+                    </span>
                   {/if}
                 </div>
                 {#if tpl.entryCount > 0}
                   <p class="mt-2 text-xs text-[var(--text-secondary)]">
-                    Contains {tpl.entryCount}
-                    {tpl.entryCount === 1 ? 'entry' : 'entries'}
+                    {m.contains_count_entries({ count: tpl.entryCount })}
                   </p>
                 {/if}
                 {#if tpl.owner}
                   <p class="mt-2 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                     <Users class="h-3.5 w-3.5 shrink-0" />
-                    Made available by {personName(tpl.owner)}
+                    {m.made_available_by_person({ person: personName(tpl.owner) })}
                   </p>
                 {:else if canShare || tpl.isShared}
                   <label
@@ -170,7 +178,7 @@
                       onchange={(e) => handleShare(tpl, e.currentTarget)}
                       class="h-3.5 w-3.5 rounded border-[var(--border)]"
                     />
-                    Available to everyone<span class="sr-only">: {tpl.name}</span>
+                    {m.available_to_everyone()}<span class="sr-only">: {tpl.name}</span>
                   </label>
                   {#if tpl.entryCount > 0}
                     <p
@@ -178,8 +186,8 @@
                       class="mt-1 text-xs text-[var(--text-secondary)]"
                     >
                       {tpl.isShared
-                        ? 'Everyone can read its entries and download their files.'
-                        : 'If you tick this, everyone can read its entries and download their files.'}
+                        ? m.everyone_can_read_its_entries_and_download()
+                        : m.if_you_tick_this_everyone_can_read()}
                     </p>
                   {/if}
                 {/if}
@@ -189,8 +197,8 @@
                   type="button"
                   disabled={deletingId === tpl.id}
                   onclick={() => (confirmingDeleteId = tpl.id)}
-                  aria-label={`Delete template ${tpl.name}`}
-                  title="Delete template"
+                  aria-label={m.delete_template_name({ name: tpl.name })}
+                  title={m.delete_template()}
                   class="shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] disabled:opacity-50"
                 >
                   <Trash2 class="h-4 w-4" />
@@ -202,9 +210,14 @@
                 class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5"
               >
                 <p class="text-xs font-medium text-[var(--text-primary)]">
-                  Delete template “{tpl.name}”{tpl.owner
-                    ? ` by ${personName(tpl.owner)}`
-                    : ''}{tpl.isShared ? ' for everyone' : ''}? Existing boards are not affected.
+                  {tpl.owner
+                    ? m.delete_template_by_person_question({
+                        name: tpl.name,
+                        person: personName(tpl.owner),
+                      })
+                    : tpl.isShared
+                      ? m.delete_template_for_everyone_question({ name: tpl.name })
+                      : m.delete_template_question({ name: tpl.name })}
                 </p>
                 <div class="flex items-center gap-1.5">
                   <button
@@ -213,7 +226,7 @@
                     onclick={() => (confirmingDeleteId = null)}
                     class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] disabled:opacity-50"
                   >
-                    Cancel
+                    {m.cancel()}
                   </button>
                   <button
                     type="button"
@@ -221,7 +234,7 @@
                     onclick={() => handleDelete(tpl)}
                     class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
                   >
-                    {deletingId === tpl.id ? 'Deleting…' : 'Delete'}
+                    {deletingId === tpl.id ? m.deleting() : 'Delete'}
                   </button>
                 </div>
               </div>
@@ -239,7 +252,7 @@
         onclick={() => dialogEl?.close()}
         class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
       >
-        Done
+        {m.done()}
       </button>
     </div>
   </div>

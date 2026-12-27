@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
@@ -6,6 +7,14 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig(({ command }) => ({
   plugins: [
+    // Turns messages/*.json into functions. The `messages` script does the same without Vite.
+    paraglideVitePlugin({
+      project: './project.inlang',
+      outdir: './src/lib/paraglide',
+      strategy: ['baseLocale'],
+      // Builds would write files that a running dev server cannot read.
+      outputStructure: command === 'build' ? 'message-modules' : undefined,
+    }),
     tailwindcss(),
     sveltekit({
       preprocess: vitePreprocess(),

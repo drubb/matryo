@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { Marked } from 'marked';
 import hljs from 'highlight.js/lib/common';
 import twig from 'highlight.js/lib/languages/twig';
@@ -162,7 +163,7 @@ export function renderMarkdown(
     const isInteractive = options.interactiveTasks && parts.length - 1 === countTaskLines(source);
     rawHtml = parts.reduce((html, part, i) => {
       const state = isInteractive ? `data-task="${i - 1}"` : 'disabled';
-      return `${html}<input type="checkbox" class="md-task" aria-label="Task ${i}" ${state}${part}`;
+      return `${html}<input type="checkbox" class="md-task" aria-label="${m.task_number({ number: i })}" ${state}${part}`;
     });
   }
   if (typeof window === 'undefined') return '';

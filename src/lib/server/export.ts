@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -343,24 +344,24 @@ export async function readZipExport(
     .filter((name) => name === JSON_IN_ZIP || /^[^/]+\/matryo\.json$/.test(name))
     .toSorted((a, b) => a.length - b.length)
     .at(0);
-  if (file === undefined) throw new DomainError(400, 'This ZIP file is not an export of Matryo');
+  if (file === undefined) throw new DomainError(400, m.this_zip_file_is_not_an_export());
   let raw: unknown;
   try {
     raw = JSON.parse((await zip.read(file, MAX_JSON_BYTES)).toString('utf8'));
   } catch (err) {
     if (err instanceof DomainError) throw err;
-    throw new DomainError(400, 'Invalid export file: damaged data');
+    throw new DomainError(400, m.invalid_export_file_damaged_data());
   }
   const folder = file.slice(0, -JSON_IN_ZIP.length);
   const data = parseWorkspaceExport(raw);
   const maxBytes = maxAttachmentBytes();
   for (const { path: file, name } of filesInExport(data)) {
     if (!zip.has(folder + file)) {
-      throw new DomainError(400, `Invalid export file: "${name}" is missing`);
+      throw new DomainError(400, m.invalid_export_file_name_is_missing({ name }));
     }
     if (zip.sizeOf(folder + file) > maxBytes) {
       const limit = Math.floor(maxBytes / 1024 / 1024);
-      throw new DomainError(413, `"${name}" is larger than this server allows (${limit} MB)`);
+      throw new DomainError(413, m.name_is_larger_than_this_server_allows({ name, limit }));
     }
   }
   const images = zip.names.flatMap((name) => {
@@ -453,7 +454,10 @@ export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
   const parsed = workspaceExportSchema.safeParse(rawPayload);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    throw new DomainError(400, `Invalid export file: ${issue?.message ?? 'schema mismatch'}`);
+    throw new DomainError(
+      400,
+      m.invalid_export_file({ reason: issue?.message ?? 'schema mismatch' }),
+    );
   }
   const data = parsed.data;
 
@@ -464,7 +468,7 @@ export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
     (rootEntry.type !== 'board' && rootEntry.type !== 'collection') ||
     rootEntry.column_id !== null
   ) {
-    throw new DomainError(400, 'Invalid export file: missing valid root board');
+    throw new DomainError(400, m.invalid_export_file_missing_valid_root_board());
   }
 
   const entryById = new Map<string, (typeof data.entries)[number]>();
@@ -559,24 +563,24 @@ export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
   const labelIds = new Set(data.labels.map((l) => l.id));
   const labelNames = new Set(data.labels.map((l) => l.name.toLowerCase()));
   if (labelIds.size !== data.labels.length || labelNames.size !== data.labels.length) {
-    throw new DomainError(400, 'Invalid export file: duplicate labels');
+    throw new DomainError(400, m.invalid_export_file_duplicate_labels());
   }
   for (const link of data.entry_labels) {
     if (!entryById.has(link.entry_id) || !labelIds.has(link.label_id)) {
-      throw new DomainError(400, 'Invalid export file: label assigned to a missing entry');
+      throw new DomainError(400, m.invalid_export_file_label_assigned_to_a());
     }
   }
   for (const comment of data.comments) {
     const type = entryById.get(comment.entry_id)?.type;
     if (type !== 'card' && type !== 'link') {
-      throw new DomainError(400, 'Invalid export file: comment on a missing card or link');
+      throw new DomainError(400, m.invalid_export_file_comment_on_a_missing());
     }
   }
 
   for (const { entry_id } of data.attachments) {
     const type = entryById.get(entry_id)?.type;
     if (type !== 'card' && type !== 'link') {
-      throw new DomainError(400, 'Invalid export file: file on a missing card or link');
+      throw new DomainError(400, m.invalid_export_file_file_on_a_missing());
     }
   }
 

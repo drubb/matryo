@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { FontSizePreference } from './types.js';
 
 const STORAGE_KEY = 'matryo-font-size';
@@ -7,9 +8,27 @@ export const FONT_SIZE_OPTIONS: ReadonlyArray<{
   label: string;
   percent: string;
 }> = [
-  { value: 'small', label: 'Small', percent: '100%' },
-  { value: 'medium', label: 'Medium', percent: '110%' },
-  { value: 'large', label: 'Large', percent: '125%' },
+  {
+    value: 'small',
+    get label() {
+      return m.small();
+    },
+    percent: '100%',
+  },
+  {
+    value: 'medium',
+    get label() {
+      return m.medium();
+    },
+    percent: '110%',
+  },
+  {
+    value: 'large',
+    get label() {
+      return m.large();
+    },
+    percent: '125%',
+  },
 ];
 
 export function isFontSizePreference(val: unknown): val is FontSizePreference {

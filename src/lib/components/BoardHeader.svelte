@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import {
     Archive,
     ArrowUpDown,
@@ -89,47 +90,49 @@
     if (archivedCount > 0) {
       actions.push({
         icon: Archive,
-        text: `Archive (${archivedCount})`,
-        label: `Show ${archivedCount} archived ${archivedCount === 1 ? 'entry' : 'entries'}`,
+        text: m.archive_with_count({ count: archivedCount }),
+        label: m.show_count_archived_entries({ count: archivedCount }),
         run: onShowArchive,
       });
     }
     if (isShared) {
       actions.push({
         icon: History,
-        text: 'Activity',
-        label: 'Show what happened on this board',
+        text: m.activity(),
+        label: m.show_what_happened_on_this_board(),
         run: onShowActivity,
       });
     }
     if (access !== 'viewer') {
       actions.push({
         icon: ThumbsUp,
-        text: 'Voting',
-        label: 'Set up votes for the entries on this board',
+        text: m.voting(),
+        label: m.set_up_votes_for_the_entries_on(),
         run: onSetUpVoting,
       });
     }
     if (access !== 'viewer') {
       actions.push({
         icon: isCollection ? Columns3 : LayoutGrid,
-        text: isCollection ? 'Convert to board' : 'Convert to collection',
-        label: isCollection ? 'Convert collection to board' : 'Convert board to collection',
+        text: isCollection ? m.convert_to_board() : m.convert_to_collection(),
+        label: isCollection ? m.convert_collection_to_board() : m.convert_board_to_collection(),
         run: onConvert,
       });
     }
     if (!isCollection) {
       actions.push({
         icon: BookmarkPlus,
-        text: 'Save as template',
-        label: 'Save board as template',
+        text: m.save_as_template(),
+        label: m.save_board_as_template(),
         run: onSaveTemplate,
       });
     }
     return actions;
   });
   let favoriteLabel = $derived(
-    board.isFavorite ? `Remove ${board.title} from favorites` : `Add ${board.title} to favorites`,
+    board.isFavorite
+      ? m.remove_title_from_favorites({ title: board.title })
+      : m.add_title_to_favorites({ title: board.title }),
   );
 
   const buttonClass = (pressed = false) => [
@@ -146,6 +149,7 @@
   label: string,
   onclick: () => void,
   pressed?: boolean,
+  name?: string,
 )}
   <button
     type="button"
@@ -153,6 +157,7 @@
     title={label}
     aria-label={label}
     aria-pressed={pressed}
+    data-action={name}
     class={buttonClass(pressed)}
   >
     <ButtonIcon class="h-3.5 w-3.5" aria-hidden="true" />
@@ -169,7 +174,7 @@
   <div class="min-w-0 flex-1 basis-64">
     <div class="flex items-center gap-2">
       {#if isCollection}
-        <span class="inline-flex shrink-0" title="Collection">
+        <span class="inline-flex shrink-0" title={m.collection()}>
           <LayoutGrid class="h-5 w-5 text-[var(--accent)]" />
         </span>
       {/if}
@@ -184,7 +189,7 @@
         onclick={onToggleFavorite}
         aria-label={favoriteLabel}
         aria-pressed={Boolean(board.isFavorite)}
-        title={board.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        title={board.isFavorite ? m.remove_from_favorites() : m.add_to_favorites()}
         class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-[var(--bg-muted)] {board.isFavorite
           ? 'text-[var(--star)]'
           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
@@ -194,8 +199,8 @@
       {#if access !== 'viewer'}<button
           type="button"
           onclick={onEdit}
-          aria-label="Edit title and description"
-          title="Edit details"
+          aria-label={m.edit_title_and_description()}
+          title={m.edit_details()}
           class="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <Pencil class="h-4 w-4" />
@@ -203,7 +208,9 @@
     </div>
     {#if owner}
       <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-        Shared by {personName(owner)}{access === 'viewer' ? ' · You can view this board' : ''}
+        {m.shared_by_person({ person: personName(owner) })}{access === 'viewer'
+          ? ` · ${m.you_can_view_this_board()}`
+          : ''}
       </p>
     {/if}
     {#if board.description}
@@ -214,7 +221,7 @@
     {#if voting && voting.limit !== null}
       <p
         role="status"
-        title="Your votes for entries on this board"
+        title={m.your_votes_for_entries_on_this_board()}
         class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]"
       >
         <ThumbsUp class="h-3.5 w-3.5" aria-hidden="true" />
@@ -227,8 +234,8 @@
   <div class="flex max-w-full flex-wrap items-center gap-2">
     {@render action(
       ListFilter,
-      'Filter',
-      'Filter entries',
+      m.filter(),
+      m.filter_entries(),
       onToggleFilter,
       filterOpen || filterActive,
     )}
@@ -236,7 +243,7 @@
          where they were put. Without enough space, the manual order is only an icon. The frame shows
          the focus instead of the field inside it. -->
     <label
-      title="Sort entries"
+      title={m.sort_entries()}
       onpointerdown={() => (sortedByPointer = true)}
       class="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border py-1.5 pl-2.5 text-xs font-medium transition-colors hover:border-[var(--accent)] {sortedByPointer
         ? ''
@@ -247,7 +254,7 @@
       <ArrowUpDown class="h-3.5 w-3.5" />
       <select
         bind:value={sort.order}
-        aria-label="Sort entries"
+        aria-label={m.sort_entries()}
         onkeydown={() => (sortedByPointer = false)}
         onblur={() => (sortedByPointer = false)}
         class="cursor-pointer bg-transparent pr-1.5 outline-none! {sort.active
@@ -260,21 +267,28 @@
       </select>
     </label>
     {#if access !== 'viewer'}
-      {@render action(ListChecks, 'Select', 'Select entries', onToggleSelection, isSelecting)}
+      {@render action(
+        ListChecks,
+        m.select(),
+        m.select_entries(),
+        onToggleSelection,
+        isSelecting,
+        'select',
+      )}
     {/if}
     {#if board.id !== 'root'}
       {@render action(
         Users,
-        isShared ? 'Shared' : 'Share',
-        owner ? 'Show who has access' : 'Share with other people',
+        isShared ? m.shared() : m.share(),
+        owner ? m.show_who_has_access() : m.share_with_other_people(),
         onShare,
       )}
     {/if}
     {#if moreActions.length > 0}
-      <Dropdown label="More actions" align="end" class={buttonClass(false)}>
+      <Dropdown label={m.more_actions()} align="end" class={buttonClass(false)}>
         {#snippet button()}
           <Ellipsis class="h-3.5 w-3.5" />
-          <span class="hidden @lg:inline">More</span>
+          <span class="hidden @lg:inline">{m.more()}</span>
         {/snippet}
         {#snippet children(close)}
           <ul class="min-w-48">

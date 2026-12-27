@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
 import type { bulkSchema } from '#lib/types.js';
@@ -36,8 +37,8 @@ export function runBulkAction(
         if (!transferOwnership) {
           const boardId =
             targetBoardId === undefined
-              ? requireColumn(db, actor, columnId!, 'editor', 'Target column not found')
-              : requireEntry(db, actor, targetBoardId, 'editor', 'Target board not found');
+              ? requireColumn(db, actor, columnId!, 'editor', m.target_column_not_found())
+              : requireEntry(db, actor, targetBoardId, 'editor', m.target_board_not_found());
           confirmTransfer(db, actor, ids, boardId);
         }
         return updateAll({ columnId, targetBoardId, position: END, transferOwnership });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { untrack } from 'svelte';
   import { Search } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -22,10 +23,10 @@
 
   const LIMIT = 50;
   const TYPES: Array<{ value: EntryType; label: string }> = [
-    { value: 'card', label: 'Cards' },
-    { value: 'link', label: 'Links' },
-    { value: 'board', label: 'Boards' },
-    { value: 'collection', label: 'Collections' },
+    { value: 'card', label: m.cards() },
+    { value: 'link', label: m.links() },
+    { value: 'board', label: m.boards() },
+    { value: 'collection', label: m.collections() },
   ];
 
   let query = $state('');
@@ -88,7 +89,7 @@
         error = '';
       } catch (err) {
         if (controller.signal.aborted) return;
-        error = err instanceof Error ? err.message : 'The search failed';
+        error = err instanceof Error ? err.message : m.the_search_failed();
       }
       searching = false;
     }, 180);
@@ -100,10 +101,10 @@
 
   let status = $derived.by(() => {
     if (error) return '';
-    if (!results) return searching ? 'Searching…' : '';
-    if (results.length === 0) return searching ? 'Searching…' : 'Nothing found';
-    if (results.length === LIMIT) return `The first ${LIMIT} results`;
-    return `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
+    if (!results) return searching ? m.searching() : '';
+    if (results.length === 0) return searching ? m.searching() : m.nothing_found();
+    if (results.length === LIMIT) return m.the_first_count_results({ count: LIMIT });
+    return m.count_results({ count: results.length });
   });
 
   function toggleLabel(name: string) {
@@ -130,7 +131,7 @@
   const selectClass = 'min-w-0 flex-1 text-xs sm:flex-none';
 </script>
 
-<Modal {open} title="Search" wide {onClose}>
+<Modal {open} title={m.search()} wide {onClose}>
   {#snippet icon()}<Search class="h-4 w-4" />{/snippet}
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -140,7 +141,7 @@
   >
     <form
       role="search"
-      aria-label="All boards"
+      aria-label={m.all_boards()}
       onsubmit={(e) => {
         e.preventDefault();
         if (!searching) listEl?.querySelector('a')?.click();
@@ -153,18 +154,18 @@
         type="search"
         autofocus
         bind:value={query}
-        placeholder="Search titles, text, links, and comments…"
-        aria-label="Search titles, text, links, and comments"
+        placeholder={m.search_titles_text_links_and_comments_placeholder()}
+        aria-label={m.search_titles_text_links_and_comments()}
         class="{fieldClass} w-full text-sm"
       />
       <div class="flex flex-wrap items-center gap-2">
-        <select bind:value={type} aria-label="Type" class="{fieldClass} {selectClass}">
-          <option value="">All types</option>
+        <select bind:value={type} aria-label={m.type()} class="{fieldClass} {selectClass}">
+          <option value="">{m.all_types()}</option>
           {#each TYPES as option (option.value)}
             <option value={option.value}>{option.label}</option>
           {/each}
         </select>
-        <select bind:value={due} aria-label="Due date" class="{fieldClass} {selectClass}">
+        <select bind:value={due} aria-label={m.due_date()} class="{fieldClass} {selectClass}">
           {#each DUE_FILTERS as option (option.value)}
             <option value={option.value}>{option.label}</option>
           {/each}
@@ -173,14 +174,14 @@
       {#if labels.length > 0}
         <div
           role="group"
-          aria-label="Labels"
+          aria-label={m.labels()}
           class="kanban-scroll flex max-h-24 flex-wrap gap-2 overflow-y-auto p-0.5"
         >
           {#each labels as label (label.name)}
             <button
               type="button"
               aria-pressed={chosenLabels.includes(label.name)}
-              title={`Filter by label ${label.name}`}
+              title={m.filter_by_label_name({ name: label.name })}
               onclick={() => toggleLabel(label.name)}
               class="inline-flex max-w-40 cursor-pointer rounded-full"
             >
@@ -198,7 +199,7 @@
       {#if error}
         <p role="alert" class="px-2 text-sm text-[var(--danger)]">{error}</p>
       {:else if results}
-        <ul bind:this={listEl} aria-label="Results" class="space-y-1">
+        <ul bind:this={listEl} aria-label={m.results()} class="space-y-1">
           {#each results as hit (hit.id)}
             <li>
               <a
@@ -213,17 +214,17 @@
                   <span class="min-w-0 truncate">{hit.title}</span>
                   {#if hit.dueDate}
                     <span class="ml-auto shrink-0 text-xs text-[var(--text-secondary)]">
-                      Due {formatDueDate(hit.dueDate)}
+                      {m.due_on_date({ date: formatDueDate(hit.dueDate) })}
                     </span>
                   {/if}
                 </span>
                 {#if hit.snippet}
                   <span class="mt-0.5 line-clamp-2 pl-5 text-xs text-[var(--text-secondary)]">
-                    {hit.isComment ? 'Comment: ' : ''}{hit.snippet}
+                    {hit.isComment ? m.comment() : ''}{hit.snippet}
                   </span>
                 {/if}
                 <span class="mt-0.5 block truncate pl-5 text-xs text-[var(--text-muted)]">
-                  {hit.archived ? 'Archived · ' : ''}{hit.location}
+                  {hit.archived ? m.archived() : ''}{hit.location}
                 </span>
               </a>
             </li>
@@ -231,7 +232,7 @@
         </ul>
       {:else if !searching}
         <p class="px-2 text-sm text-[var(--text-secondary)]">
-          Enter a term or choose a filter to search all of your boards.
+          {m.enter_a_term_or_choose_a_filter()}
         </p>
       {/if}
     </div>

@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { BoardVoting, EntryType, Voter } from '#lib/types.js';
 import { requireEntry, type Actor } from './access.js';
@@ -74,22 +75,19 @@ export function setVotes(
       votes: number | null;
     };
     if (entry.type !== 'card' && entry.type !== 'link') {
-      throw new DomainError(400, 'Only cards and links can have votes');
+      throw new DomainError(400, m.only_cards_and_links_can_have_votes());
     }
     const before = Number(entry.votes ?? 0);
     if (count === before) return listVoters(db, actor, entryId);
     if (count > before) {
       const { enabled, limit, stackable } = toVoting(entry);
-      if (!enabled) throw new DomainError(400, 'Voting is turned off on this board');
-      if (entry.archived_at) throw new DomainError(400, 'Archived entries cannot get votes');
+      if (!enabled) throw new DomainError(400, m.voting_is_turned_off_on_this_board());
+      if (entry.archived_at) throw new DomainError(400, m.archived_entries_cannot_get_votes());
       if (count > 1 && !stackable) {
-        throw new DomainError(400, 'Each entry can only get one vote from you on this board');
+        throw new DomainError(400, m.each_entry_can_only_get_one_vote());
       }
       if (limit !== null && countUsedVotes(db, actor, entry.board_id) - before + count > limit) {
-        throw new DomainError(
-          400,
-          `You can use ${limit} ${limit === 1 ? 'vote' : 'votes'} on this board. Take one back first.`,
-        );
+        throw new DomainError(400, m.you_can_use_limit_votes({ limit }));
       }
     }
     if (count === 0) {
@@ -109,14 +107,14 @@ export function setVotes(
 }
 
 function requireBoard(db: DatabaseSync, actor: Actor, apiBoardId: string) {
-  const id = requireEntry(db, actor, apiBoardId, 'editor', 'Board not found');
+  const id = requireEntry(db, actor, apiBoardId, 'editor', m.board_not_found());
   const board = db.prepare('SELECT id, type, title FROM entries WHERE id = ?').get(id) as {
     id: string;
     type: EntryType;
     title: string;
   };
   if (board.type !== 'board' && board.type !== 'collection') {
-    throw new DomainError(404, 'Board not found');
+    throw new DomainError(404, m.board_not_found());
   }
   return board;
 }

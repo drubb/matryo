@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { getDueState, type DueFilter } from './due-date.js';
 import type { EntrySummary } from './types.js';
 
@@ -5,9 +6,24 @@ import type { EntrySummary } from './types.js';
 export type VoteFilter = 'any' | 'voted' | 'unvoted';
 
 export const VOTE_FILTERS: ReadonlyArray<{ value: VoteFilter; label: string }> = [
-  { value: 'any', label: 'All votes' },
-  { value: 'voted', label: 'With votes' },
-  { value: 'unvoted', label: 'Without votes' },
+  {
+    value: 'any',
+    get label() {
+      return m.all_votes();
+    },
+  },
+  {
+    value: 'voted',
+    get label() {
+      return m.with_votes();
+    },
+  },
+  {
+    value: 'unvoted',
+    get label() {
+      return m.without_votes();
+    },
+  },
 ];
 
 export interface BoardFilterCriteria {

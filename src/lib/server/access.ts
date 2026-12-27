@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { BoardAccess } from '#lib/types.js';
 import { DomainError } from './errors.js';
@@ -89,12 +90,12 @@ export function requireEntry(
   actor: Actor,
   apiId: string,
   level: AccessLevel,
-  notFound = 'Entry not found',
+  notFound = m.entry_not_found(),
 ): string {
   const id = toDbId(actor, apiId);
   const rank = accessRank(db, actor, id);
   if (rank === 0) throw new DomainError(404, notFound);
-  if (rank < RANK[level]) throw new DomainError(403, 'You can only view this board');
+  if (rank < RANK[level]) throw new DomainError(403, m.you_can_only_view_this_board());
   return id;
 }
 
@@ -104,7 +105,7 @@ export function requireColumn(
   actor: Actor,
   columnId: string,
   level: AccessLevel,
-  notFound = 'Column not found',
+  notFound = m.column_not_found(),
 ): string {
   const row = db.prepare('SELECT board_id FROM columns WHERE id = ?').get(columnId) as
     { board_id: string } | undefined;
@@ -125,7 +126,7 @@ export function canManage(db: DatabaseSync, actor: Actor, entryId: string): bool
 
 export function requireManage(db: DatabaseSync, actor: Actor, entryId: string): void {
   if (!canManage(db, actor, entryId)) {
-    throw new DomainError(403, 'Only its owner can move, archive, duplicate, or delete this board');
+    throw new DomainError(403, m.only_its_owner_can_move_archive_duplicate());
   }
 }
 

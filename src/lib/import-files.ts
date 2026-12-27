@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { toIsoDate } from './due-date.js';
 import type { LabelColor } from './label-colors.js';
 import type { ImportEntryPayload, ImportPayload } from './types.js';
@@ -28,10 +29,10 @@ export function parseImportFile(text: string): ParsedImport {
   try {
     json = JSON.parse(text);
   } catch {
-    throw new Error('This is neither a Trello board nor a bookmarks file.');
+    throw new Error(m.this_is_neither_trello_nor_bookmarks());
   }
   if (isRecord(json) && Array.isArray(json.entries) && Array.isArray(json.columns)) {
-    throw new Error('This is an export from Matryo. Use “Import JSON” for it.');
+    throw new Error(m.this_is_an_export_from_matryo());
   }
   return parseTrelloBoard(json);
 }
@@ -45,7 +46,6 @@ function isRecord(value: unknown): value is Json {
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 const records = (value: unknown): Json[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 const byPosition = (a: Json, b: Json) => (Number(a.pos) || 0) - (Number(b.pos) || 0);
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 function cut(value: string, max: number): string {
   return value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
@@ -107,16 +107,16 @@ const escapeLinkText = (value: string) => value.replace(/[\\[\]]/g, '\\$&').repl
 
 function parseTrelloBoard(json: unknown): ParsedImport {
   if (!isRecord(json) || !Array.isArray(json.lists) || !Array.isArray(json.cards)) {
-    throw new Error('This JSON file is not an export of a Trello board.');
+    throw new Error(m.this_json_file_is_not_from_trello());
   }
   const lists = records(json.lists).toSorted(byPosition);
   const open = lists.filter((l) => !l.closed);
   const columns = (open.length > 0 ? open : lists.slice(0, 1)).map((l) => ({
     id: text(l.id),
-    title: cut(text(l.name).trim() || 'Untitled', MAX_COLUMN_TITLE),
+    title: cut(text(l.name).trim() || m.untitled(), MAX_COLUMN_TITLE),
     entries: [] as ImportEntryPayload[],
   }));
-  if (columns.length === 0) columns.push({ id: '', title: 'Cards', entries: [] });
+  if (columns.length === 0) columns.push({ id: '', title: m.cards(), entries: [] });
   const columnOf = new Map(columns.map((c) => [c.id, c]));
 
   const labels = new Map(
@@ -125,7 +125,7 @@ function parseTrelloBoard(json: unknown): ParsedImport {
       const name = text(l.name).trim() || (color ? color[0].toUpperCase() + color.slice(1) : '');
       return [
         text(l.id),
-        { name: cut(name || 'Label', MAX_LABEL), color: TRELLO_COLORS[color] ?? 'gray' },
+        { name: cut(name || m.label(), MAX_LABEL), color: TRELLO_COLORS[color] ?? 'gray' },
       ];
     }),
   );
@@ -154,7 +154,7 @@ function parseTrelloBoard(json: unknown): ParsedImport {
       text(card.desc),
       ...(checklists.get(id) ?? []).map((list) =>
         [
-          `### ${text(list.name).replace(/\s+/g, ' ').trim() || 'Checklist'}\n`,
+          `### ${text(list.name).replace(/\s+/g, ' ').trim() || m.checklist()}\n`,
           ...records(list.checkItems)
             .toSorted(byPosition)
             .map(
@@ -163,15 +163,15 @@ function parseTrelloBoard(json: unknown): ParsedImport {
             ),
         ].join('\n'),
       ),
-      attachments.length > 0 ? `### Attachments\n\n${attachments.join('\n')}` : '',
+      attachments.length > 0 ? `### ${m.attachments()}\n\n${attachments.join('\n')}` : '',
       // Matryo would show it as overdue
-      due && card.dueComplete ? `Was due on ${due} and is done` : '',
+      due && card.dueComplete ? m.was_due_on_due_and_is_done({ due }) : '',
     ];
     // Trello shows a card whose name is an address as a link
     const url = /^https?:\/\/\S+$/i.test(text(card.name).trim()) ? safeHttpUrl(card.name) : null;
     const { overflow, ...texts } = describe(
       url ? hostnameOf(url) : text(card.name),
-      'Untitled',
+      m.untitled(),
       blocks,
     );
     (column ?? columns[0]).entries.push({
@@ -204,14 +204,18 @@ function parseTrelloBoard(json: unknown): ParsedImport {
   const about = text(json.desc).trim();
   const isShort = about.length <= MAX_SHORT_TEXT && !about.includes('\n');
   if (!isShort) {
-    const { overflow, ...texts } = describe('About this board', '', [about]);
+    const { overflow, ...texts } = describe(m.about_this_board(), '', [about]);
     columns[0].entries.unshift({
       type: 'card',
       ...texts,
       comments: overflow.map((body) => ({ body, author: null, createdAt: null })),
     });
   }
-  const { title, description } = describe(text(json.name), 'Trello board', isShort ? [about] : []);
+  const { title, description } = describe(
+    text(json.name),
+    m.trello_board(),
+    isShort ? [about] : [],
+  );
   return {
     source: 'trello',
     payload: {
@@ -222,8 +226,7 @@ function parseTrelloBoard(json: unknown): ParsedImport {
         columns: columns.map(({ title, entries }) => ({ title, entries })),
       },
     },
-    leftOut:
-      uploads > 0 ? [`${count(uploads, 'attached file')}, which became links to Trello`] : [],
+    leftOut: uploads > 0 ? [m.count_uploads_became_links({ count: uploads })] : [],
   };
 }
 
@@ -264,7 +267,7 @@ function parseBookmarks(html: string): ParsedImport {
     title: string;
     entries: ImportEntryPayload[];
   }
-  const root: Folder = { title: 'Bookmarks', entries: [] };
+  const root: Folder = { title: m.bookmarks(), entries: [] };
   const open: Folder[] = [root];
   let nextFolder: Folder | null = null;
   let last: ImportEntryPayload | null = null;
@@ -273,7 +276,7 @@ function parseBookmarks(html: string): ParsedImport {
 
   const close = (folder: Folder, parent: Folder) => {
     if (folder.entries.length === 0) return;
-    const { title, description } = describe(folder.title, 'Untitled', []);
+    const { title, description } = describe(folder.title, m.untitled(), []);
     parent.entries.push({ type: 'collection', title, description, entries: folder.entries });
   };
 
@@ -318,14 +321,14 @@ function parseBookmarks(html: string): ParsedImport {
     const folder = open.pop()!;
     close(folder, open.at(-1)!);
   }
-  if (links === 0) throw new Error('This file contains no bookmarks for web pages.');
+  if (links === 0) throw new Error(m.this_file_contains_no_bookmarks());
 
-  const { title, description } = describe(root.title, 'Bookmarks', []);
+  const { title, description } = describe(root.title, m.bookmarks(), []);
   return {
     source: 'bookmarks',
     payload: { board: { type: 'collection', title, description, entries: root.entries } },
     leftOut:
-      otherAddresses > 0 ? [count(otherAddresses, 'bookmark') + ' without a web address'] : [],
+      otherAddresses > 0 ? [m.count_bookmarks_without_web_address({ count: otherAddresses })] : [],
   };
 }
 
@@ -350,14 +353,14 @@ export function summarizeImport({ board }: ParsedImport['payload']): {
   for (const column of columns) visit(column.entries);
   visit(board.entries ?? []);
   const parts = [
-    [columns.length, 'column'],
-    [totals.card, 'card'],
-    [totals.link, 'link'],
-    [totals.collection, 'collection'],
+    [columns.length, m.count_columns],
+    [totals.card, m.count_cards],
+    [totals.link, m.count_links],
+    [totals.collection, m.count_collections],
   ] as const;
   const text = parts
     .filter(([n]) => n > 0)
-    .map(([n, word]) => count(n, word))
+    .map(([n, word]) => word({ count: n }))
     .join(', ');
   return { text, links: totals.link };
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { Plus, X } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { LABEL_COLORS } from '#lib/label-colors.js';
@@ -81,7 +82,7 @@
       await onLabelsChanged();
       assign(label);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to create label';
+      error = err instanceof Error ? err.message : m.failed_to_create_label();
     } finally {
       busy = false;
     }
@@ -140,7 +141,7 @@
 
 <div>
   <label for={`${uid}-input`} class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-    Labels
+    {m.labels()}
   </label>
   <div class="relative">
     <input
@@ -157,7 +158,7 @@
       autocomplete="off"
       bind:value={query}
       maxlength="40"
-      placeholder="Add a label…"
+      placeholder={m.add_a_label()}
       onfocus={openList}
       onclick={() => !listOpen && openList()}
       oninput={() => {
@@ -179,7 +180,7 @@
       <ul
         id={`${uid}-list`}
         role="listbox"
-        aria-label="Label suggestions"
+        aria-label={m.label_suggestions()}
         class="kanban-scroll max-h-44 overflow-y-auto {optionCount === 0 ? 'hidden' : ''}"
       >
         {#each matches as label, index (label.id)}
@@ -189,7 +190,7 @@
         {#if canCreate}
           {#snippet creation()}
             <Plus class="h-3 w-3 shrink-0" />
-            Create
+            {m.create()}
             <LabelChip label={{ name, color: nextColor }} />
           {/snippet}
           {@render option(matches.length, creation)}
@@ -198,28 +199,28 @@
       {#if optionCount === 0}
         <p class="px-2 py-1.5 text-xs text-[var(--text-muted)]">
           {#if sameName}
-            “{sameName.name}” is already assigned
+            {m.name_is_already_assigned({ name: sameName.name })}
           {:else if ownerName}
-            You can use labels that are already on this board. {ownerName} can add new ones.
+            {m.you_can_use_labels_that_are_already({ owner_name: ownerName })}
           {:else if labels.length > 0}
-            All labels are assigned. Type a name to create another one.
+            {m.all_labels_are_assigned_type_a_name()}
           {:else}
-            Type a name to create your first label.
+            {m.type_a_name_to_create_your_first()}
           {/if}
         </p>
       {/if}
     </div>
   </div>
   {#if assigned.length > 0}
-    <ul class="mt-2 flex flex-wrap gap-1.5" aria-label="Assigned labels">
+    <ul class="mt-2 flex flex-wrap gap-1.5" aria-label={m.assigned_labels()}>
       {#each assigned as label (label.id)}
         <li class="flex max-w-full">
           <LabelChip {label}>
             <button
               type="button"
               onclick={() => remove(label)}
-              aria-label={`Remove label ${label.name}`}
-              title="Remove label"
+              aria-label={m.remove_label_name({ name: label.name })}
+              title={m.remove_label()}
               class="-mr-0.5 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-70 hover:bg-[var(--text-primary)]/15 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-offset-0!"
             >
               <X class="h-3 w-3" />

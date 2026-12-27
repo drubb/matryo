@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import { invalidateAll } from '$app/navigation';
   import { Trash2, Undo2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -23,7 +25,7 @@
     error = '';
     confirming = null;
     load().catch((err: unknown) => {
-      error = err instanceof Error ? err.message : 'Failed to load the trash';
+      error = err instanceof Error ? err.message : m.failed_to_load_the_trash();
     });
   });
 
@@ -35,33 +37,33 @@
     try {
       await apiRequest(path, { method });
     } catch (err) {
-      error = err instanceof Error ? err.message : 'That did not work';
+      error = err instanceof Error ? err.message : m.that_did_not_work();
     }
     await Promise.all([load().catch(() => {}), invalidateAll()]);
     busy = false;
   }
 
   function formatDeleted(value: string): string {
-    return new Date(`${value.replace(' ', 'T')}Z`).toLocaleDateString('en', {
+    return new Date(`${value.replace(' ', 'T')}Z`).toLocaleDateString(getLocale(), {
       month: 'short',
       day: 'numeric',
     });
   }
 </script>
 
-<Modal {open} title="Trash" {onClose}>
+<Modal {open} title={m.trash()} {onClose}>
   {#snippet icon()}<Trash2 class="h-4 w-4" aria-hidden="true" />{/snippet}
   <div
     class="kanban-scroll max-h-[calc(var(--safe-height)*0.6)] space-y-2 overflow-y-auto px-6 py-5"
   >
     <p class="text-xs text-[var(--text-secondary)]">
-      Deleted items stay here for 30 days and are then removed for good.
+      {m.deleted_items_stay_here_for_30_days()}
     </p>
     {#if error}
       <p role="alert" class="text-xs text-[var(--danger)]">{error}</p>
     {/if}
     {#if items?.length === 0}
-      <p class="py-6 text-center text-sm text-[var(--text-muted)]">The trash is empty.</p>
+      <p class="py-6 text-center text-sm text-[var(--text-muted)]">{m.the_trash_is_empty()}</p>
     {:else if items}
       <ul class="space-y-2">
         {#each items as item (item.id)}
@@ -74,9 +76,11 @@
                 {item.title}
               </p>
               <p class="truncate text-xs text-[var(--text-muted)]" title={item.location}>
-                {formatDeleted(item.deletedAt)}{item.deletedBy ? ` by ${item.deletedBy}` : ''} · {item.location}
+                {item.deletedBy
+                  ? m.day_by_person({ day: formatDeleted(item.deletedAt), person: item.deletedBy })
+                  : formatDeleted(item.deletedAt)} · {item.location}
                 {#if item.itemCount > 0}
-                  · {item.itemCount} {item.itemCount === 1 ? 'item' : 'items'} inside
+                  · {m.count_items_inside({ count: item.itemCount })}
                 {/if}
               </p>
             </div>
@@ -87,25 +91,25 @@
                 onclick={() => run(`/api/trash/${item.id}`, 'DELETE')}
                 class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] hover:opacity-90 disabled:opacity-50"
               >
-                Delete for good
+                {m.delete_for_good()}
               </button>
             {:else}
               <button
                 type="button"
                 disabled={busy}
                 onclick={() => run(`/api/trash/${item.id}/restore`, 'POST')}
-                aria-label={`Restore ${item.title}`}
+                aria-label={m.restore_title({ title: item.title })}
                 class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
               >
                 <Undo2 class="h-3 w-3" aria-hidden="true" />
-                Restore
+                {m.restore()}
               </button>
               <button
                 type="button"
                 disabled={busy}
                 onclick={() => (confirming = item.id)}
-                aria-label={`Delete ${item.title} for good`}
-                title="Delete for good"
+                aria-label={m.delete_title_for_good({ title: item.title })}
+                title={m.delete_for_good()}
                 class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] disabled:opacity-50"
               >
                 <Trash2 class="h-3.5 w-3.5" />
@@ -122,7 +126,7 @@
             onclick={() => run('/api/trash', 'DELETE')}
             class="cursor-pointer rounded-lg bg-[var(--danger)] px-3 py-1.5 text-xs font-medium text-[var(--danger-text)] hover:opacity-90 disabled:opacity-50"
           >
-            Delete all {items.length} for good
+            {m.delete_all_count_for_good({ count: items.length })}
           </button>
         {:else}
           <button
@@ -131,7 +135,7 @@
             onclick={() => (confirming = 'all')}
             class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)] disabled:opacity-50"
           >
-            Empty trash
+            {m.empty_trash()}
           </button>
         {/if}
       </div>

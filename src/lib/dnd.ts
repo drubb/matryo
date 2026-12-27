@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { personName } from './people.js';
 import type { BoardTreeColumn, BoardTreeNode, EntryType } from './types.js';
 
@@ -199,7 +200,9 @@ export function collectMoveBoardOptions(
   function walk(nodes: BoardTreeNode[], prefix: string, insideExcluded: boolean) {
     for (const n of nodes) {
       const nowExcluded = insideExcluded || excludeIds.includes(n.id);
-      const rootLabel = n.owner ? `${n.title} (shared by ${personName(n.owner)})` : n.title;
+      const rootLabel = n.owner
+        ? m.title_shared_by_person({ title: n.title, person: personName(n.owner) })
+        : n.title;
       const nextPrefix = prefix ? `${prefix} / ${n.title}` : rootLabel;
       const isAllowed = n.access !== 'viewer' && (ownerId === null || n.owner?.id === ownerId);
       if (!nowExcluded && isAllowed) {
@@ -269,7 +272,7 @@ export function buildSidebarDropStops(
                 columnId: node.parentColumnId,
                 position: node.position,
               },
-              label: `Before ${node.title}`,
+              label: m.before_title({ title: node.title }),
             });
           }
           if (node.access !== 'viewer') {
@@ -281,7 +284,7 @@ export function buildSidebarDropStops(
                 columnId: node.parentColumnId,
                 position: node.position,
               },
-              label: `Inside ${node.title}`,
+              label: m.inside_title({ title: node.title }),
             });
           }
           if (node.canManage && node.parentColumnId && node.id !== item.id) {
@@ -293,7 +296,7 @@ export function buildSidebarDropStops(
                 columnId: node.parentColumnId,
                 position: node.position + 1,
               },
-              label: `After ${node.title}`,
+              label: m.after_title({ title: node.title }),
             });
           }
         }
@@ -313,7 +316,7 @@ export function buildSidebarDropStops(
                     mode: 'before',
                     position: col.position,
                   },
-                  label: `Before column ${col.title}`,
+                  label: m.before_column_title({ title: col.title }),
                 });
                 stops.push({
                   target: {
@@ -323,7 +326,7 @@ export function buildSidebarDropStops(
                     mode: 'after',
                     position: col.position + 1,
                   },
-                  label: `After column ${col.title}`,
+                  label: m.after_column_title({ title: col.title }),
                 });
               }
             } else {
@@ -335,7 +338,7 @@ export function buildSidebarDropStops(
                   mode: 'into',
                   position: col.position,
                 },
-                label: `Into column ${col.title} (${node.title})`,
+                label: m.into_column_of_board({ column: col.title, board: node.title }),
               });
             }
           }

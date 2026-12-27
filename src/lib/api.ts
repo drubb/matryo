@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { goto } from '$app/navigation';
 import { loginHref } from './next-path.js';
 
@@ -45,7 +46,7 @@ export async function apiRequest<T>(url: string, options: RequestInit = {}): Pro
 
   if (res.status === 401 && !url.startsWith('/api/auth/')) {
     await goto(loginHref(location.pathname + location.search) + location.hash);
-    throw new ApiError(401, 'Session expired');
+    throw new ApiError(401, m.session_expired());
   }
 
   const data = await res.json().catch(() => ({}));
@@ -53,7 +54,7 @@ export async function apiRequest<T>(url: string, options: RequestInit = {}): Pro
     const message =
       typeof data === 'object' && data && 'error' in data && typeof data.error === 'string'
         ? data.error
-        : `Request failed (${res.status})`;
+        : m.request_failed({ status: res.status });
     throw new ApiError(res.status, message);
   }
   return data as T;

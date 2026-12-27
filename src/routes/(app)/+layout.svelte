@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { setContext, untrack, type Snippet } from 'svelte';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { page, updated } from '$app/state';
@@ -122,7 +123,10 @@
   $effect(() => {
     if (!updated.current) return;
     untrack(() =>
-      toasts.show('Matryo was updated', 'info', { label: 'Reload', run: () => location.reload() }),
+      toasts.show(m.matryo_was_updated(), 'info', {
+        label: m.reload(),
+        run: () => location.reload(),
+      }),
     );
   });
   beforeNavigate(({ willUnload, to, cancel }) => {
@@ -196,17 +200,17 @@
       );
       await invalidateAll();
     } catch (err) {
-      toasts.showError(err, 'Failed to remove favorite');
+      toasts.showError(err, m.failed_to_remove_favorite());
     }
   }
 
   async function deleteTemplate(template: BoardTemplate) {
     try {
       await apiRequest(`/api/templates/${encodeURIComponent(template.id)}`, { method: 'DELETE' });
-      toasts.show(`Deleted template “${template.name}”`, 'success');
+      toasts.show(m.deleted_template_name({ name: template.name }), 'success');
       await invalidateAll();
     } catch (err) {
-      toasts.showError(err, 'Failed to delete template');
+      toasts.showError(err, m.failed_to_delete_template());
     }
   }
 
@@ -218,13 +222,13 @@
       });
       toasts.show(
         isShared
-          ? `Everyone can use “${template.name}” now`
-          : `Only you can use “${template.name}” now`,
+          ? m.everyone_can_use_name_now({ name: template.name })
+          : m.only_you_can_use_name_now({ name: template.name }),
         'success',
       );
       await invalidateAll();
     } catch (err) {
-      toasts.showError(err, 'Failed to update template');
+      toasts.showError(err, m.failed_to_update_template());
     }
   }
 
@@ -289,7 +293,7 @@
   {#if sidebarOpen}
     <aside
       bind:this={desktopSidebarEl}
-      aria-label="Boards navigation"
+      aria-label={m.boards_navigation()}
       class="hidden w-56 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-sidebar)] md:flex"
     >
       <div class="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--border)] px-4">
@@ -307,7 +311,7 @@
   <dialog
     bind:this={mobileDrawerEl}
     id="mobile-nav-drawer"
-    aria-label="Mobile boards navigation"
+    aria-label={m.mobile_boards_navigation()}
     onclose={() => (mobileMenuOpen = false)}
     class="mobile-drawer md:hidden"
     {...{ closedby: 'any' } as Record<string, string>}
@@ -324,8 +328,8 @@
           type="button"
           autofocus
           onclick={() => (mobileMenuOpen = false)}
-          aria-label="Close sidebar"
-          title="Close sidebar"
+          aria-label={m.close_sidebar()}
+          title={m.close_sidebar()}
           class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <X class="h-4 w-4" />
@@ -347,8 +351,8 @@
         <button
           type="button"
           onclick={() => (sidebarOpen = !sidebarOpen)}
-          aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-          title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+          aria-label={sidebarOpen ? m.hide_sidebar() : m.show_sidebar()}
+          title={sidebarOpen ? m.hide_sidebar() : m.show_sidebar()}
           class="hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] md:inline-flex"
         >
           {#if sidebarOpen}
@@ -362,10 +366,10 @@
         <button
           type="button"
           onclick={() => (mobileMenuOpen = true)}
-          aria-label="Open boards sidebar"
+          aria-label={m.open_boards_sidebar()}
           aria-controls="mobile-nav-drawer"
           aria-expanded={mobileMenuOpen}
-          title="Open boards sidebar"
+          title={m.open_boards_sidebar()}
           class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] md:hidden"
         >
           <PanelLeft class="h-4 w-4" />
@@ -374,7 +378,7 @@
         <a
           href="/"
           class="inline-flex shrink-0 {sidebarOpen ? 'md:hidden' : ''}"
-          aria-label="Matryo Home"
+          aria-label={m.matryo_home()}
         >
           <MatryoLogo size={24} />
         </a>
@@ -383,8 +387,8 @@
       <div class="flex shrink-0 items-center gap-2">
         <a
           href="/inbox"
-          title="Inbox"
-          aria-label={unread > 0 ? `Inbox, ${unread} unread` : 'Inbox'}
+          title={m.inbox()}
+          aria-label={unread > 0 ? m.inbox_unread_unread({ unread }) : m.inbox()}
           aria-current={isInbox ? 'page' : undefined}
           class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-[var(--bg-muted)] {isInbox
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -402,8 +406,8 @@
         <ThemeToggle />
         <a
           href="/settings"
-          title="Open settings"
-          aria-label={`Open settings (${data.user.username})`}
+          title={m.open_settings()}
+          aria-label={m.open_settings_username({ username: data.user.username })}
           aria-current={isSettings ? 'page' : undefined}
           class="hidden h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:inline-flex {isSettings
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -414,12 +418,12 @@
         <button
           type="button"
           onclick={logout}
-          title="Sign out"
-          aria-label="Sign out"
+          title={m.sign_out()}
+          aria-label={m.sign_out()}
           class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <LogOut class="h-3.5 w-3.5" />
-          <span class="hidden sm:inline">Sign out</span>
+          <span class="hidden sm:inline">{m.sign_out()}</span>
         </button>
       </div>
     </header>
@@ -438,7 +442,7 @@
   <div
     class="pointer-events-none fixed bottom-[calc(1rem+var(--safe-bottom))] left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--accent)] bg-[var(--bg-surface)]/95 px-4 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur-xs"
   >
-    Dragging “{drag.active.title}” · Arrow keys to move · Enter/Space to drop · Esc to cancel
+    {m.dragging_title_arrow_keys_to_move_enter({ title: drag.active.title })}
   </div>
 {/if}
 
@@ -471,16 +475,16 @@
   singleKeys={data.settings.singleKeyShortcuts}
   onChange={(singleKeyShortcuts) =>
     saveSettings({ singleKeyShortcuts }).catch((err) =>
-      toasts.showError(err, 'Failed to save settings'),
+      toasts.showError(err, m.failed_to_save_settings()),
     )}
   onClose={() => closePanel('shortcuts')}
 />
 
 <ConfirmDialog
   open={transferPrompt.current !== null}
-  title="Move to another owner?"
+  title={m.move_to_another_owner()}
   message={transferPrompt.current?.message ?? ''}
-  confirmLabel="Move"
+  confirmLabel={m.move()}
   onConfirm={() => transferPrompt.current?.answer(true)}
   onCancel={() => transferPrompt.current?.answer(false)}
 />

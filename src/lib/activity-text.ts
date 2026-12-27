@@ -1,52 +1,72 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { ActivityItem } from './types.js';
 
-const TYPE_NAMES: Record<ActivityItem['type'], string> = {
-  card: 'card',
-  link: 'link',
-  board: 'board',
-  collection: 'collection',
-  column: 'column',
+/** The server stores these words. */
+const FIELDS: Record<string, () => string> = {
+  content: m.field_content,
+  title: m.field_title,
+  description: m.field_description,
+  'due date': m.field_due_date,
+  link: m.field_link,
+  labels: m.field_labels,
+  people: m.field_people,
+  voting: m.field_voting,
+  votes: m.field_votes,
 };
 
 function joinWords(words: string[]): string {
-  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  if (words.length < 2) return words.join('');
+  return m.list_and_last({ list: words.slice(0, -1).join(', '), last: words.at(-1)! });
+}
+
+/** Stands for the title, whose place in the sentence depends on the language. */
+const TITLE = '\u0000';
+
+function sentence({ kind, type, detail }: ActivityItem): string {
+  const title = TITLE;
+  const { column = '' } = detail;
+  switch (kind) {
+    case 'created':
+      return column
+        ? m.activity_created_in({ type, title, column })
+        : m.activity_created({ type, title });
+    case 'edited': {
+      const fields = (detail.fields ?? ['content']).map((field) => FIELDS[field]?.() ?? field);
+      return m.activity_edited({ title, fields: joinWords(fields) });
+    }
+    case 'assigned':
+      return m.activity_assigned({ title, people: joinWords(detail.people ?? []) });
+    case 'moved':
+      return m.activity_moved({ title, column });
+    case 'moved_in':
+      return column
+        ? m.activity_moved_in_column({ title, column })
+        : m.activity_moved_in({ title });
+    case 'renamed':
+      return m.activity_renamed({ type, title, from: detail.from ?? '' });
+    case 'commented':
+      return m.activity_commented({ title });
+    case 'attached':
+      return m.activity_attached({ title });
+    case 'detached':
+      return m.activity_detached({ title });
+    case 'moved_out':
+      return m.activity_moved_out({ title });
+    case 'archived':
+      return m.activity_archived({ title });
+    case 'unarchived':
+      return m.activity_unarchived({ title });
+    case 'deleted':
+      return m.activity_deleted({ type, title });
+    case 'restored':
+      return m.activity_restored({ type, title });
+    case 'converted':
+      return m.activity_converted({ type, title });
+  }
 }
 
 /** Describes an activity as the text before and after the title of what it is about. */
 export function describeActivity(item: ActivityItem): { before: string; after: string } {
-  const { detail } = item;
-  const type = TYPE_NAMES[item.type];
-  const column = detail.column ? `“${detail.column}”` : '';
-  switch (item.kind) {
-    case 'created':
-      return { before: `added the ${type}`, after: column && `to ${column}` };
-    case 'edited':
-      return { before: `changed the ${joinWords(detail.fields ?? ['content'])} of`, after: '' };
-    case 'assigned':
-      return { before: 'assigned', after: `to ${joinWords(detail.people ?? [])}` };
-    case 'commented':
-      return { before: 'commented on', after: '' };
-    case 'attached':
-      return { before: 'added a file to', after: '' };
-    case 'detached':
-      return { before: 'removed a file from', after: '' };
-    case 'moved':
-      return { before: 'moved', after: `to ${column}` };
-    case 'moved_in':
-      return { before: 'moved', after: column ? `to this board, into ${column}` : 'in here' };
-    case 'moved_out':
-      return { before: 'moved', after: 'away' };
-    case 'archived':
-      return { before: 'archived', after: '' };
-    case 'unarchived':
-      return { before: 'restored', after: 'from the archive' };
-    case 'deleted':
-      return { before: `deleted the ${type}`, after: '' };
-    case 'restored':
-      return { before: `restored the ${type}`, after: 'from the trash' };
-    case 'converted':
-      return { before: 'converted', after: `to a ${type}` };
-    case 'renamed':
-      return { before: `renamed the ${type} “${detail.from ?? ''}” to`, after: '' };
-  }
+  const [before, after] = sentence(item).split(TITLE);
+  return { before: before.trim(), after: after.trim() };
 }

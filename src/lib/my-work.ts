@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { getDueState, type DueState } from './due-date.js';
 import type { WorkItem } from './types.js';
 
@@ -13,11 +14,36 @@ export interface WorkGroup {
 }
 
 const GROUPS: ReadonlyArray<{ id: WorkGroupId; title: string }> = [
-  { id: 'overdue', title: 'Overdue' },
-  { id: 'today', title: 'Today' },
-  { id: 'soon', title: 'Next 7 days' },
-  { id: 'later', title: 'Later' },
-  { id: 'undated', title: 'Assigned to me without a due date' },
+  {
+    id: 'overdue',
+    get title() {
+      return m.overdue();
+    },
+  },
+  {
+    id: 'today',
+    get title() {
+      return m.today();
+    },
+  },
+  {
+    id: 'soon',
+    get title() {
+      return m.next_7_days();
+    },
+  },
+  {
+    id: 'later',
+    get title() {
+      return m.later();
+    },
+  },
+  {
+    id: 'undated',
+    get title() {
+      return m.assigned_to_me_without_a_due_date();
+    },
+  },
 ];
 
 /** Sorts entries into groups by calendar day in the local time zone and leaves out empty groups. */

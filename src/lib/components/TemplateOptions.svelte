@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { personName } from '#lib/people.js';
   import type { BoardTemplate } from '#lib/types.js';
 
@@ -21,10 +22,11 @@
 
 {#snippet option(tpl: BoardTemplate)}
   <option value={tpl.id} disabled={needsColumns && tpl.columns.length === 0}>
-    {tpl.name}{tpl.owner ? ` by ${personName(tpl.owner)}` : ''} ({tpl.columns.length}
-    {tpl.columns.length === 1 ? 'column' : 'columns'}{tpl.entryCount === 0 || columnsOnly
+    {tpl.owner ? m.name_by_person({ name: tpl.name, person: personName(tpl.owner) }) : tpl.name} ({m.count_columns(
+      { count: tpl.columns.length },
+    )}{tpl.entryCount === 0 || columnsOnly
       ? ''
-      : `, ${tpl.entryCount} ${tpl.entryCount === 1 ? 'entry' : 'entries'}`})
+      : `, ${m.count_entries({ count: tpl.entryCount })}`})
   </option>
 {/snippet}
 
@@ -32,11 +34,11 @@
   {#each own as tpl (tpl.id)}{@render option(tpl)}{/each}
 {:else}
   {#if own.length > 0}
-    <optgroup label="Your templates">
+    <optgroup label={m.your_templates()}>
       {#each own as tpl (tpl.id)}{@render option(tpl)}{/each}
     </optgroup>
   {/if}
-  <optgroup label="From other people">
+  <optgroup label={m.from_other_people()}>
     {#each fromOthers as tpl (tpl.id)}{@render option(tpl)}{/each}
   </optgroup>
 {/if}

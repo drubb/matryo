@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { setupSchema } from '#lib/types.js';
@@ -21,22 +22,19 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
     const clientIp = getClientAddress();
     const rateKey = `setup:${clientIp}`;
     if (isLoginRateLimited(rateKey)) {
-      return json(
-        { error: 'Too many failed setup attempts. Please wait a few minutes.' },
-        { status: 429 },
-      );
+      return json({ error: m.too_many_failed_setup_attempts_please_wait() }, { status: 429 });
     }
 
     const db = getDb();
     if (hasAnyUser(db)) {
-      return json({ error: 'Account has already been created' }, { status: 409 });
+      return json({ error: m.account_has_already_been_created() }, { status: 409 });
     }
     ensureSetupCode(db);
 
     const body = await parseBody(request, setupSchema);
     if (!verifySetupCode(db, body.setupCode)) {
       recordFailedLogin(rateKey);
-      return json({ error: 'Invalid setup code' }, { status: 403 });
+      return json({ error: m.invalid_setup_code() }, { status: 403 });
     }
 
     const user = await createFirstUser(db, body.username, body.password);

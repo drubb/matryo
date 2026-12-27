@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { Copy, KeyRound, Trash2, X } from '@lucide/svelte';
@@ -30,7 +33,7 @@
     try {
       await request();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Something went wrong';
+      error = err instanceof Error ? err.message : m.something_went_wrong();
     }
     // Also after a failure, so the fields show the stored values again.
     try {
@@ -41,7 +44,7 @@
       invites = res.invites;
       loaded = true;
     } catch (err) {
-      error ||= err instanceof Error ? err.message : 'Failed to load accounts';
+      error ||= err instanceof Error ? err.message : m.failed_to_load_accounts();
     }
     busy = false;
   }
@@ -83,8 +86,8 @@
 
   function invite(e: SubmitEvent) {
     e.preventDefault();
-    const label = note.trim() ? `Invite for ${note.trim()}` : 'Invite';
-    void createLink(`${label}. Works once, for 7 days.`, '/api/admin/invites', {
+    const label = note.trim() ? m.invite_for_name({ name: note.trim() }) : m.invite();
+    void createLink(m.label_works_once_for_7_days({ label }), '/api/admin/invites', {
       note,
       role: inviteRole,
     });
@@ -94,14 +97,14 @@
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link.url);
-      toasts.show('Link copied', 'success');
+      toasts.show(m.link_copied(), 'success');
     } catch {
-      error = 'Could not copy automatically. Select the link and copy it manually.';
+      error = m.could_not_copy_automatically_select_the_link();
     }
   }
 
   const formatDate = (utc: string) =>
-    new Date(`${utc.replace(' ', 'T')}Z`).toLocaleDateString(undefined, {
+    new Date(`${utc.replace(' ', 'T')}Z`).toLocaleDateString(getLocale(), {
       month: 'short',
       day: 'numeric',
     });
@@ -114,9 +117,9 @@
 
 <div class="space-y-5">
   <div>
-    <h2 class="text-sm font-semibold text-[var(--text-primary)]">Users</h2>
+    <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.users()}</h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      Invite people and manage their accounts. Everyone starts with a Home of their own.
+      {m.invite_people_and_manage_their_accounts_everyone()}
     </p>
   </div>
   {#if link}
@@ -124,7 +127,7 @@
       class="space-y-2 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/40 p-3"
     >
       <label for="account-link" class="block text-xs font-medium text-[var(--text-primary)]">
-        {link.label} Send it yourself, it is shown only now.
+        {m.label_send_it_yourself_it_is_shown({ label: link.label })}
       </label>
       <div class="flex items-center gap-2">
         <input
@@ -137,7 +140,7 @@
         />
         <button type="button" onclick={copyLink} class={buttonClass}>
           <Copy class="h-3.5 w-3.5" />
-          Copy
+          {m.copy()}
         </button>
       </div>
     </div>
@@ -148,7 +151,7 @@
   {/if}
 
   {#if !loaded}
-    <p class="text-sm text-[var(--text-secondary)]">Loading…</p>
+    <p class="text-sm text-[var(--text-secondary)]">{m.loading()}</p>
   {/if}
 
   <ul class="space-y-2">
@@ -167,33 +170,33 @@
           <select
             value={user.role}
             disabled={busy}
-            aria-label={`Role of ${user.username}`}
+            aria-label={m.role_of_username({ username: user.username })}
             onchange={(e) => changeRole(user, e.currentTarget)}
             class={fieldClass}
           >
-            <option value="user">User</option>
-            <option value="admin">Admin</option>
+            <option value="user">{m.user()}</option>
+            <option value="admin">{m.admin()}</option>
           </select>
           {#if user.username !== currentUsername}
             <button
               type="button"
               disabled={busy}
               onclick={() => update(user, { disabled: !user.disabled })}
-              aria-label={`${user.disabled ? 'Enable' : 'Disable'} ${user.username}`}
+              aria-label={`${user.disabled ? m.enable() : m.disable()} ${user.username}`}
               class={buttonClass}
             >
-              {user.disabled ? 'Enable' : 'Disable'}
+              {user.disabled ? m.enable() : m.disable()}
             </button>
             <button
               type="button"
               disabled={busy}
               onclick={() =>
                 createLink(
-                  `Password reset for ${user.username}. Works once, for 24 hours.`,
+                  m.password_reset_for_username_works_once_for({ username: user.username }),
                   `/api/admin/users/${user.id}/reset-link`,
                 )}
-              aria-label={`Create password reset link for ${user.username}`}
-              title="Create password reset link"
+              aria-label={m.create_password_reset_link_for_username({ username: user.username })}
+              title={m.create_password_reset_link()}
               class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
             >
               <KeyRound class="h-4 w-4" />
@@ -202,8 +205,8 @@
               type="button"
               disabled={busy}
               onclick={() => (deleting = user)}
-              aria-label={`Delete ${user.username}`}
-              title="Delete account"
+              aria-label={m.delete_username({ username: user.username })}
+              title={m.delete_account()}
               class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
             >
               <Trash2 class="h-4 w-4" />
@@ -215,22 +218,23 @@
             class="mt-2 space-y-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/60 p-3"
           >
             <p class="text-xs text-[var(--text-primary)]">
-              Delete <strong>{user.username}</strong> with all their boards, labels, templates, and
-              trash?
+              <ParaglideMessage
+                message={m.delete_username_with_all_their_boards_labels}
+                inputs={{ username: user.username }}
+              >
+                {#snippet strong({ children })}<strong>{@render children?.()}</strong>{/snippet}
+              </ParaglideMessage>
               {#if user.sharedBoards > 0}
-                {user.sharedBoards === 1
-                  ? 'One of these boards is shared and disappears'
-                  : `${user.sharedBoards} of these boards are shared and disappear`} for everyone.
+                {m.shared_boards_disappear({ count: user.sharedBoards })}
               {/if}
               {#if user.sharedTemplates > 0}
-                Nobody can use the {user.sharedTemplates === 1 ? 'template' : 'templates'} they offer
-                to everyone anymore.
+                {m.nobody_can_use_the_templates({ count: user.sharedTemplates })}
               {/if}
-              This cannot be undone. Disabling the account keeps everything.
+              {m.this_cannot_be_undone_disabling_the_account()}
             </p>
             <div class="flex justify-end gap-2">
               <button type="button" onclick={() => (deleting = null)} class={buttonClass}>
-                Cancel
+                {m.cancel()}
               </button>
               <button
                 type="button"
@@ -238,7 +242,7 @@
                 onclick={() => remove(user)}
                 class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-text)] hover:opacity-90"
               >
-                Delete account
+                {m.delete_account()}
               </button>
             </div>
           </div>
@@ -249,9 +253,9 @@
 
   <section class="space-y-3 border-t border-[var(--border)] pt-4">
     <div>
-      <h2 class="text-sm font-semibold text-[var(--text-primary)]">Invite someone</h2>
+      <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.invite_someone()}</h2>
       <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-        Matryo does not send email. You get a link to pass on, for example in a chat.
+        {m.matryo_does_not_send_email_you_get()}
       </p>
     </div>
     <form onsubmit={invite} class="flex flex-wrap items-center gap-2">
@@ -259,30 +263,32 @@
         type="text"
         bind:value={note}
         maxlength="80"
-        aria-label="Note for this invite"
-        placeholder="Who is it for? (optional)"
+        aria-label={m.note_for_this_invite()}
+        placeholder={m.who_is_it_for_optional()}
         class={['min-w-0 flex-1 basis-40', fieldClass]}
       />
-      <select bind:value={inviteRole} aria-label="Role of the new account" class={fieldClass}>
-        <option value="user">User</option>
-        <option value="admin">Admin</option>
+      <select bind:value={inviteRole} aria-label={m.role_of_the_new_account()} class={fieldClass}>
+        <option value="user">{m.user()}</option>
+        <option value="admin">{m.admin()}</option>
       </select>
       <button
         type="submit"
         disabled={busy}
         class="cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
       >
-        Create link
+        {m.create_link()}
       </button>
     </form>
     {#if invites.length > 0}
-      <ul aria-label="Open invites" class="space-y-1">
+      <ul aria-label={m.open_invites()} class="space-y-1">
         {#each invites as item (item.id)}
           <li class="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
             <span class="min-w-0 truncate" title={item.note}>
-              {item.note || 'Invite without a note'} ({item.role}), until {formatDate(
-                item.expiresAt,
-              )}
+              {m.invite_with_role_until_day({
+                name: item.note || m.invite_without_a_note(),
+                role: item.role === 'admin' ? m.admin() : m.user(),
+                day: formatDate(item.expiresAt),
+              })}
             </span>
             <button
               type="button"
@@ -292,8 +298,8 @@
                   await apiRequest(`/api/admin/invites/${item.id}`, { method: 'DELETE' });
                   link = null;
                 })}
-              aria-label={`Cancel invite ${item.note || 'without a note'}`}
-              title="Cancel invite"
+              aria-label={m.cancel_invite_name({ name: item.note || m.without_a_note() })}
+              title={m.cancel_invite()}
               class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
             >
               <X class="h-3.5 w-3.5" />

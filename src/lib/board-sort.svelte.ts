@@ -1,17 +1,53 @@
+import { m } from '#lib/paraglide/messages.js';
 import { toasts } from './toast.svelte.js';
 import type { EntrySummary } from './types.js';
 
 export type SortOrder = 'manual' | 'due' | 'title' | 'newest' | 'oldest' | 'changed' | 'votes';
 
 export const SORT_ORDERS: ReadonlyArray<{ value: SortOrder; label: string }> = [
-  { value: 'manual', label: 'Manual order' },
-  { value: 'due', label: 'Due date' },
-  { value: 'title', label: 'Title' },
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'changed', label: 'Recently changed' },
+  {
+    value: 'manual',
+    get label() {
+      return m.manual_order();
+    },
+  },
+  {
+    value: 'due',
+    get label() {
+      return m.due_date();
+    },
+  },
+  {
+    value: 'title',
+    get label() {
+      return m.title();
+    },
+  },
+  {
+    value: 'newest',
+    get label() {
+      return m.newest_first();
+    },
+  },
+  {
+    value: 'oldest',
+    get label() {
+      return m.oldest_first();
+    },
+  },
+  {
+    value: 'changed',
+    get label() {
+      return m.recently_changed();
+    },
+  },
   // Only offered where voting is turned on
-  { value: 'votes', label: 'Most votes' },
+  {
+    value: 'votes',
+    get label() {
+      return m.most_votes();
+    },
+  },
 ];
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -86,9 +122,6 @@ export class BoardSort {
   /** Says why an entry stays where it is. */
   explain = (): void => {
     const { label } = SORT_ORDERS.find(({ value }) => value === this.#order)!;
-    toasts.show(
-      `This board is sorted (${label.toLowerCase()}). Choose “Manual order” to arrange entries yourself.`,
-      'info',
-    );
+    toasts.show(m.this_board_is_sorted({ order: label }), 'info');
   };
 }

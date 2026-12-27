@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Label, LabelColor } from '#lib/types.js';
@@ -24,7 +25,7 @@ function mapLabel(row: RawLabelRow): Label {
 function getLabel(db: DatabaseSync, actor: Actor, id: string): Label {
   const row = db.prepare(`${LABEL_SELECT} WHERE l.id = ? AND l.user_id = ?`).get(id, actor.id) as
     RawLabelRow | undefined;
-  if (!row) throw new DomainError(404, 'Label not found');
+  if (!row) throw new DomainError(404, m.label_not_found());
   return mapLabel(row);
 }
 
@@ -32,7 +33,7 @@ function assertNameIsFree(db: DatabaseSync, actor: Actor, name: string, exceptId
   const taken = db
     .prepare('SELECT 1 AS hit FROM labels WHERE user_id = ? AND name = ? AND id != ?')
     .get(actor.id, name, exceptId);
-  if (taken) throw new DomainError(409, `A label named "${name}" already exists`);
+  if (taken) throw new DomainError(409, m.a_label_named_name_already_exists({ name }));
 }
 
 export function listLabels(db: DatabaseSync, actor: Actor): Label[] {
@@ -131,7 +132,7 @@ export function updateLabel(
 
 export function deleteLabel(db: DatabaseSync, actor: Actor, id: string): void {
   const res = db.prepare('DELETE FROM labels WHERE id = ? AND user_id = ?').run(id, actor.id);
-  if (Number(res.changes) === 0) throw new DomainError(404, 'Label not found');
+  if (Number(res.changes) === 0) throw new DomainError(404, m.label_not_found());
   notifyOwnBoards(db, actor);
 }
 
@@ -154,7 +155,7 @@ export function setEntryLabels(
   if (current.join('\0') === next.join('\0')) return false;
 
   const exists = db.prepare('SELECT 1 AS hit FROM labels WHERE id = ? AND user_id = ?');
-  if (next.some((id) => !exists.get(id, ownerId))) throw new DomainError(404, 'Label not found');
+  if (next.some((id) => !exists.get(id, ownerId))) throw new DomainError(404, m.label_not_found());
 
   db.prepare('DELETE FROM entry_labels WHERE entry_id = ?').run(entryId);
   const insert = db.prepare('INSERT INTO entry_labels (entry_id, label_id) VALUES (?, ?)');

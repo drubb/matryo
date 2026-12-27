@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
@@ -40,7 +41,7 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
          FROM columns c WHERE c.board_id = ? ORDER BY c.position ASC, c.created_at ASC LIMIT 1`,
       )
       .get(actor.rootBoardId) as { id: string; next: number } | undefined;
-    if (!home) throw new DomainError(400, 'Add a column to Home before importing something');
+    if (!home) throw new DomainError(400, m.add_a_column_to_home_before_importing());
 
     const known = input.skipExistingLinks ? linksOnBoards(db, actor) : new Set<string>();
     const labelIds = new Map(listLabels(db, actor).map((l) => [l.name.toLowerCase(), l.id]));
@@ -85,7 +86,7 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
     const addEntry = (columnId: string, item: ImportEntry, position: number): boolean => {
       const url = item.type === 'link' ? item.url : undefined;
       if (item.type === 'link') {
-        if (!url) throw new DomainError(400, 'URL is required for link entries');
+        if (!url) throw new DomainError(400, m.url_is_required_for_link_entries());
         if (known.has(normalizeUrlForLookup(url))) {
           skippedLinks++;
           return false;
@@ -122,7 +123,7 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
       if (uploadNamesIn(item.description).size > 0) syncEntryUploads(db, actor, id);
       if (item.type === 'collection') {
         const items = item.entries ?? [];
-        if (addColumn(id, 'Items', 0, items) === 0 && items.length > 0) {
+        if (addColumn(id, m.items(), 0, items) === 0 && items.length > 0) {
           // All of its links were left out
           removeEntry.run(id);
           entries--;
@@ -146,10 +147,10 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
       null,
       0,
     );
-    if (board.type === 'collection') addColumn(boardId, 'Items', 0, board.entries ?? []);
+    if (board.type === 'collection') addColumn(boardId, m.items(), 0, board.entries ?? []);
     else (board.columns ?? []).forEach((c, index) => addColumn(boardId, c.title, index, c.entries));
     if (entries === 0 && skippedLinks > 0) {
-      throw new DomainError(409, 'You have saved all of these links already');
+      throw new DomainError(409, m.you_have_saved_all_of_these_links());
     }
     notifyEntry(db, boardId);
     return { boardId, entries, skippedLinks };

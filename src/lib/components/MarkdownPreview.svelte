@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { onMount } from 'svelte';
   import { renderMarkdown } from '#lib/markdown.js';
 
@@ -87,7 +88,7 @@
   function setMermaidLoading(el: HTMLElement) {
     const p = document.createElement('p');
     p.className = 'mermaid-loading';
-    p.textContent = 'Rendering diagram…';
+    p.textContent = m.rendering_diagram();
     el.textContent = '';
     el.appendChild(p);
     el.dataset.mermaidState = 'loading';
@@ -469,14 +470,14 @@
       const next = wrap.getAttribute('data-wrapped') !== 'true';
       wrap.setAttribute('data-wrapped', String(next));
       btn.setAttribute('aria-pressed', String(next));
-      btn.textContent = next ? 'Unwrap' : 'Wrap';
+      btn.textContent = next ? m.unwrap() : m.wrap();
     } else if (action === 'copy') {
       const codeText = wrap.querySelector('pre code')?.textContent ?? '';
       navigator.clipboard?.writeText(codeText).then(
         () => {
-          btn.textContent = 'Copied';
+          btn.textContent = m.copied();
           setTimeout(() => {
-            btn.textContent = 'Copy';
+            btn.textContent = m.copy();
           }, 1500);
         },
         () => {},
@@ -495,5 +496,5 @@
     onchange={handleTaskChange}
   ></div>
 {:else}
-  <p class="text-sm text-[var(--text-muted)] italic">Nothing to preview yet.</p>
+  <p class="text-sm text-[var(--text-muted)] italic">{m.nothing_to_preview_yet()}</p>
 {/if}

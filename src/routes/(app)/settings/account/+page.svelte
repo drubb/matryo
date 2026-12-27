@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { untrack } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { Eye, EyeOff } from '@lucide/svelte';
@@ -32,21 +33,21 @@
 
     const cleanUsername = usernameInput.trim();
     if (usernameChanged && cleanUsername.length < 2) {
-      accountError = 'Username must be at least 2 characters.';
+      accountError = m.username_is_too_short_sentence();
       return;
     }
     if (newPassword.length > 0) {
       if (newPassword.length < 8) {
-        accountError = 'New password must be at least 8 characters.';
+        accountError = m.new_password_is_too_short_sentence();
         return;
       }
       if (newPassword !== confirmPassword) {
-        accountError = 'New passwords do not match.';
+        accountError = m.new_passwords_do_not_match();
         return;
       }
     }
     if (!currentPassword) {
-      accountError = 'Enter your current password to save account changes.';
+      accountError = m.enter_your_current_password_to_save_account();
       return;
     }
 
@@ -81,19 +82,19 @@
       currentPassword = '';
       const revokedTokenNote =
         payload.newPassword && hadTokens && revokeTokensOnPasswordChange
-          ? ' Other sessions have been signed out, and all API tokens are revoked.'
+          ? m.other_sessions_have_been_signed_out_and()
           : payload.newPassword
-            ? ' Other sessions have been signed out.'
+            ? m.other_sessions_have_been_signed_out()
             : '';
       accountSuccess =
         payload.newPassword && (payload.username || payload.displayName !== undefined)
-          ? `Name and password updated.${revokedTokenNote}`
+          ? m.name_and_password_updated({ note: revokedTokenNote })
           : payload.newPassword
-            ? `Password updated.${revokedTokenNote}`
-            : 'Name updated.';
+            ? m.password_updated({ note: revokedTokenNote })
+            : m.name_updated();
       await invalidateAll();
     } catch (err) {
-      accountError = err instanceof Error ? err.message : 'Failed to update account';
+      accountError = err instanceof Error ? err.message : m.failed_to_update_account();
     } finally {
       savingAccount = false;
     }
@@ -102,9 +103,9 @@
 
 <form onsubmit={handleAccountSubmit} class="space-y-4">
   <div>
-    <h2 class="text-sm font-semibold text-[var(--text-primary)]">Account</h2>
+    <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.account()}</h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      Update your names or password. Your current password is required to confirm changes.
+      {m.update_your_names_or_password_your_current()}
     </p>
   </div>
 
@@ -113,7 +114,7 @@
       for="settings-username"
       class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
     >
-      Username
+      {m.username()}
     </label>
     <input
       id="settings-username"
@@ -135,7 +136,7 @@
       for="settings-display-name"
       class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
     >
-      Display name (optional)
+      {m.display_name_optional()}
     </label>
     <input
       id="settings-display-name"
@@ -143,7 +144,7 @@
       bind:value={displayNameInput}
       autocomplete="name"
       maxlength="80"
-      placeholder="Shown instead of your username"
+      placeholder={m.shown_instead_of_your_username()}
       class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
     />
   </div>
@@ -153,7 +154,7 @@
       for="settings-new-password"
       class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
     >
-      New password (optional)
+      {m.new_password_optional()}
     </label>
     <div class="relative">
       <input
@@ -163,14 +164,14 @@
         autocomplete="new-password"
         minlength="8"
         maxlength="256"
-        placeholder="Leave blank to keep current password"
+        placeholder={m.leave_blank_to_keep_current_password()}
         class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] py-2 pr-10 pl-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
       />
       <button
         type="button"
         onclick={() => (showNewPassword = !showNewPassword)}
-        aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
-        title={showNewPassword ? 'Hide new password' : 'Show new password'}
+        aria-label={showNewPassword ? m.hide_new_password() : m.show_new_password()}
+        title={showNewPassword ? m.hide_new_password() : m.show_new_password()}
         class="absolute inset-y-0 right-0 inline-flex w-10 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
       >
         {#if showNewPassword}
@@ -188,7 +189,7 @@
         for="settings-confirm-password"
         class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
       >
-        Confirm new password
+        {m.confirm_new_password()}
       </label>
       <input
         id="settings-confirm-password"
@@ -198,7 +199,7 @@
         minlength="8"
         maxlength="256"
         required
-        placeholder="Re-enter new password"
+        placeholder={m.re_enter_new_password()}
         class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
       />
     </div>
@@ -211,7 +212,7 @@
           bind:checked={revokeTokensOnPasswordChange}
           class="h-3.5 w-3.5 rounded border-[var(--border)]"
         />
-        Also revoke all API tokens
+        {m.also_revoke_all_api_tokens()}
       </label>
     {/if}
   {/if}
@@ -221,7 +222,7 @@
       for="settings-current-password"
       class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
     >
-      Current password
+      {m.current_password()}
     </label>
     <div class="relative">
       <input
@@ -230,14 +231,14 @@
         bind:value={currentPassword}
         autocomplete="current-password"
         maxlength="256"
-        placeholder="Required to update your account"
+        placeholder={m.required_to_update_your_account()}
         class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] py-2 pr-10 pl-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
       />
       <button
         type="button"
         onclick={() => (showCurrentPassword = !showCurrentPassword)}
-        aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
-        title={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+        aria-label={showCurrentPassword ? m.hide_current_password() : m.show_current_password()}
+        title={showCurrentPassword ? m.hide_current_password() : m.show_current_password()}
         class="absolute inset-y-0 right-0 inline-flex w-10 cursor-pointer items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
       >
         {#if showCurrentPassword}
@@ -273,7 +274,7 @@
       disabled={savingAccount || !hasAccountChange || !currentPassword}
       class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
     >
-      {savingAccount ? 'Updating…' : 'Update Account'}
+      {savingAccount ? m.updating() : m.update_account()}
     </button>
   </div>
 </form>

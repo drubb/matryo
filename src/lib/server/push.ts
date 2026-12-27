@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { entryHref } from '#lib/hrefs.js';
@@ -119,12 +120,12 @@ export async function addPushDevice(
 ): Promise<void> {
   const { endpoint, keys, userAgent } = input;
   if (!endpoint.startsWith('https://')) {
-    throw new DomainError(400, 'The address of the push service needs HTTPS');
+    throw new DomainError(400, m.the_address_of_the_push_service_needs());
   }
   try {
     checkPushKeys(keys);
   } catch {
-    throw new DomainError(400, 'The browser sent keys that do not work');
+    throw new DomainError(400, m.the_browser_sent_keys_that_do_not());
   }
   await transport.check(endpoint);
   const device: DeviceRow = { id: crypto.randomUUID(), endpoint, ...keys };
@@ -137,7 +138,7 @@ export async function addPushDevice(
     const { n } = db.prepare(`SELECT COUNT(*) AS n ${ACTIVE_DEVICES}`).get(actor.id) as {
       n: number;
     };
-    if (n >= MAX_DEVICES) throw new DomainError(400, 'Remove another device first');
+    if (n >= MAX_DEVICES) throw new DomainError(400, m.remove_another_device_first());
     db.prepare(
       `INSERT INTO push_devices (id, user_id, session_hash, endpoint, p256dh, auth, name)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -154,7 +155,7 @@ export async function addPushDevice(
   if (input.isSilent) return;
   void send(db, device, {
     title: 'Matryo',
-    body: 'New items in your inbox appear here from now on.',
+    body: m.new_items_in_your_inbox_appear_here(),
     url: '/inbox',
     tag: 'welcome',
     ids: [],
@@ -165,7 +166,7 @@ export function removePushDevice(db: DatabaseSync, actor: Actor, id: string): vo
   const { changes } = db
     .prepare('DELETE FROM push_devices WHERE id = ? AND user_id = ?')
     .run(id, actor.id);
-  if (Number(changes) === 0) throw new DomainError(404, 'Device not found');
+  if (Number(changes) === 0) throw new DomainError(404, m.device_not_found());
 }
 
 let queue: Array<{ db: DatabaseSync; user: Actor; itemId: number }> = [];
@@ -206,7 +207,7 @@ function buildMessages(db: DatabaseSync, user: Actor, itemIds: number[]): PushMe
     return [
       {
         title: 'Matryo',
-        body: `${items.length} new items in your inbox`,
+        body: m.count_new_items_in_your_inbox({ count: items.length }),
         url: '/inbox',
         tag: 'several',
         ids: [],

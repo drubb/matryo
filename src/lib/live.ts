@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { goto, invalidate, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { ApiError, apiRequest, CLIENT_ID, isWriting } from './api.js';
@@ -112,7 +113,7 @@ class LiveUpdates {
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           await goto('/', { invalidateAll: true });
-          toasts.show('This board is no longer available', 'info');
+          toasts.show(m.this_board_is_no_longer_available(), 'info');
         }
         return;
       }

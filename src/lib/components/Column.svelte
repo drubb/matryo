@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { GripVertical, Star, Trash2 } from '@lucide/svelte';
   import type {
     BoardTemplate,
@@ -202,7 +203,7 @@
     <!-- Column header -->
     <div
       role="group"
-      aria-label={`${column.title} header`}
+      aria-label={m.title_header({ title: column.title })}
       draggable={!editingTitle && !readOnly}
       ondragstart={(e) => {
         if (editingTitle) {
@@ -226,9 +227,9 @@
               onToggleColumnKeyboardDrag?.(column);
             }
           }}
-          aria-label={`Drag column ${column.title}`}
+          aria-label={m.drag_column_title({ title: column.title })}
           aria-pressed={isKeyboardDragging}
-          title="Drag to reorder column, or press Enter/Space and use arrow keys"
+          title={m.drag_to_reorder_column_or_press_enter()}
           class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {isKeyboardDragging
             ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
             : 'text-[var(--text-muted)]/80 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
@@ -264,7 +265,7 @@
         <button
           type="button"
           onclick={startRename}
-          title={`${column.title}\nClick to rename`}
+          title={m.title_click_to_rename({ title: column.title })}
           class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-1 py-0.5 text-left text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
         >
           {column.title}
@@ -283,8 +284,8 @@
           checked={selectedCount === visibleEntries.length}
           indeterminate={selectedCount > 0 && selectedCount < visibleEntries.length}
           onchange={(e) => selection.set(visibleEntries, e.currentTarget.checked)}
-          aria-label={`Select all in column ${column.title}`}
-          title="Select all in this column"
+          aria-label={m.select_all_in_column_title({ title: column.title })}
+          title={m.select_all_in_this_column()}
           style:margin-right={`calc(0.5rem + ${listWidth - listInnerWidth}px)`}
           class="ml-1 h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]"
         />
@@ -293,10 +294,10 @@
           type="button"
           onclick={() => onToggleFavoriteColumn(column)}
           aria-label={column.isFavorite
-            ? `Remove column ${column.title} from favorites`
-            : `Add column ${column.title} to favorites`}
+            ? m.remove_column_title_from_favorites({ title: column.title })
+            : m.add_column_title_to_favorites({ title: column.title })}
           aria-pressed={Boolean(column.isFavorite)}
-          title={column.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+          title={column.isFavorite ? m.remove_from_favorites() : m.add_to_favorites()}
           class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-all hover:bg-[var(--bg-muted)] {column.isFavorite
             ? 'text-[var(--star)] opacity-100'
             : 'text-[var(--text-muted)] opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:text-[var(--text-primary)]'}"
@@ -308,8 +309,8 @@
       {#if !readOnly}<button
           type="button"
           onclick={() => onDeleteColumn(column)}
-          aria-label={`Delete column ${column.title}`}
-          title="Delete column"
+          aria-label={m.delete_column_title({ title: column.title })}
+          title={m.delete_column()}
           class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] opacity-0 transition-all group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
         >
           <Trash2 class="h-3.5 w-3.5" />
@@ -355,7 +356,7 @@
         <div
           class="my-1.5 rounded-xl border border-dashed border-[var(--accent)] bg-[var(--accent-soft)]/60 py-3 text-center text-xs font-medium text-[var(--accent)]"
         >
-          Drop here
+          {m.drop_here()}
         </div>
       {/if}
     </div>

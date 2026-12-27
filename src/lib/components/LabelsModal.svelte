@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { invalidateAll } from '$app/navigation';
   import { Tag, Trash2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
@@ -17,7 +18,7 @@
     try {
       await request();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to update label';
+      error = err instanceof Error ? err.message : m.failed_to_update_label();
     }
     // Also after a failure, so the fields show the stored values again.
     await invalidateAll();
@@ -47,7 +48,7 @@
 
 <Modal
   {open}
-  title="Labels"
+  title={m.labels()}
   onClose={() => {
     confirmingId = null;
     error = '';
@@ -60,7 +61,7 @@
   >
     {#if labels.length === 0}
       <p class="text-sm text-[var(--text-muted)]">
-        No labels yet. Create one here, then assign it when you edit an entry.
+        {m.no_labels_yet_create_one_here_then()}
       </p>
     {/if}
     <ul class="space-y-2">
@@ -70,13 +71,13 @@
             type="text"
             value={label.name}
             maxlength="40"
-            aria-label={`Name of label ${label.name}`}
+            aria-label={m.name_of_label_name({ name: label.name })}
             onchange={(e) => rename(label, e.currentTarget)}
             class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
           />
           <LabelColorSelect
             bind:value={() => label.color, (color) => void update(label, { color })}
-            label={`Color of label ${label.name}`}
+            label={m.color_of_label_name({ name: label.name })}
           />
           {#if confirmingId === label.id}
             <button
@@ -84,14 +85,16 @@
               onclick={() => remove(label)}
               class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-text)] hover:opacity-90"
             >
-              Delete{label.usageCount > 0 ? ` (used ${label.usageCount}×)` : ''}
+              {label.usageCount > 0
+                ? m.delete_used_count_times({ count: label.usageCount })
+                : m.delete()}
             </button>
           {:else}
             <button
               type="button"
               onclick={() => (confirmingId = label.id)}
-              aria-label={`Delete label ${label.name}`}
-              title="Delete label"
+              aria-label={m.delete_label_name({ name: label.name })}
+              title={m.delete_label()}
               class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
             >
               <Trash2 class="h-4 w-4" />

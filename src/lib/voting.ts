@@ -1,3 +1,5 @@
+import { m } from '#lib/paraglide/messages.js';
+
 /** The highest number of votes that a board can give to each person. */
 export const MAX_VOTES = 100;
 
@@ -16,8 +18,7 @@ export const canAddVotes = ({ left }: VotingState, votes = 1): boolean =>
 
 export function describeVotesLeft({ limit, left }: VotingState): string {
   if (limit === null || left === null) return '';
-  const total = `${limit} ${limit === 1 ? 'vote' : 'votes'}`;
-  return left < 0 ? `${limit - left} of ${total} used` : `${left} of ${total} left`;
+  return left < 0
+    ? m.used_of_limit_votes_used({ used: limit - left, limit })
+    : m.left_of_limit_votes_left({ left, limit });
 }
-
-export const NO_VOTES_LEFT = 'You have no votes left on this board. Take one back first.';

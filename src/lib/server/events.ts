@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -178,7 +179,7 @@ export function notifyEntry(
          WHERE board_id IN (SELECT id FROM subtree)`,
       )
       .all(entryId) as Array<{ board_id: string; user_id: number }>;
-    for (const m of members) add(m.user_id, m.board_id);
+    for (const member of members) add(member.user_id, member.board_id);
   }
   const [entry] = chain;
   const sidebar = options.sidebar ?? Boolean(entry.is_board || entry.is_favorite);
@@ -194,8 +195,8 @@ export function notifyOwnBoards(db: DatabaseSync, owner: Actor): void {
     )
     .all(...ownBoardsParams(owner)) as Array<{ board_id: string; user_id: number }>;
   const boards = new Map([[owner.id, new Set([owner.rootBoardId])]]);
-  for (const m of members) {
-    boards.set(m.user_id, (boards.get(m.user_id) ?? new Set()).add(m.board_id));
+  for (const member of members) {
+    boards.set(member.user_id, (boards.get(member.user_id) ?? new Set()).add(member.board_id));
   }
   enqueue(boards, true);
 }
@@ -231,7 +232,7 @@ export function openEventStream(
   options: { sessionHash: string; client: string | null; since: string | null },
 ): ReadableStream<Uint8Array> {
   const open = [...subscribers].filter((s) => s.actor.id === actor.id).length;
-  if (open >= MAX_STREAMS_PER_USER) throw new DomainError(429, 'Too many open pages');
+  if (open >= MAX_STREAMS_PER_USER) throw new DomainError(429, m.too_many_open_pages());
   closeStreamsOnShutdown();
 
   const encoder = new TextEncoder();

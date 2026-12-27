@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import type { CardLayoutPreference } from './types.js';
 
 const STORAGE_KEY = 'matryo-card-layout';
@@ -7,9 +8,33 @@ export const CARD_LAYOUT_OPTIONS: ReadonlyArray<{
   label: string;
   description: string;
 }> = [
-  { value: 'minimal', label: 'Minimal', description: 'Title only' },
-  { value: 'standard', label: 'Standard', description: '2 lines of text' },
-  { value: 'detailed', label: 'Detailed', description: '4 lines of text' },
+  {
+    value: 'minimal',
+    get label() {
+      return m.minimal();
+    },
+    get description() {
+      return m.title_only();
+    },
+  },
+  {
+    value: 'standard',
+    get label() {
+      return m.standard();
+    },
+    get description() {
+      return m.n_2_lines_of_text();
+    },
+  },
+  {
+    value: 'detailed',
+    get label() {
+      return m.detailed();
+    },
+    get description() {
+      return m.n_4_lines_of_text();
+    },
+  },
 ];
 
 export function isCardLayoutPreference(val: unknown): val is CardLayoutPreference {

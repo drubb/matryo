@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 export interface DiffLine {
   /** `old` lines are only in the first text, `new` lines only in the second one. */
   kind: 'same' | 'old' | 'new' | 'skipped';
@@ -87,7 +88,7 @@ function shorten(lines: DiffLine[]): DiffLine[] {
     const count = next - i;
     // A note is as long as a single line
     if (count === 1) result.push(lines[i]);
-    else result.push({ kind: 'skipped', text: `${count} unchanged lines` });
+    else result.push({ kind: 'skipped', text: m.count_unchanged_lines({ count }) });
     i = next - 1;
   }
   return result;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { apiRequest } from '#lib/api.js';
   import { personName } from '#lib/people.js';
   import type { BoardMembers, Person } from '#lib/types.js';
@@ -25,9 +26,9 @@
 
   $effect(() => {
     apiRequest<BoardMembers>(`/api/boards/${encodeURIComponent(boardId)}/members`).then(
-      (res) => (members = [res.owner, ...res.members.map((m) => m.person)]),
+      (res) => (members = [res.owner, ...res.members.map((member) => member.person)]),
       (err: unknown) => {
-        error = err instanceof Error ? err.message : 'Failed to load the people on this board';
+        error = err instanceof Error ? err.message : m.failed_to_load_the_people_on_this();
       },
     );
   });
@@ -38,7 +39,9 @@
 </script>
 
 <fieldset class="min-w-0">
-  <legend class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Assigned to</legend>
+  <legend class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+    {m.assigned_to()}
+  </legend>
   <div class="kanban-scroll flex max-h-32 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto p-0.5">
     {#each people as person (person.id)}
       <label

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { BookmarkPlus, Layers, X } from '@lucide/svelte';
   import { attachLightDismissFallback } from '#lib/dialog.js';
 
@@ -75,7 +76,7 @@
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) {
-      error = 'Template name is required';
+      error = m.template_name_is_required();
       return;
     }
     saving = true;
@@ -84,7 +85,7 @@
       await onSave({ name: cleanName, description, includeEntries, isShared });
       dialogEl?.close();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to save template';
+      error = err instanceof Error ? err.message : m.failed_to_save_template();
     } finally {
       saving = false;
     }
@@ -102,20 +103,20 @@
     <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
       <div class="flex items-center gap-2">
         <span
-          title="Save as template"
+          title={m.save_as_template()}
           class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
         >
           <BookmarkPlus class="h-4 w-4" />
         </span>
         <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
-          Save Board as Template
+          {m.save_board_as_template_heading()}
         </h1>
       </div>
       <button
         type="button"
         onclick={() => dialogEl?.close()}
-        aria-label="Close dialog"
-        title="Close dialog"
+        aria-label={m.close_dialog()}
+        title={m.close_dialog()}
         class="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
       >
         <X class="h-4 w-4" />
@@ -128,7 +129,7 @@
           for="template-name"
           class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
         >
-          Template name
+          {m.template_name()}
         </label>
         <input
           id="template-name"
@@ -137,7 +138,7 @@
           required
           maxlength="120"
           autofocus
-          placeholder="e.g. Sprint Workflow"
+          placeholder={m.e_g_sprint_workflow()}
           class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
         />
       </div>
@@ -147,27 +148,27 @@
           for="template-description"
           class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
         >
-          Description (optional)
+          {m.description_optional()}
         </label>
         <input
           id="template-description"
           type="text"
           bind:value={description}
           maxlength="1000"
-          placeholder="When to use this template…"
+          placeholder={m.when_to_use_this_template()}
           class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
         />
       </div>
 
       <div>
         <p class="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-          Columns included ({columnTitles.length})
+          {m.columns_included_count({ count: columnTitles.length })}
         </p>
         {#if columnTitles.length > 0}
           <div class="flex flex-wrap gap-1.5">
             {#each columnTitles as title, i (i)}
               <span
-                title="Column"
+                title={m.column()}
                 class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-muted)] px-2 py-1 text-xs font-medium text-[var(--text-primary)]"
               >
                 <Layers class="h-3 w-3 text-[var(--text-muted)]" />
@@ -177,7 +178,7 @@
           </div>
         {:else}
           <p class="text-xs text-[var(--text-muted)]">
-            This board currently has no columns. Saving it creates an empty template.
+            {m.this_board_currently_has_no_columns_saving()}
           </p>
         {/if}
       </div>
@@ -193,11 +194,10 @@
               aria-describedby="template-entries-hint"
               class="h-3.5 w-3.5 rounded border-[var(--border)]"
             />
-            Include the {entryCount === 1 ? 'entry' : `${entryCount} entries`} on this board
+            {m.include_the_entries_on_this_board({ count: entryCount })}
           </label>
           <p id="template-entries-hint" class="mt-1 text-xs text-[var(--text-muted)]">
-            With labels, images, files, and everything inside boards and collections. Tasks are
-            unticked. Due dates, comments, people, and archived entries are left out.
+            {m.with_labels_images_files_and_everything_inside()}
           </p>
         </div>
       {/if}
@@ -213,14 +213,13 @@
               aria-describedby="template-shared-hint"
               class="h-3.5 w-3.5 rounded border-[var(--border)]"
             />
-            Make available to everyone
+            {m.make_available_to_everyone()}
           </label>
           <p id="template-shared-hint" class="mt-1 text-xs text-[var(--text-muted)]">
-            All users can see it and use it for their boards. The board itself stays as private as
-            it is.
+            {m.all_users_can_see_it_and_use()}
             {#if includeEntries}
               <strong class="font-semibold text-[var(--text-primary)]">
-                This includes the entries: everyone can read their text and download their files.
+                {m.this_includes_the_entries_everyone_can_read()}
               </strong>
             {/if}
           </p>
@@ -245,14 +244,14 @@
         onclick={() => dialogEl?.close()}
         class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
       >
-        Cancel
+        {m.cancel()}
       </button>
       <button
         type="submit"
         disabled={saving || !name.trim()}
         class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
       >
-        {saving ? 'Saving…' : 'Save Template'}
+        {saving ? m.saving() : m.save_template()}
       </button>
     </div>
   </form>

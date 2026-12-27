@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
 
   let {
     open = false,
     title,
     message,
-    confirmLabel = 'Confirm',
-    cancelLabel = 'Cancel',
+    confirmLabel = m.confirm(),
+    cancelLabel = m.cancel(),
     destructive = false,
     onConfirm,
     onCancel,

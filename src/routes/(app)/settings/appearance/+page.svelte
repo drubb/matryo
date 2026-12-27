@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { applyCardLayout, CARD_LAYOUT_OPTIONS } from '#lib/card-layout.js';
   import EntryCard from '#lib/components/EntryCard.svelte';
   import ShortcutsModal from '#lib/components/ShortcutsModal.svelte';
@@ -24,7 +25,7 @@
     try {
       await saveSettings({ cardLayout: next });
     } catch (err) {
-      toasts.showError(err, 'Failed to save settings');
+      toasts.showError(err, m.failed_to_save_settings());
       cardLayout = data.settings.cardLayout;
       applyCardLayout(cardLayout, false);
     }
@@ -36,21 +37,21 @@
     try {
       await saveSettings({ fontSize: next });
     } catch (err) {
-      toasts.showError(err, 'Failed to save settings');
+      toasts.showError(err, m.failed_to_save_settings());
       fontSize = data.settings.fontSize;
       applyFontSize(fontSize, false);
     }
   }
 
   const SAMPLE_LABELS: Label[] = [
-    { id: 'sample-1', name: 'Garden', color: 'green', usageCount: 0 },
-    { id: 'sample-2', name: 'Weekend', color: 'blue', usageCount: 0 },
+    { id: 'sample-1', name: m.garden(), color: 'green', usageCount: 0 },
+    { id: 'sample-2', name: m.weekend(), color: 'blue', usageCount: 0 },
   ];
   const SAMPLE: EntrySummary = {
     id: 'sample',
     columnId: null,
     type: 'card',
-    title: 'Plan the vegetable garden for the next spring',
+    title: m.plan_the_vegetable_garden_for_the_next(),
     description: '',
     position: 0,
     dueDate: null,
@@ -65,8 +66,7 @@
     createdAt: '',
     updatedAt: '',
     summary: {
-      plainSnippet:
-        'Tomatoes need the sunny spot next to the wall. Beans and peas can share the long bed. Order the seeds in January, and start the tomatoes inside in March.',
+      plainSnippet: m.tomatoes_need_the_sunny_spot_next_to(),
       hasMermaid: false,
       hasCode: false,
       imageCount: 0,
@@ -80,9 +80,9 @@
 
 <div class="space-y-6">
   <fieldset class="min-w-0">
-    <legend class="text-sm font-semibold text-[var(--text-primary)]">Card layout</legend>
+    <legend class="text-sm font-semibold text-[var(--text-primary)]">{m.card_layout()}</legend>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      How much the cards on a board show. Changes are saved right away.
+      {m.how_much_the_cards_on_a_board()}
     </p>
     <div class="mt-3 grid grid-cols-3 gap-2">
       {#each CARD_LAYOUT_OPTIONS as option (option.value)}
@@ -121,9 +121,9 @@
   </div>
   <hr class="border-[var(--border)]" />
   <fieldset class="min-w-0">
-    <legend class="text-sm font-semibold text-[var(--text-primary)]">Font size</legend>
+    <legend class="text-sm font-semibold text-[var(--text-primary)]">{m.font_size()}</legend>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      The size of all text in the app. Changes are saved right away.
+      {m.the_size_of_all_text_in_the()}
     </p>
     <div class="mt-3 grid grid-cols-3 gap-2">
       {#each FONT_SIZE_OPTIONS as option (option.value)}
@@ -149,9 +149,9 @@
   </fieldset>
   <section class="flex items-center justify-between gap-4 border-t border-[var(--border)] pt-5">
     <div class="min-w-0">
-      <h2 class="text-sm font-semibold text-[var(--text-primary)]">Keyboard</h2>
+      <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.keyboard()}</h2>
       <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-        See all shortcuts, or turn off the ones that are a single key.
+        {m.see_all_shortcuts_or_turn_off_the()}
       </p>
     </div>
     <button
@@ -159,7 +159,7 @@
       onclick={() => (showShortcuts = true)}
       class="shrink-0 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
     >
-      Shortcuts
+      {m.shortcuts()}
     </button>
   </section>
 </div>
@@ -169,7 +169,7 @@
   singleKeys={data.settings.singleKeyShortcuts}
   onChange={(singleKeyShortcuts) =>
     saveSettings({ singleKeyShortcuts }).catch((err) =>
-      toasts.showError(err, 'Failed to save settings'),
+      toasts.showError(err, m.failed_to_save_settings()),
     )}
   onClose={() => (showShortcuts = false)}
 />

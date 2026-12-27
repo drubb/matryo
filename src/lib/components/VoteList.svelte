@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { ThumbsUp } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { liveUpdates } from '#lib/live.js';
   import { personName } from '#lib/people.js';
   import type { EntryCounts, EntrySummary, Voter } from '#lib/types.js';
-  import { canAddVotes, describeVotesLeft, NO_VOTES_LEFT, type VotingState } from '#lib/voting.js';
+  import { canAddVotes, describeVotesLeft, type VotingState } from '#lib/voting.js';
   import VoteStepper from './VoteStepper.svelte';
 
   let {
@@ -48,20 +49,22 @@
 
   $effect(() => {
     const url = path;
-    void send(url, 'Failed to load the votes');
+    void send(url, m.failed_to_load_the_votes());
     return liveUpdates.onDetails(entry.id, () => {
-      void send(url, 'Failed to load the votes');
+      void send(url, m.failed_to_load_the_votes());
     });
   });
 
   async function change(count: number) {
     if (busy) return;
     if (count > mine && !canAdd) {
-      error = entry.archivedAt ? 'Archived entries cannot get votes.' : NO_VOTES_LEFT;
+      error = entry.archivedAt
+        ? m.archived_entries_cannot_get_votes_sentence()
+        : m.you_have_no_votes_left_on_this_board();
       return;
     }
     busy = true;
-    await send(path, 'Failed to change your vote', count);
+    await send(path, m.failed_to_change_your_vote(), count);
     busy = false;
   }
 </script>
@@ -69,7 +72,7 @@
 <section class="relative space-y-2" aria-labelledby={`${uid}-heading`}>
   <div class="flex flex-wrap items-baseline justify-between gap-x-3">
     <h2 id={`${uid}-heading`} class="text-xs font-medium text-[var(--text-secondary)]">
-      Votes{total > 0 ? ` (${total})` : ''}
+      {m.votes()}{total > 0 ? ` (${total})` : ''}
     </h2>
     {#if voting.limit !== null}
       <p class="text-xs text-[var(--text-secondary)]">{describeVotesLeft(voting)}</p>
@@ -83,14 +86,14 @@
         type="button"
         onclick={() => change(mine > 0 ? 0 : 1)}
         aria-pressed={mine > 0}
-        title={mine > 0 ? 'Take back your vote' : 'Vote for this entry'}
+        title={mine > 0 ? m.take_back_your_vote() : m.vote_for_this_entry()}
         class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors {mine >
         0
           ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
           : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]'}"
       >
         <ThumbsUp class="h-3.5 w-3.5" aria-hidden="true" />
-        Vote
+        {m.vote()}
       </button>
     {/if}
     <p role="status" class="min-w-0 text-xs wrap-anywhere text-[var(--text-secondary)]">
@@ -98,7 +101,7 @@
         ? ''
         : voters
             .map((v) => (v.count > 1 ? `${personName(v)} (${v.count})` : personName(v)))
-            .join(', ') || 'No votes yet'}
+            .join(', ') || m.no_votes_yet()}
     </p>
   </div>
   {#if error}

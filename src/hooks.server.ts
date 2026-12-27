@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { scopeAllows } from '#lib/server/api-scopes.js';
@@ -95,7 +96,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         isPublicApi || scopeAllows(access.scope, event.request.method, event.route.id);
       if (!allowed) {
         return applySecurityHeaders(
-          json({ error: 'This API token cannot be used for this request' }, { status: 403 }),
+          json({ error: m.this_api_token_cannot_be_used() }, { status: 403 }),
         );
       }
       event.locals.user = access.user;
@@ -108,7 +109,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     const origin = event.request.headers.get('origin');
     if (origin && origin !== event.url.origin && !origin.startsWith('chrome-extension://')) {
       return applySecurityHeaders(
-        json({ error: 'Forbidden cross-origin request' }, { status: 403 }),
+        json({ error: m.forbidden_cross_origin_request() }, { status: 403 }),
       );
     }
     if (!LARGE_BODY_ROUTES.has(event.route.id)) {
@@ -117,7 +118,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         const contentLength = Number(rawLen);
         if (Number.isFinite(contentLength) && contentLength > DEFAULT_MAX_API_BODY_BYTES) {
           return applySecurityHeaders(
-            json({ error: 'Request body exceeds the 1 MB limit' }, { status: 413 }),
+            json({ error: m.request_body_exceeds_1_mb() }, { status: 413 }),
           );
         }
       }
@@ -127,14 +128,14 @@ export const handle: Handle = async ({ event, resolve }) => {
   // Protect API routes
   if (pathname.startsWith('/api/') && !isPublicApi) {
     if (!event.locals.user) {
-      return applySecurityHeaders(json({ error: 'Authentication required' }, { status: 401 }));
+      return applySecurityHeaders(json({ error: m.authentication_required() }, { status: 401 }));
     }
   }
 
   // Account management, on top of the check in each handler
   if (pathname.startsWith('/api/admin/') && event.locals.user?.role !== 'admin') {
     return applySecurityHeaders(
-      json({ error: 'Only admins can manage accounts' }, { status: 403 }),
+      json({ error: m.only_admins_can_manage_accounts() }, { status: 403 }),
     );
   }
 

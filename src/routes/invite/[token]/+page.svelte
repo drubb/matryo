@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { apiRequest } from '#lib/api.js';
@@ -24,15 +25,15 @@
 </script>
 
 <AccountLinkPage
-  title="Join Matryo"
-  text="Choose how you want to sign in. Your boards are private until you share them."
+  title={m.join_matryo()}
+  text={m.choose_how_you_want_to_sign_in()}
   valid={data.valid}
   submitLabel="Create account"
   onSubmit={submit}
 >
   <div>
     <label for="username" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-      Username
+      {m.username()}
     </label>
     <input
       id="username"
@@ -49,12 +50,12 @@
       class={inputClass}
     />
     <p id="username-hint" class="mt-1 text-xs text-[var(--text-secondary)]">
-      Other users of this server may see it, so better not use an email address.
+      {m.other_users_of_this_server_may_see()}
     </p>
   </div>
   <div>
     <label for="display-name" class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-      Display name (optional)
+      {m.display_name_optional()}
     </label>
     <input
       id="display-name"

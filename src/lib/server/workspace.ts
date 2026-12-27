@@ -1,9 +1,10 @@
+import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { UserRole } from '#lib/types.js';
 import { DomainError } from './errors.js';
 
-export const DEFAULT_COLUMNS = ['To Do', 'In Progress', 'Done'] as const;
+export const defaultColumns = () => [m.column_to_do(), m.column_in_progress(), m.column_done()];
 
 /** Usernames are compared in this form, so `Jörg` and `JÖRG` are the same account. */
 export function usernameKey(username: string): string {
@@ -19,7 +20,7 @@ function createHome(db: DatabaseSync): string {
   const insertCol = db.prepare(
     `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`,
   );
-  DEFAULT_COLUMNS.forEach((title, idx) => insertCol.run(crypto.randomUUID(), rootId, title, idx));
+  defaultColumns().forEach((title, idx) => insertCol.run(crypto.randomUUID(), rootId, title, idx));
   return rootId;
 }
 
@@ -35,7 +36,7 @@ export function insertUser(
   const username = input.username.trim();
   const key = usernameKey(username);
   if (db.prepare('SELECT 1 AS hit FROM users WHERE username_key = ?').get(key)) {
-    throw new DomainError(409, 'This username is already taken');
+    throw new DomainError(409, m.this_username_is_already_taken());
   }
   const isFirst = !db.prepare('SELECT 1 AS hit FROM users LIMIT 1').get();
   const unowned = isFirst
@@ -69,8 +70,8 @@ export function insertUser(
       crypto.randomUUID(),
       userId,
       'Kanban',
-      'Classic three-column workflow',
-      JSON.stringify(DEFAULT_COLUMNS),
+      m.classic_three_column_workflow(),
+      JSON.stringify(defaultColumns()),
     );
   }
   return userId;

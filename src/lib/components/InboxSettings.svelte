@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { AppSettings } from '#lib/types.js';
 
   let {
@@ -13,23 +15,23 @@
   let error = $state('');
 
   const EVENTS = [
-    { key: 'inboxAssigned', label: 'Somebody assigns me' },
-    { key: 'inboxCommented', label: 'Somebody comments on an entry I have to do with' },
-    { key: 'inboxShared', label: 'Somebody shares a board with me or changes my access' },
-    { key: 'reminders', label: 'Something is due' },
+    { key: 'inboxAssigned', label: m.somebody_assigns_me() },
+    { key: 'inboxCommented', label: m.somebody_comments_on_an_entry_i_have() },
+    { key: 'inboxShared', label: m.somebody_shares_a_board_with_me_or() },
+    { key: 'reminders', label: m.something_is_due() },
   ] as const;
 
   const DAYS = [
-    { value: 0, label: 'On the day' },
-    { value: 1, label: '1 day before' },
-    { value: 2, label: '2 days before' },
-    { value: 3, label: '3 days before' },
-    { value: 7, label: '1 week before' },
-    { value: 14, label: '2 weeks before' },
+    { value: 0, label: m.on_the_day() },
+    { value: 1, label: m.count_days_before({ count: 1 }) },
+    { value: 2, label: m.count_days_before({ count: 2 }) },
+    { value: 3, label: m.count_days_before({ count: 3 }) },
+    { value: 7, label: m.count_weeks_before({ count: 1 }) },
+    { value: 14, label: m.count_weeks_before({ count: 2 }) },
   ];
   const HOURS = Array.from({ length: 24 }, (_, hour) => ({
     value: hour,
-    label: new Date(2000, 0, 1, hour).toLocaleTimeString('en', {
+    label: new Date(2000, 0, 1, hour).toLocaleTimeString(getLocale(), {
       hour: 'numeric',
       minute: '2-digit',
     }),
@@ -51,7 +53,7 @@
     try {
       await onSave(changes);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Failed to save settings';
+      error = err instanceof Error ? err.message : m.failed_to_save_settings();
     }
   }
 
@@ -71,9 +73,9 @@
 
 <section class="space-y-3 border-t border-[var(--border)] pt-5 first:border-t-0 first:pt-0">
   <fieldset class="min-w-0">
-    <legend class="text-sm font-semibold text-[var(--text-primary)]">Inbox</legend>
+    <legend class="text-sm font-semibold text-[var(--text-primary)]">{m.inbox()}</legend>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      Choose what appears in your inbox. Changes are saved right away.
+      {m.choose_what_appears_in_your_inbox_changes()}
     </p>
     <div class="mt-3 space-y-2">
       {#each EVENTS as { key, label } (key)}
@@ -96,7 +98,7 @@
           for="{uid}-days"
           class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
         >
-          Remind me
+          {m.remind_me()}
         </label>
         <select
           id="{uid}-days"
@@ -112,7 +114,7 @@
           for="{uid}-hour"
           class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
         >
-          At
+          {m.at()}
         </label>
         <select
           id="{uid}-hour"
@@ -128,7 +130,7 @@
           for="{uid}-zone"
           class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
         >
-          Time zone
+          {m.time_zone()}
         </label>
         <select
           id="{uid}-zone"

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { AlertCircle, CheckCircle2, X } from '@lucide/svelte';
   import { toasts } from '#lib/toast.svelte.js';
 
@@ -19,13 +20,13 @@
       : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]'}"
   >
     {#if toast.tone === 'error'}
-      <span class="mt-0.5 inline-flex shrink-0" title="Error">
+      <span class="mt-0.5 inline-flex shrink-0" title={m.error()}>
         <AlertCircle class="h-4 w-4" aria-hidden="true" />
       </span>
     {:else}
       <span
         class="mt-0.5 inline-flex shrink-0 text-[var(--accent)]"
-        title={toast.tone === 'success' ? 'Success' : 'Info'}
+        title={toast.tone === 'success' ? m.success() : m.info()}
       >
         <CheckCircle2 class="h-4 w-4" aria-hidden="true" />
       </span>
@@ -47,8 +48,8 @@
     <button
       type="button"
       onclick={() => toasts.dismiss()}
-      aria-label="Dismiss notification"
-      title="Dismiss notification"
+      aria-label={m.dismiss_notification()}
+      title={m.dismiss_notification()}
       class="cursor-pointer rounded p-0.5 opacity-70 transition-opacity hover:opacity-100"
     >
       <X class="h-4 w-4" />

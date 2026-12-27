@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { requireUser } from '#lib/server/http.js';
@@ -14,7 +15,7 @@ export const load: PageServerLoad = ({ params, depends, locals }) => {
     };
   } catch (err) {
     if (err instanceof DomainError && err.status === 404) {
-      throw error(404, 'Board not found');
+      throw error(404, m.board_not_found());
     }
     throw err;
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import { ChevronRight, Columns3, Ellipsis, Home, Layers, LayoutGrid } from '@lucide/svelte';
   import type { BreadcrumbItem } from '#lib/types.js';
   import Dropdown from './Dropdown.svelte';
@@ -23,9 +24,9 @@
 
   function itemIcon(item: BreadcrumbItem) {
     if (item.id === 'root') return { Icon: Home, name: 'Home' };
-    if (item.kind === 'column') return { Icon: Layers, name: 'Column' };
-    if (item.kind === 'collection') return { Icon: LayoutGrid, name: 'Collection' };
-    return { Icon: Columns3, name: 'Board' };
+    if (item.kind === 'column') return { Icon: Layers, name: m.column() };
+    if (item.kind === 'collection') return { Icon: LayoutGrid, name: m.collection() };
+    return { Icon: Columns3, name: m.board() };
   }
 </script>
 
@@ -34,7 +35,7 @@
 {/snippet}
 
 {#if parents.length > 0}
-  <nav aria-label="Breadcrumb" class="-ml-1.5 shrink-0 px-5 pt-3 text-sm">
+  <nav aria-label={m.breadcrumb()} class="-ml-1.5 shrink-0 px-5 pt-3 text-sm">
     <!-- A shortened path stays on one line, where long names give way. -->
     <ol class="flex items-center gap-x-1 {hidden.length > 0 ? '' : 'flex-wrap'}">
       {#each shown as item, idx (`${item.kind}-${item.id}`)}
@@ -63,7 +64,7 @@
           <li class="flex shrink-0 items-center gap-1">
             {@render separator()}
             <Dropdown
-              label="Show the whole path"
+              label={m.show_the_whole_path()}
               class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
             >
               {#snippet button()}<Ellipsis class="h-4 w-4" />{/snippet}

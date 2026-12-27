@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { apiRequest } from './api.js';
 import type { PushDevice } from './types.js';
 
@@ -47,7 +48,7 @@ export async function turnOnPush(publicKey: string, userId: number): Promise<Pus
   const subscription = await Promise.race([
     pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey }),
     new Promise<never>((_, reject) => {
-      const message = 'The push service of your browser does not answer';
+      const message = m.the_push_service_of_your_browser_does();
       timer = setTimeout(() => reject(new Error(message)), SUBSCRIBE_TIMEOUT_MS);
     }),
   ]).finally(() => clearTimeout(timer));

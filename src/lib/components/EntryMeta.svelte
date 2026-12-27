@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import {
     CalendarClock,
     ListChecks,
@@ -41,7 +42,7 @@
   let shownPeople = $derived(showAll ? entry.assignees : entry.assignees.slice(0, MAX_SHOWN));
   let dueState = $derived(entry.dueDate ? getDueState(entry.dueDate, now) : null);
   let dueHint = $derived(
-    dueState === 'overdue' ? 'Overdue' : dueState === 'today' ? 'Due today' : 'Due',
+    dueState === 'overdue' ? m.overdue() : dueState === 'today' ? m.due_today() : m.due(),
   );
 </script>
 
@@ -78,67 +79,69 @@
     {/each}
     {@render more(
       entryLabels.slice(shownLabels.length).map((l) => l.name),
-      'Labels',
+      m.labels(),
     )}
     {#if tasks}
       <span
-        title={`${tasks.done} of ${tasks.total} tasks done`}
+        title={m.done_of_total_tasks_done({ done: tasks.done, total: tasks.total })}
         class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-muted)] tabular-nums"
       >
         <ListChecks class="h-3 w-3" aria-hidden="true" />
         {tasks.done}/{tasks.total}
-        <span class="sr-only">tasks done</span>
+        <span class="sr-only">{m.tasks_done()}</span>
       </span>
     {/if}
     {#each shownPeople as person (person.id)}
       {#if showAll}
         <span
-          title={`Assigned to ${personName(person)}`}
+          title={m.assigned_to_person({ person: personName(person) })}
           class="inline-flex max-w-full items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-secondary)]"
         >
           <UserRound class="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span class="sr-only">Assigned to</span>
+          <span class="sr-only">{m.assigned_to()}</span>
           <span class="truncate">{personName(person)}</span>
         </span>
       {:else}
         <span
-          title={`Assigned to ${personName(person)}`}
+          title={m.assigned_to_person({ person: personName(person) })}
           class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-muted)] px-1 text-[var(--text-secondary)]"
         >
           <span aria-hidden="true">{personInitials(person)}</span>
-          <span class="sr-only">Assigned to {personName(person)}</span>
+          <span class="sr-only">
+            {m.assigned_to_person({ person: personName(person) })}
+          </span>
         </span>
       {/if}
     {/each}
-    {@render more(entry.assignees.slice(shownPeople.length).map(personName), 'Assigned to')}
+    {@render more(entry.assignees.slice(shownPeople.length).map(personName), m.assigned_to())}
     {#if votes > 0}
       <span
-        title={`${votes} ${votes === 1 ? 'vote' : 'votes'}`}
+        title={m.count_votes({ count: votes })}
         class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-muted)] tabular-nums"
       >
         <ThumbsUp class="h-3 w-3" aria-hidden="true" />
-        {votes}
-        <span class="sr-only">{votes === 1 ? 'vote' : 'votes'}</span>
+        <span aria-hidden="true">{votes}</span>
+        <span class="sr-only">{m.count_votes({ count: votes })}</span>
       </span>
     {/if}
     {#if entry.attachmentCount > 0}
       <span
-        title={`${entry.attachmentCount} ${entry.attachmentCount === 1 ? 'file' : 'files'}`}
+        title={m.count_files({ count: entry.attachmentCount })}
         class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-muted)] tabular-nums"
       >
         <Paperclip class="h-3 w-3" aria-hidden="true" />
-        {entry.attachmentCount}
-        <span class="sr-only">{entry.attachmentCount === 1 ? 'file' : 'files'}</span>
+        <span aria-hidden="true">{entry.attachmentCount}</span>
+        <span class="sr-only">{m.count_files({ count: entry.attachmentCount })}</span>
       </span>
     {/if}
     {#if entry.commentCount > 0}
       <span
-        title={`${entry.commentCount} ${entry.commentCount === 1 ? 'comment' : 'comments'}`}
+        title={m.count_comments({ count: entry.commentCount })}
         class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-muted)] tabular-nums"
       >
         <MessageSquare class="h-3 w-3" aria-hidden="true" />
-        {entry.commentCount}
-        <span class="sr-only">{entry.commentCount === 1 ? 'comment' : 'comments'}</span>
+        <span aria-hidden="true">{entry.commentCount}</span>
+        <span class="sr-only">{m.count_comments({ count: entry.commentCount })}</span>
       </span>
     {/if}
   </div>

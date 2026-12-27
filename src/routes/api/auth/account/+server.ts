@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { updateAccountSchema } from '#lib/types.js';
@@ -16,10 +17,7 @@ export const PATCH: RequestHandler = async ({ request, locals }) => {
     const user = requireSession(locals);
     const rateKey = `account:${user.id}`;
     if (isLoginRateLimited(rateKey)) {
-      return json(
-        { error: 'Too many failed password attempts. Please wait a few minutes.' },
-        { status: 429 },
-      );
+      return json({ error: m.too_many_failed_password_attempts_please_wait() }, { status: 429 });
     }
 
     const body = await parseBody(request, updateAccountSchema);

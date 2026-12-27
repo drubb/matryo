@@ -1,7 +1,9 @@
+import { getLocale } from '#lib/paraglide/runtime.js';
+
 /** Formats a UTC time from the database (YYYY-MM-DD HH:MM:SS) in the time zone of the reader. */
 export function formatTime(value: string, now = new Date()): string {
   const date = parseTime(value);
-  return date.toLocaleString('en', {
+  return date.toLocaleString(getLocale(), {
     month: 'short',
     day: 'numeric',
     year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
@@ -13,7 +15,7 @@ export function formatTime(value: string, now = new Date()): string {
 /** Like `formatTime`, but only the day. */
 export function formatDay(value: string, now = new Date()): string {
   const date = parseTime(value);
-  return date.toLocaleDateString('en', {
+  return date.toLocaleDateString(getLocale(), {
     month: 'short',
     day: 'numeric',
     year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',

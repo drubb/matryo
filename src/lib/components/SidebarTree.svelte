@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '#lib/paraglide/messages.js';
   import {
     ChevronDown,
     ChevronRight,
@@ -254,7 +255,7 @@
 
         <div
           role="group"
-          aria-label={`Board ${node.title}`}
+          aria-label={m.board_with_title({ title: node.title })}
           data-sidebar-board-id={node.id}
           draggable={!forceExpand && node.canManage}
           ondragstart={(e) => onBoardDragStart(node, e)}
@@ -280,8 +281,10 @@
                 e.stopPropagation();
                 toggleBoard(node.id, isBoardExpanded(node));
               }}
-              aria-label={isBoardExpanded(node) ? `Collapse ${node.title}` : `Expand ${node.title}`}
-              title={isBoardExpanded(node) ? 'Collapse' : 'Expand'}
+              aria-label={isBoardExpanded(node)
+                ? m.collapse_title({ title: node.title })
+                : m.expand_title({ title: node.title })}
+              title={isBoardExpanded(node) ? m.collapse() : m.expand()}
               class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
             >
               {#if isBoardExpanded(node)}
@@ -300,15 +303,15 @@
             class="flex min-w-0 flex-1 items-center gap-2 py-0.5"
           >
             {#if node.id === 'root'}
-              <span class="inline-flex shrink-0" title="Home">
+              <span class="inline-flex shrink-0" title={m.home()}>
                 <Home class="h-3.5 w-3.5 opacity-80" />
               </span>
             {:else if node.type === 'collection'}
-              <span class="inline-flex shrink-0" title="Collection">
+              <span class="inline-flex shrink-0" title={m.collection()}>
                 <LayoutGrid class="h-3.5 w-3.5 opacity-80" />
               </span>
             {:else}
-              <span class="inline-flex shrink-0" title="Board">
+              <span class="inline-flex shrink-0" title={m.board()}>
                 <Columns3 class="h-3.5 w-3.5 opacity-80" />
               </span>
             {/if}
@@ -316,12 +319,12 @@
             {#if depth === 0 && node.owner}
               <span
                 class="ml-auto max-w-24 shrink-0 truncate text-xs font-normal text-[var(--text-muted)]"
-                title={`Shared by ${personName(node.owner)}`}
+                title={m.shared_by_person({ person: personName(node.owner) })}
               >
                 {personName(node.owner)}
               </span>
             {:else if node.isShared}
-              <span class="ml-auto inline-flex shrink-0" title="Shared">
+              <span class="ml-auto inline-flex shrink-0" title={m.shared()}>
                 <Users class="h-3 w-3 opacity-70" />
               </span>
             {/if}
@@ -343,9 +346,9 @@
                   onToggleKeyboardDragBoard(node);
                 }
               }}
-              aria-label={`Drag ${node.type} ${node.title}`}
+              aria-label={m.drag_type_title({ type: node.type, title: node.title })}
               aria-pressed={keyboardDragKind === 'entry' && keyboardDragId === node.id}
-              title={`Drag to move, or press Enter/Space and use arrow keys`}
+              title={m.drag_to_move_or_press_enter_space()}
               class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {keyboardDragKind ===
                 'entry' && keyboardDragId === node.id
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
@@ -397,7 +400,7 @@
 
                 <div
                   role="group"
-                  aria-label={`Column ${col.title}`}
+                  aria-label={m.column_with_title_heading({ title: col.title })}
                   data-sidebar-column-id={col.id}
                   draggable={!forceExpand && node.access !== 'viewer'}
                   ondragstart={(e) => onColumnDragStart(col, e)}
@@ -422,9 +425,9 @@
                         toggleColumn(col.id, isColumnExpanded(col));
                       }}
                       aria-label={isColumnExpanded(col)
-                        ? `Collapse column ${col.title}`
-                        : `Expand column ${col.title}`}
-                      title={isColumnExpanded(col) ? 'Collapse column' : 'Expand column'}
+                        ? m.collapse_column_title({ title: col.title })
+                        : m.expand_column_title({ title: col.title })}
+                      title={isColumnExpanded(col) ? m.collapse_column() : m.expand_column()}
                       class="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                     >
                       {#if isColumnExpanded(col)}
@@ -442,7 +445,7 @@
                     onclick={() => onNavigate?.()}
                     class="flex min-w-0 flex-1 items-center gap-1.5 py-0.5"
                   >
-                    <span class="inline-flex shrink-0" title="Column">
+                    <span class="inline-flex shrink-0" title={m.column()}>
                       <Layers class="h-3 w-3 opacity-70" />
                     </span>
                     <span class="truncate font-medium" title={col.title}>{col.title}</span>
@@ -464,9 +467,9 @@
                           onToggleKeyboardDragColumn(col);
                         }
                       }}
-                      aria-label={`Drag column ${col.title}`}
+                      aria-label={m.drag_column_title({ title: col.title })}
                       aria-pressed={keyboardDragKind === 'column' && keyboardDragId === col.id}
-                      title="Drag to reorder column, or press Enter/Space and use arrow keys"
+                      title={m.drag_to_reorder_column_or_press_enter()}
                       class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {keyboardDragKind ===
                         'column' && keyboardDragId === col.id
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
