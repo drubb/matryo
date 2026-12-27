@@ -75,8 +75,17 @@ function storeSiteIcon(dataDir, origin, content) {
   fs.writeFileSync(path.join(iconDir, name), content);
 }
 
+/** Describes the page when a browser test fails, since nobody can look at it on GitHub. */
+let describePage = null;
+
 async function test(name, fn) {
-  await fn();
+  try {
+    await fn();
+  } catch (err) {
+    console.log(`  ✗ ${name}`);
+    if (describePage) console.log(await describePage().catch((e) => e.message));
+    throw err;
+  }
   console.log(`  ✓ ${name}`);
 }
 
@@ -701,6 +710,15 @@ async function runUploadAndBrowserTests() {
     const page = await browser.newPage();
     page.setDefaultTimeout(10_000);
     await page.setViewport({ width: 1280, height: 800 });
+    describePage = async () => ({
+      errors: pageErrors,
+      ...(await page.evaluate(() => ({
+        path: location.pathname,
+        dialog: document.querySelector('dialog[open] h1')?.textContent.trim() ?? null,
+        focus: document.activeElement?.outerHTML.slice(0, 120),
+        main: document.querySelector('main')?.innerText.replace(/\s+/g, ' ').slice(0, 600),
+      }))),
+    });
 
     const cspViolations = [];
     const pageErrors = [];
@@ -860,12 +878,9 @@ async function runUploadAndBrowserTests() {
       await page.waitForSelector('[popover]:popover-open[style*="top"]');
       await page.click(`button[title="${title}"]`);
     };
-    const openSettings = async (section) => {
-      await page.click('header a[title="Open settings"]');
-      await page.waitForSelector('nav a[href="/settings/appearance"][aria-current="page"]');
-      await page.click(`nav a[href="/settings/${section}"]`);
-      await page.waitForSelector(`nav a[href="/settings/${section}"][aria-current="page"]`);
-    };
+    // Not with clicks on the links: one that is still opening a page can undo what follows
+    const openSettings = (section) =>
+      page.goto(`${srv.origin}/settings/${section}`, { waitUntil: 'networkidle2' });
     const col2Id = root.columns[1].id;
 
     await test('keyboard drag and drop is saved', async () => {
@@ -1935,7 +1950,8 @@ async function runUploadAndBrowserTests() {
 
     await test('the appearance is saved right away, and only admins can manage users', async () => {
       await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
-      await openSettings('appearance');
+      await page.click('header a[title="Open settings"]');
+      await page.waitForSelector('nav a[href="/settings/appearance"][aria-current="page"]');
       await page.click('label:has(input[name="card-layout"][value="minimal"])');
       await waitFor(
         'the layout is saved',
