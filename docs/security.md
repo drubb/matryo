@@ -76,6 +76,18 @@ When you share something with the installed app from another app, your browser k
 
 Matryo asks search engines not to list any of its pages, including the sign-in page and invite and reset links (`X-Robots-Tag: noindex, nofollow`). This does not hide a public instance from people or scanners that look for it. If it does not need to be public, put it behind a VPN or access control in your reverse proxy. Do not block crawlers with a `robots.txt`, because they would then never see the header.
 
+## Push messages
+
+Push messages only reach a phone or computer through the service of the browser's vendor, for example Google for Chrome, Mozilla for Firefox, Microsoft for Edge, and Apple for Safari. Matryo contacts these services only for devices on which somebody has turned messages on.
+
+- The content is encrypted for the device (RFC 8291). The service cannot read titles, names, or addresses of entries.
+- The service sees the IP address of your server, its public address (`ORIGIN`), which device gets a message, when, and about how long it is.
+- Messages show titles of entries on the device, possibly on the lock screen. The settings of the device decide about that.
+- Matryo refuses addresses of push services in private networks, and never writes the full address of a device to the log.
+- A device gets no more messages after it was removed, or after its session has ended by signing out, a new password, or disabling the account.
+
+Matryo creates the key it identifies itself with when it is first needed, and keeps it in the database. Exports do not contain it, but backups do, together with the addresses of the devices. Whoever has a backup could send messages to these devices, which is one more reason to keep it safe.
+
 ## Requests to other sites
 
 Matryo downloads titles, preview images, and site icons from the pages you save. This built-in fetcher blocks private and reserved IPv4 and IPv6 addresses, checks every redirect, connects only to the address it has checked, and limits the size of pages and images.

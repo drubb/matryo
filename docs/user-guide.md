@@ -96,6 +96,18 @@ Matryo reminds you of due dates with an item in your inbox, for entries that are
 - Reminders need your time zone. Matryo takes it from your browser when you open it for the first time, and you can change it in the settings, for example after moving.
 - If the server was off, it makes up for missed reminders when it starts again.
 
+### Push messages
+
+Phones and computers can show new items of the inbox as a message, also while Matryo is closed. This is off until you turn it on for a device: open Matryo there, go to **Settings → Push messages**, choose **Turn on**, and allow messages when the browser asks. The first message confirms that it works.
+
+- **Android and computers:** This works in the browser and in the [installed app](#installing-the-app).
+- **iPhone and iPad:** Install the app first (iOS 16.4 or later), and turn messages on there. They do not work in Safari itself.
+- Click a message to open the entry. This also marks the item as read. If more than three items arrive at once, you get one message for all of them.
+- The settings list all devices that get messages. You can remove one that you no longer use from any other device.
+- Messages end when you sign out. Every sign-in ends after 30 days, and so do the messages. They continue when you sign in again in the same browser.
+
+Push messages need an address with HTTPS. They go through the service of the browser's vendor, which [cannot read them](security.md#push-messages).
+
 ## Moving things
 
 Drag cards, columns, boards, and collections by their handle, also between the board and the sidebar tree. You can set the board, column, and position of an entry in its dialog as well.
@@ -191,7 +203,7 @@ You can install Matryo on phones and computers, so that it has its own icon and 
 - **Android and computers:** Open Matryo in Chrome or Edge and choose **Install** or **Add to Home screen** in the menu. On computers, the address bar also has an icon for it.
 - **iPhone and iPad:** Tap the share button in Safari and choose **Add to Home Screen**. You have to sign in once more in the app. Links to Matryo, such as invites, open in Safari.
 
-The app needs a connection to the server. Without one, it only shows a page that says so. After an update of the server, Matryo offers to reload, or loads the new version with the next page you open.
+The app can show [push messages](#push-messages). It needs a connection to the server. Without one, it only shows a page that says so. After an update of the server, Matryo offers to reload, or loads the new version with the next page you open.
 
 ### Saving pages from the phone
 

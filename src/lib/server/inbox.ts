@@ -14,6 +14,7 @@ import {
 import { locationOf } from './boards.js';
 import { withTransaction } from './db.js';
 import { notifyInbox } from './events.js';
+import { queuePush } from './push.js';
 import { wantsInboxItem } from './settings.js';
 
 export const INBOX_RETENTION_DAYS = 90;
@@ -59,7 +60,8 @@ export function addInboxItem(
     .prepare('SELECT root_board_id FROM users WHERE id = ? AND disabled_at IS NULL')
     .get(userId) as { root_board_id: string } | undefined;
   if (!user) return;
-  if (!canAccess(db, { id: userId, rootBoardId: user.root_board_id }, entryId, 'viewer')) return;
+  const receiver: Actor = { id: userId, rootBoardId: user.root_board_id };
+  if (!canAccess(db, receiver, entryId, 'viewer')) return;
 
   // As long as nobody has read it, one item stands for everything of its kind.
   const unread = db
@@ -68,10 +70,13 @@ export function addInboxItem(
        RETURNING count`,
     )
     .get(userId, entryId, kind) as { count: number } | undefined;
-  db.prepare(
-    'INSERT INTO inbox_items (user_id, entry_id, kind, actor_id, count) VALUES (?, ?, ?, ?, ?)',
-  ).run(userId, entryId, kind, actorId, (unread?.count ?? 0) + 1);
+  const { lastInsertRowid } = db
+    .prepare(
+      'INSERT INTO inbox_items (user_id, entry_id, kind, actor_id, count) VALUES (?, ?, ?, ?, ?)',
+    )
+    .run(userId, entryId, kind, actorId, (unread?.count ?? 0) + 1);
   notifyInbox([userId]);
+  queuePush(db, receiver, Number(lastInsertRowid));
 }
 
 /** Tells everyone who has to do with an entry about a comment. */
@@ -152,6 +157,12 @@ export function countUnread(db: DatabaseSync, actor: Actor): number {
   return Number(row.n);
 }
 
+const SELECT_ITEMS = `${VISIBLE_BOARDS}
+  SELECT i.id, i.kind, i.count, i.due_date, i.read_at, i.created_at, u.username, u.display_name,
+    e.id AS entry_id, e.type, e.title, e.archived_at, c.board_id, c.title AS column_title,
+    c.board_id IN (SELECT id FROM visible_boards) AS parent_visible
+  ${FROM_VISIBLE_ITEMS}`;
+
 /** Lists what is in the inbox, newest first. */
 export function listInbox(
   db: DatabaseSync,
@@ -159,18 +170,21 @@ export function listInbox(
   limit = INBOX_PAGE_SIZE,
 ): { items: InboxItem[]; hasMore: boolean } {
   const rows = db
-    .prepare(
-      `${VISIBLE_BOARDS}
-       SELECT i.id, i.kind, i.count, i.due_date, i.read_at, i.created_at, u.username, u.display_name,
-         e.id AS entry_id, e.type, e.title, e.archived_at, c.board_id, c.title AS column_title,
-         c.board_id IN (SELECT id FROM visible_boards) AS parent_visible
-       ${FROM_VISIBLE_ITEMS} ORDER BY i.id DESC LIMIT ?`,
-    )
+    .prepare(`${SELECT_ITEMS} ORDER BY i.id DESC LIMIT ?`)
     .all(...visibleBoardsParams(actor), actor.id, limit + 1) as unknown as InboxRow[];
   return {
     items: rows.slice(0, limit).map((row) => mapItem(db, actor, row)),
     hasMore: rows.length > limit,
   };
+}
+
+/** Reads single items, as far as they still exist, are unread, and can be seen. */
+export function getUnreadItems(db: DatabaseSync, actor: Actor, ids: number[]): InboxItem[] {
+  const read = db.prepare(`${SELECT_ITEMS} AND i.read_at IS NULL AND i.id = ?`);
+  return ids.flatMap((id) => {
+    const row = read.get(...visibleBoardsParams(actor), actor.id, id);
+    return row ? [mapItem(db, actor, row as unknown as InboxRow)] : [];
+  });
 }
 
 function mapItem(db: DatabaseSync, actor: Actor, row: InboxRow): InboxItem {

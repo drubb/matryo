@@ -617,7 +617,8 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
     });
   }
 
-  // Migration v15: the inbox, and who created an entry, which decides about items for comments
+  // Migration v15: the inbox, devices that get push messages about it, and who created an entry,
+  // which decides about items for comments
   if (getSchemaVersion(db) < 15) {
     withTransaction(db, () => {
       db.exec(`
@@ -641,6 +642,18 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         CREATE INDEX idx_inbox_items_user ON inbox_items(user_id, id);
         CREATE INDEX idx_inbox_items_entry ON inbox_items(entry_id);
         CREATE INDEX idx_inbox_items_actor ON inbox_items(actor_id);
+        CREATE TABLE push_devices (
+          id TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          -- Signing out ends the messages
+          session_hash TEXT NOT NULL UNIQUE REFERENCES sessions(token_hash) ON DELETE CASCADE,
+          endpoint TEXT NOT NULL UNIQUE,
+          p256dh TEXT NOT NULL,
+          auth TEXT NOT NULL,
+          name TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX idx_push_devices_user ON push_devices(user_id);
         PRAGMA user_version = 15;
       `);
     });

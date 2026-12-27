@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -211,6 +212,10 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/inbox': { scope: 'own' },
   // Items of others stay as they are, see tests/inbox.test.ts
   'POST /api/inbox/read': { scope: 'own', body: { upTo: 1_000_000 } },
+  'GET /api/push': { scope: 'own' },
+  // Without keys, since the test must not contact a push service. See tests/push.test.ts
+  'POST /api/push/devices': { scope: 'own', body: {} },
+  'DELETE /api/push/devices/[id]': { scope: 'item', shared: PRIVATE },
   'GET /api/admin/users': { scope: 'admin' },
   'PATCH /api/admin/users/[id]': { scope: 'admin', body: { role: 'admin' } },
   'DELETE /api/admin/users/[id]': { scope: 'admin' },
@@ -289,6 +294,7 @@ interface Fixture {
   upload: string;
   attachment: string;
   token: string;
+  device: string;
 }
 
 async function createFixture(): Promise<Fixture> {
@@ -344,6 +350,15 @@ async function createFixture(): Promise<Fixture> {
     name: 'secret token',
     scope: 'read',
   });
+  const device = crypto.randomUUID();
+  db.prepare(
+    `INSERT OR REPLACE INTO push_devices (id, user_id, session_hash, endpoint, p256dh, auth, name)
+     VALUES (?, ?, ?, 'https://push.invalid/secret', 'secret', 'secret', 'secret device')`,
+  ).run(
+    device,
+    users.alice.id,
+    crypto.createHash('sha256').update(cookies.get('alice')!).digest('hex'),
+  );
   return {
     board: board.id,
     column,
@@ -355,6 +370,7 @@ async function createFixture(): Promise<Fixture> {
     upload: upload.url.split('/').at(-1)!,
     attachment: attachment.id,
     token: token.id,
+    device,
   };
 }
 
@@ -373,6 +389,7 @@ function itemUrl(route: string, f: Fixture): string {
     [/^\/api\/uploads\//, f.upload],
     [/^\/api\/attachments\//, f.attachment],
     [/^\/api\/auth\/tokens\//, f.token],
+    [/^\/api\/push\/devices\//, f.device],
     [/^\/api\/admin\/users\//, String(users.bob.id)],
     [/^\/api\/admin\/invites\//, 'none'],
   ];
@@ -422,6 +439,7 @@ const aliceData = () =>
       'template_contents',
       'entry_votes',
       'inbox_items',
+      'push_devices',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 

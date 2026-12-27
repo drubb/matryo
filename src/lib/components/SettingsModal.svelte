@@ -14,10 +14,12 @@
   import ApiTokenSettings from './ApiTokenSettings.svelte';
   import ContentImport from './ContentImport.svelte';
   import InboxSettings from './InboxSettings.svelte';
+  import PushSettings from './PushSettings.svelte';
 
   let {
     open = false,
     settings,
+    userId,
     username: currentUsername,
     displayName: currentDisplayName,
     sharedBoardCount,
@@ -32,6 +34,7 @@
   }: {
     open: boolean;
     settings: AppSettings;
+    userId: number;
     username: string;
     displayName: string;
     sharedBoardCount: number;
@@ -455,6 +458,7 @@
       </section>
 
       <InboxSettings {settings} {onSave} />
+      {#if open}<PushSettings {userId} />{/if}
 
       <!-- Account Credentials Form -->
       <form onsubmit={handleAccountSubmit} class="space-y-4 border-t border-[var(--border)] pt-5">

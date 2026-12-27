@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
@@ -2473,6 +2474,99 @@ async function runUploadAndBrowserTests() {
       assert.ok(paths.some((p) => p.startsWith('/_app/immutable/')));
       const others = paths.filter((p) => !p.startsWith('/_app/immutable/'));
       assert.deepEqual(others, ['/offline.html']);
+    });
+
+    await test('push messages reach the service worker, and devices can be removed', async () => {
+      const board = await api(`/api/columns/${col1Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Push Board',
+      });
+      const db = new DatabaseSync(path.join(tmpDir, 'matryo.db'));
+      const session = (await page.cookies()).find((c) => c.name === 'matryo_session').value;
+      const hash = crypto.createHash('sha256').update(session).digest('hex');
+      const { user_id: userId } = db
+        .prepare('SELECT user_id FROM sessions WHERE token_hash = ?')
+        .get(hash);
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO inbox_items (user_id, entry_id, kind, count) VALUES (?, ?, 'shared', 1)`,
+        )
+        .run(userId, board.id);
+      // Real registrations would contact the push service of the browser
+      db.prepare(
+        `INSERT INTO push_devices (id, user_id, session_hash, endpoint, p256dh, auth, name)
+         VALUES ('smoke', ?, ?, 'https://push.invalid/x', 'x', 'x', 'Smoke Browser')`,
+      ).run(userId, hash);
+      db.close();
+
+      await page.browserContext().overridePermissions(srv.origin, ['notifications']);
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      const unread = (await api('/api/inbox')).unread;
+      const cdp = await page.createCDPSession();
+      const registrationId = await new Promise((resolve) => {
+        cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+          const own = registrations.find((r) => r.scopeURL.startsWith(srv.origin) && !r.isDeleted);
+          if (own) resolve(own.registrationId);
+        });
+        void cdp.send('ServiceWorker.enable');
+      });
+      const url = `/boards/${board.id}`;
+      await cdp.send('ServiceWorker.deliverPushMessage', {
+        origin: srv.origin,
+        registrationId,
+        data: JSON.stringify({
+          title: 'Push Board',
+          body: 'Somebody shared this board with you',
+          url,
+          tag: 'smoke',
+          ids: [Number(lastInsertRowid)],
+        }),
+      });
+      const shown = await page.waitForFunction(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        const [message] = await registration.getNotifications();
+        return message && [message.title, message.body, message.data.url];
+      });
+      assert.deepEqual(await shown.jsonValue(), [
+        'Push Board',
+        'Somebody shared this board with you',
+        url,
+      ]);
+
+      // A click opens the board and marks the item as read
+      const target = await browser.waitForTarget((t) => t.type() === 'service_worker');
+      const worker = await target.worker();
+      const opened = await worker.evaluate(async () => {
+        let address = '';
+        self.clients.openWindow = async (href) => void (address = href);
+        const [notification] = await self.registration.getNotifications();
+        self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification }));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return address;
+      });
+      assert.equal(opened, srv.origin + url);
+      await waitFor(
+        'the item is read',
+        async () => (await api('/api/inbox')).unread === unread - 1,
+      );
+
+      await page.click('header button[title="Open settings"]');
+      const toggle = (text) =>
+        page.waitForFunction(
+          (text) => document.querySelector('#push-toggle')?.textContent.trim() === text,
+          {},
+          text,
+        );
+      await toggle('Turn off');
+      await page.click('#push-toggle');
+      await toggle('Turn on');
+      assert.deepEqual((await api('/api/push')).devices, []);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'push-toggle');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await cdp.detach();
+      await collectCsp();
+      await api(`/api/entries/${board.id}`, 'DELETE');
     });
 
     await test('shared links survive signing in, and are only saved after a confirmation', async () => {

@@ -20,7 +20,12 @@ export const load: LayoutServerLoad = ({ locals }) => {
   return {
     // Read first, so the page asks again about everything that changes from here on.
     liveVersion: liveVersion(user.id),
-    user: { username: user.username, displayName: user.displayName, role: user.role },
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      role: user.role,
+    },
     boardTree: getBoardTree(db, user),
     favorites: listFavorites(db, user),
     templates: listTemplates(db, user),

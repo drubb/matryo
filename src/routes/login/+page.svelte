@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import { Eye, EyeOff } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
+  import { rememberSignIn } from '#lib/push.js';
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 
@@ -31,6 +32,7 @@
         body: JSON.stringify(payload),
       });
       // Browsers keep what comes after the `#` when the server sends them here
+      rememberSignIn();
       await goto(data.next + location.hash, { invalidateAll: true });
     } catch (err) {
       error = err instanceof Error ? err.message : 'Authentication failed';

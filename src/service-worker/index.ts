@@ -65,3 +65,66 @@ async function loadFile(request: Request): Promise<Response> {
   if (response.ok) await cache.put(request, response.clone()).catch(() => {});
   return response;
 }
+
+/** Written by `src/lib/server/push.ts`. */
+interface PushMessage {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  ids: number[];
+}
+
+self.addEventListener('push', (event) => {
+  const message = event.data?.json() as PushMessage | undefined;
+  if (!message) return;
+  const { title, body, tag, url, ids } = message;
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      icon: '/icons/icon-192.png',
+      data: { url, ids },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { url, ids } = event.notification.data as Pick<PushMessage, 'url' | 'ids'>;
+  event.waitUntil(Promise.all([openPage(url), ids.length > 0 ? markAsRead(ids) : null]));
+});
+
+/** Never takes over an open page, since somebody may be writing something there. */
+async function openPage(url: string): Promise<void> {
+  const target = new URL(url, self.location.origin).href;
+  const pages = await self.clients.matchAll({ type: 'window' });
+  const open = pages.find((page) => page.url === target);
+  await (open ? open.focus() : self.clients.openWindow(target));
+}
+
+async function markAsRead(ids: number[]): Promise<void> {
+  // Without a session or a connection, the item stays unread
+  await fetch('/api/inbox/read', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  }).catch(() => {});
+}
+
+/** Browsers can give a device a new address at any time. */
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const { oldSubscription } = event as PushSubscriptionChangeEvent;
+  if (!oldSubscription) return;
+  (event as ExtendableEvent).waitUntil(
+    (async () => {
+      const subscription = await self.registration.pushManager.subscribe(oldSubscription.options);
+      const { endpoint, keys } = subscription.toJSON();
+      await fetch('/api/push/devices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint, keys, isSilent: true }),
+      });
+    })(),
+  );
+});

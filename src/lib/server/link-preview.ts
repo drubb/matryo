@@ -127,7 +127,7 @@ interface ResolvedTarget {
   pinnedFamily: 4 | 6;
 }
 
-async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
+export async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
   let u: URL;
   try {
     u = new URL(rawUrl);
@@ -259,6 +259,8 @@ function pinnedRequest(
   target: ResolvedTarget,
   headers: Record<string, string>,
   deadline: number,
+  /** Sent with POST. Without one, this is a GET request. */
+  body?: Buffer,
 ): Promise<FetchedPage> {
   return new Promise((resolve, reject) => {
     const remainingMs = deadline - Date.now();
@@ -283,9 +285,10 @@ function pinnedRequest(
         hostname: target.url.hostname.replace(/^\[|\]$/g, ''),
         port: target.url.port || (target.url.protocol === 'https:' ? 443 : 80),
         path: `${target.url.pathname}${target.url.search}`,
-        method: 'GET',
+        method: body ? 'POST' : 'GET',
         headers: {
           ...headers,
+          ...(body ? { 'Content-Length': String(body.length) } : {}),
           Host: target.url.host,
         },
         servername: target.url.hostname.replace(/^\[|\]$/g, ''),
@@ -403,8 +406,20 @@ function pinnedRequest(
         reject(err);
       }
     });
-    req.end();
+    req.end(body);
   });
+}
+
+/** Sends data to an address on the internet, but never to one in a private network. */
+export async function postToPublicUrl(
+  url: string,
+  headers: Record<string, string>,
+  body: Buffer,
+): Promise<{ status: number }> {
+  const target = await assertPublicHttpUrl(url);
+  const res = await pinnedRequest(target, headers, Date.now() + REQUEST_TIMEOUT_MS, body);
+  if (!res.location) await res.readBody({ maxBytes: 4096 });
+  return { status: res.status };
 }
 
 async function fetchWithSafeRedirects(

@@ -125,6 +125,7 @@ Everything that was added or changed since the upgrade is lost.
 
 - Everyone has an inbox now, which starts empty. It fills with what other people do from the upgrade on.
 - Reminders for due dates are on for everyone. They start on the day after somebody has opened Matryo for the first time since the upgrade, because the server learns the time zone from the browser. Entries that were due earlier cause none.
+- Push messages are off until somebody turns them on for a device. They need HTTPS, a correct `ORIGIN`, and outgoing HTTPS connections from the server to the push services of the browsers. See [Push messages](security.md#push-messages) for what these services learn.
 
 ### Notes for 2.8.0 (schema version 14)
 

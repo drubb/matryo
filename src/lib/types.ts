@@ -16,6 +16,7 @@ export type UserRole = (typeof USER_ROLES)[number];
 
 /** The signed-in user as shown in the app. */
 export interface CurrentUser {
+  id: number;
   username: string;
   displayName: string;
   role: UserRole;
@@ -230,6 +231,15 @@ export interface LiveEvent {
 }
 
 export type InboxKind = 'assigned' | 'commented' | 'shared' | 'access' | 'due';
+
+/** A browser that shows push messages. */
+export interface PushDevice {
+  id: string;
+  name: string;
+  createdAt: string;
+  /** Whether it is the browser that asks. */
+  isCurrent: boolean;
+}
 
 export interface InboxItem {
   id: number;
@@ -582,6 +592,18 @@ export const updateSettingsSchema = z.object({
   reminderDays: z.number().int().min(0).max(14).optional(),
   reminderHour: z.number().int().min(0).max(23).optional(),
   timeZone: z.string().max(64).refine(isTimeZone, 'Unknown time zone').nullish(),
+});
+
+const base64UrlSchema = z
+  .string()
+  .max(200)
+  .regex(/^[\w-]+$/);
+
+export const addPushDeviceSchema = z.object({
+  endpoint: z.url().max(2000),
+  keys: z.object({ p256dh: base64UrlSchema, auth: base64UrlSchema }),
+  /** Leaves out the message that confirms it. */
+  isSilent: z.boolean().optional(),
 });
 
 const inboxIdSchema = z.number().int().positive();

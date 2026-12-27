@@ -4,6 +4,7 @@ import { getDb, withTransaction } from './db.js';
 import { notifyInbox } from './events.js';
 import { startJob } from './jobs.js';
 import { listWork } from './my-work.js';
+import { queuePush } from './push.js';
 import { getPublicSettings, remindedUntil, setRemindedUntil } from './settings.js';
 
 const CHECK_EVERY_MS = 60 * 1000;
@@ -74,7 +75,11 @@ function remind(db: DatabaseSync, user: Actor, from: string, to: string): void {
     const entryId = toDbId(user, item.id);
     const isMine =
       item.isAssigned || (item.assignees.length === 0 && ownerIdOf(db, entryId) === user.id);
-    if (isMine) added += Number(insert.run(user.id, entryId, item.dueDate).changes);
+    if (!isMine) continue;
+    const { changes, lastInsertRowid } = insert.run(user.id, entryId, item.dueDate);
+    if (Number(changes) === 0) continue;
+    added++;
+    queuePush(db, user, Number(lastInsertRowid));
   }
   if (added > 0) notifyInbox([user.id]);
 }

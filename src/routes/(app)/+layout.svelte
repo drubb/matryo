@@ -10,6 +10,7 @@
   import { transferPrompt } from '#lib/entry-api.svelte.js';
   import { applyFontSize } from '#lib/font-size.js';
   import { liveUpdates } from '#lib/live.js';
+  import { forgetPush, resumePush } from '#lib/push.js';
   import { readShortcut } from '#lib/shortcuts.js';
   import { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import { filterBoardTree } from '#lib/sidebar-filter.js';
@@ -92,6 +93,8 @@
     }
   }
   $effect(() => liveUpdates.onInbox(() => void countUnread()));
+
+  $effect(() => untrack(() => void resumePush(data.user.id)));
 
   // The server needs the time zone for reminders. The settings can change it later.
   $effect(() =>
@@ -251,6 +254,7 @@
   }
 
   async function logout() {
+    await forgetPush();
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
     } finally {
@@ -480,6 +484,7 @@
 <SettingsModal
   open={openPanel === 'settings'}
   settings={data.settings}
+  userId={data.user.id}
   username={data.user.username}
   displayName={data.user.displayName}
   sharedBoardCount={data.sharedBoardCount}
