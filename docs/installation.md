@@ -95,6 +95,10 @@ Live updates use a connection that stays open (server-sent events at `/api/event
 
 Use HTTP/2 between browser and proxy if you can. Without it, browsers only allow six connections per site, which limits how many Matryo windows can be visible at the same time.
 
+## Installing it as an app
+
+Browsers only offer to [install Matryo](user-guide.md#installing-the-app) if it is served over HTTPS. If your proxy asks for its own sign-in, it has to let requests with its cookie reach `/manifest.webmanifest` and `/service-worker.js`.
+
 ## Next steps
 
 Set up [backups](administration.md#backups) and [invite other people](administration.md#accounts).

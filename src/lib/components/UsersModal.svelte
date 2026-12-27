@@ -131,7 +131,9 @@
 
 <Modal {open} title="Users" {onClose}>
   {#snippet icon()}<Users class="h-4 w-4" />{/snippet}
-  <div class="kanban-scroll max-h-[70vh] space-y-5 overflow-y-auto px-6 py-5">
+  <div
+    class="kanban-scroll max-h-[calc(var(--safe-height)*0.7)] space-y-5 overflow-y-auto px-6 py-5"
+  >
     {#if link}
       <div
         class="space-y-2 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/40 p-3"

@@ -43,7 +43,9 @@
 
 <Modal {open} title="Activity" {onClose}>
   {#snippet icon()}<History class="h-4 w-4" />{/snippet}
-  <div class="kanban-scroll max-h-[60vh] space-y-3 overflow-y-auto px-6 py-5">
+  <div
+    class="kanban-scroll max-h-[calc(var(--safe-height)*0.6)] space-y-3 overflow-y-auto px-6 py-5"
+  >
     {#if error}
       <p role="alert" class="text-xs text-[var(--danger)]">{error}</p>
     {/if}

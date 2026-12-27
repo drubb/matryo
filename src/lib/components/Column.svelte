@@ -8,6 +8,7 @@
     Label,
   } from '#lib/types.js';
   import type { ColumnDropTarget, EntryDropMode, EntryDropTarget } from '#lib/dnd.js';
+  import { touchDrag } from '#lib/touch-drag.js';
   import EntryCard from './EntryCard.svelte';
   import CreateEntryForm from './CreateEntryForm.svelte';
 
@@ -202,6 +203,7 @@
       {#if !readOnly}<button
           type="button"
           data-drag-handle={`column:${column.id}`}
+          {@attach touchDrag}
           onclick={(e) => e.stopPropagation()}
           onkeydown={(e) => {
             if ((e.key === 'Enter' || e.key === ' ') && !isKeyboardDragging) {
@@ -213,7 +215,7 @@
           aria-label={`Drag column ${column.title}`}
           aria-pressed={isKeyboardDragging}
           title="Drag to reorder column, or press Enter/Space and use arrow keys"
-          class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {isKeyboardDragging
+          class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {isKeyboardDragging
             ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
             : 'text-[var(--text-muted)]/80 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
         >

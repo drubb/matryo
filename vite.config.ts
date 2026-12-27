@@ -4,12 +4,14 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     tailwindcss(),
     sveltekit({
       preprocess: vitePreprocess(),
       adapter: adapter(),
+      // Not in development, where it would stay registered for whatever uses the port next.
+      serviceWorker: command === 'build' ? { register: true } : { register: false },
       csp: {
         mode: 'nonce',
         directives: {
@@ -35,4 +37,4 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
   },
-});
+}));

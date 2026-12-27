@@ -55,7 +55,9 @@
   }}
 >
   {#snippet icon()}<Tag class="h-4 w-4" />{/snippet}
-  <div class="kanban-scroll max-h-[60vh] space-y-3 overflow-y-auto px-6 py-5">
+  <div
+    class="kanban-scroll max-h-[calc(var(--safe-height)*0.6)] space-y-3 overflow-y-auto px-6 py-5"
+  >
     {#if labels.length === 0}
       <p class="text-sm text-[var(--text-muted)]">
         No labels yet. Create one here, then assign it when you edit an entry.

@@ -27,7 +27,7 @@ docker run -d \
 ## Features
 
 - Boards, collections, Markdown cards, and links with previews, all of which can be placed in any column of any board
-- Drag-and-drop by mouse and keyboard, also between the board and the sidebar tree, with screen-reader announcements
+- Drag-and-drop by mouse, touch, and keyboard, also between the board and the sidebar tree, with screen-reader announcements
 - Colored labels, due dates, checklists, and a filter on every board
 - A page with everything that is due or assigned to you, across all boards
 - Archive, a trash that keeps deleted items for 30 days, and undo
@@ -35,6 +35,7 @@ docker run -d \
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing
 - Comments on cards and links
 - Live updates, assigned people, and an activity log on shared boards
+- Installable as an app on phones and computers
 - Light and dark theme, three font sizes, and three card layouts
 - JSON export and import, including images
 - Scheduled backups

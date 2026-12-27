@@ -144,7 +144,9 @@
 
 <Modal {open} title={isOwner ? 'Share' : 'Shared with'} {onClose}>
   {#snippet icon()}<Users class="h-4 w-4" />{/snippet}
-  <div class="kanban-scroll max-h-[70vh] space-y-5 overflow-y-auto px-6 py-5">
+  <div
+    class="kanban-scroll max-h-[calc(var(--safe-height)*0.7)] space-y-5 overflow-y-auto px-6 py-5"
+  >
     <p class="text-sm text-[var(--text-secondary)]">
       Access to “{boardTitle}” includes everything inside it.
     </p>

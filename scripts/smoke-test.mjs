@@ -127,6 +127,21 @@ async function runHttpTests() {
       }
     });
 
+    await test('everything needed to install the app is available without signing in', async () => {
+      const res = await fetch(`${srv1.origin}/manifest.webmanifest`);
+      assert.equal(res.status, 200);
+      const manifest = await res.json();
+      const html = await (await fetch(`${srv1.origin}/login`)).text();
+      const touchIcon = /rel="apple-touch-icon" href="([^"]+)"/.exec(html)[1];
+      for (const { src, sizes } of [...manifest.icons, { src: touchIcon, sizes: '180x180' }]) {
+        const png = Buffer.from(await (await fetch(srv1.origin + src)).arrayBuffer());
+        assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+      }
+      for (const file of ['/service-worker.js', '/offline.html']) {
+        assert.equal((await fetch(srv1.origin + file, { redirect: 'manual' })).status, 200, file);
+      }
+    });
+
     await test('first-run setup requires valid setup code and rejects repeat setup', async () => {
       const badCode = await fetch(`${srv1.origin}/api/auth/setup`, {
         method: 'POST',
@@ -553,11 +568,13 @@ async function runHttpTests() {
 async function runUploadAndBrowserTests() {
   console.log('\nUpload limit + browser integration tests (BODY_SIZE_LIMIT=11M)');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'matryo-smoke-browser-'));
-  const srv = startServer(4192, path.join(tmpDir, 'matryo.db'), {
-    BODY_SIZE_LIMIT: '11M',
-    MATRYO_USERNAME: USER,
-    MATRYO_PASSWORD: PASS,
-  });
+  const startBrowserServer = () =>
+    startServer(4192, path.join(tmpDir, 'matryo.db'), {
+      BODY_SIZE_LIMIT: '11M',
+      MATRYO_USERNAME: USER,
+      MATRYO_PASSWORD: PASS,
+    });
+  let srv = startBrowserServer();
 
   let browser;
   try {
@@ -1569,6 +1586,100 @@ async function runUploadAndBrowserTests() {
         Boolean(document.getElementById('mobile-nav-drawer')?.hasAttribute('open')),
       );
       assert.equal(openAfterResize, false, 'Mobile drawer must close when widened to desktop');
+    });
+
+    await test('cards and columns can be dragged by touch, and the board scrolls along', async () => {
+      const card = await api(`/api/columns/${col1Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Touch Card',
+      });
+      const board = async () => (await api('/api/boards/root')).columns;
+      const target = (await board())[2];
+      await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+
+      const dragToRightEdge = async (handle, isThere) => {
+        await page.$eval(handle, (el) => el.scrollIntoView({ block: 'center', inline: 'start' }));
+        const box = await (await page.$(handle)).boundingBox();
+        await page.touchscreen.touchStart(box.x + box.width / 2, box.y + box.height / 2);
+        await page.touchscreen.touchMove(200, 300);
+        await page.touchscreen.touchMove(380, 300);
+        await page.waitForFunction(isThere, { polling: 50 }, target.id);
+        await page.touchscreen.touchMove(200, 300);
+        assert.ok(await page.$('.touch-drag-badge'));
+        await page.touchscreen.touchEnd();
+        assert.equal(await page.$('.touch-drag-badge'), null);
+      };
+      const isTargetInView = (id) =>
+        Math.abs(document.getElementById(`col-${id}`).getBoundingClientRect().left) < 60;
+
+      await dragToRightEdge(`[data-drag-handle="entry:${card.id}"]`, isTargetInView);
+      await waitFor('the card is stored in the third column', async () =>
+        (await board())[2].entries.some((e) => e.id === card.id),
+      );
+      await dragToRightEdge(`[data-drag-handle="column:${col1Id}"]`, isTargetInView);
+      await waitFor('the first column has moved', async () => (await board())[0].id !== col1Id);
+      await api(`/api/columns/${col1Id}`, 'PATCH', { position: 0 });
+
+      // A tap does nothing, and scrolling still works everywhere else.
+      await page.tap(`[data-drag-handle="entry:${card.id}"]`);
+      assert.equal(await page.$('.touch-drag-badge'), null);
+      await page.setViewport({ width: 1280, height: 800 });
+    });
+
+    await test('the service worker keeps no private data and replaces files of older versions', async () => {
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.unregister();
+        await caches.open('matryo-older');
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.waitForFunction(async () => !(await caches.has('matryo-older')));
+      await page.waitForFunction(() => navigator.serviceWorker.controller);
+      // Pages, data, and images are now requested through the service worker.
+      await page.goto(`${srv.origin}/my-work`, { waitUntil: 'networkidle2' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      const paths = await page.evaluate(async () => {
+        const names = await caches.keys();
+        const cached = await Promise.all(names.map(async (n) => (await caches.open(n)).keys()));
+        return cached.flat().map((request) => new URL(request.url).pathname);
+      });
+      assert.ok(paths.some((p) => p.startsWith('/_app/immutable/')));
+      const others = paths.filter((p) => !p.startsWith('/_app/immutable/'));
+      assert.deepEqual(others, ['/offline.html']);
+    });
+
+    await test('an open app loads new files after an upgrade of the server', async () => {
+      await page.evaluate(() => {
+        const original = window.fetch;
+        window.fetch = (input, init) =>
+          String(input).includes('version.json')
+            ? Promise.resolve(Response.json({ version: 'newer' }))
+            : original(input, init);
+        window.isOldPage = true;
+        window.dispatchEvent(new Event('focus'));
+      });
+      await page.waitForFunction(() => document.body.innerText.includes('Matryo was updated'));
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: 'networkidle2' }),
+        page.click('a[href="/my-work"]'),
+      ]);
+      assert.equal(await page.evaluate(() => window.isOldPage), undefined);
+      assert.equal(new URL(page.url()).pathname, '/my-work');
+    });
+
+    await test('a page explains that the server cannot be reached, and leads back', async () => {
+      srv.server.kill();
+      await new Promise((r) => srv.server.once('exit', r));
+      await page.reload();
+      assert.equal(await page.$eval('h1', (el) => el.textContent), 'Matryo cannot be reached');
+      assert.equal(new URL(page.url()).pathname, '/my-work');
+
+      srv = startBrowserServer();
+      await waitForServer(srv.origin);
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('a')]);
+      assert.equal(new URL(page.url()).pathname, '/my-work');
+      assert.ok(await page.$('button[aria-label="Sign out"]'));
     });
 
     await test('zero CSP violations and zero uncaught page errors', async () => {

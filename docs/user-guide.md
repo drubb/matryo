@@ -41,6 +41,8 @@ Matryo does not know whether an entry is done, so it stays on the page until you
 
 Drag cards, columns, boards, and collections by their handle, also between the board and the sidebar tree. You can set the board, column, and position of an entry in its dialog as well.
 
+On a phone or tablet, put your finger on the handle and move it right away. Near the edge of the screen or of a column, the board scrolls along. For longer distances, it is easier to tap the pencil and choose the board and column in the dialog.
+
 ### Keyboard
 
 | Key                       | Action                                                          |
@@ -91,6 +93,15 @@ Matryo sends no notifications.
 ## Appearance
 
 In the settings, choose between small, medium, and large text and between minimal, standard, and detailed cards. The theme can be light, dark, or follow your system.
+
+## Installing the app
+
+You can install Matryo on phones and computers, so that it has its own icon and window. This needs an address with HTTPS (or `localhost`).
+
+- **Android and computers:** Open Matryo in Chrome or Edge and choose **Install** or **Add to Home screen** in the menu. On computers, the address bar also has an icon for it.
+- **iPhone and iPad:** Tap the share button in Safari and choose **Add to Home Screen**. You have to sign in once more in the app. Links to Matryo, such as invites, open in Safari.
+
+The app needs a connection to the server. Without one, it only shows a page that says so. After an update of the server, Matryo offers to reload, or loads the new version with the next page you open.
 
 ## Export and import
 

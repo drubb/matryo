@@ -1,7 +1,7 @@
 <script lang="ts">
   import { setContext, untrack, type Snippet } from 'svelte';
-  import { goto, invalidateAll } from '$app/navigation';
-  import { page } from '$app/state';
+  import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
+  import { page, updated } from '$app/state';
   import { LogOut, PanelLeft, PanelLeftClose, X } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { applyCardLayout } from '#lib/card-layout.js';
@@ -87,6 +87,20 @@
   setContext(KEYBOARD_DND_CONTEXT, drag);
 
   $effect(() => untrack(() => liveUpdates.start(data.liveVersion, () => drag.active !== null)));
+
+  // An installed app can stay open for weeks. SvelteKit looks for a new version whenever it is
+  // shown again, and the next page is then loaded with the new files.
+  $effect(() => {
+    if (!updated.current) return;
+    untrack(() =>
+      toasts.show('Matryo was updated', 'info', { label: 'Reload', run: () => location.reload() }),
+    );
+  });
+  beforeNavigate(({ willUnload, to, cancel }) => {
+    if (!updated.current || willUnload || !to) return;
+    cancel();
+    location.href = to.url.href;
+  });
 
   $effect(() => {
     applyFontSize(data.settings.fontSize, true);
@@ -236,7 +250,7 @@
   />
 {/snippet}
 
-<div class="flex h-screen overflow-hidden bg-[var(--bg-app)]">
+<div class="safe-area flex h-dvh overflow-hidden bg-[var(--bg-surface)]">
   <!-- Desktop Sidebar -->
   {#if sidebarOpen}
     <aside
@@ -290,7 +304,7 @@
   </dialog>
 
   <!-- Main Workspace Area -->
-  <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+  <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-app)]">
     <header
       class="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-surface)] px-3 md:px-4"
     >
@@ -368,7 +382,7 @@
 
 {#if drag.active}
   <div
-    class="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--accent)] bg-[var(--bg-surface)]/95 px-4 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur-xs"
+    class="pointer-events-none fixed bottom-[calc(1rem+var(--safe-bottom))] left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--accent)] bg-[var(--bg-surface)]/95 px-4 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur-xs"
   >
     Dragging “{drag.active.title}” · Arrow keys to move · Enter/Space to drop · Esc to cancel
   </div>

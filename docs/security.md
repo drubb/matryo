@@ -42,6 +42,10 @@ Image uploads also need an `Origin` header with the address of your instance. Th
 
 The server checks access on every request. Boards, images, and other items of another account look the same as ones that do not exist (`404`).
 
+## Files on the device
+
+A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection. Boards, API responses, and images are never part of it.
+
 ## Search engines
 
 Matryo asks search engines not to list any of its pages, including the sign-in page and invite and reset links (`X-Robots-Tag: noindex, nofollow`). This does not hide a public instance from people or scanners that look for it. If it does not need to be public, put it behind a VPN or access control in your reverse proxy. Do not block crawlers with a `robots.txt`, because they would then never see the header.

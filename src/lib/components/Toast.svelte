@@ -13,7 +13,7 @@
     onpointerleave={() => toasts.resume()}
     onfocusin={() => toasts.pause()}
     onfocusout={() => toasts.resume()}
-    class="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg {toast.tone ===
+    class="fixed right-[calc(1rem+var(--safe-right))] bottom-[calc(1rem+var(--safe-bottom))] z-50 flex max-w-sm items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg {toast.tone ===
     'error'
       ? 'border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)]'
       : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]'}"

@@ -297,7 +297,7 @@
   onclose={handleDialogClose}
   {...{ closedby: 'any' } as Record<string, string>}
 >
-  <div class="flex max-h-[90vh] flex-col">
+  <div class="flex max-h-[calc(var(--safe-height)*0.9)] flex-col">
     <div
       class="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-6 py-4"
     >

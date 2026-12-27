@@ -15,7 +15,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "node build",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker",
     "lint": "eslint . && oxlint --deny-warnings src tests",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

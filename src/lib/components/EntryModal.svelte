@@ -542,7 +542,9 @@
         </button>
       </div>
 
-      <div class="kanban-scroll max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">
+      <div
+        class="kanban-scroll max-h-[min(var(--safe-height)*0.7,var(--safe-height)-12.5rem)] space-y-4 overflow-y-auto px-6 py-5"
+      >
         {#if entry.type === 'link'}
           <div>
             <label

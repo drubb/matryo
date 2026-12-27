@@ -2,14 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1f27" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- Sends cookies along, for instances behind a proxy with its own sign-in. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <script nonce="%sveltekit.nonce%">
       try {
         var saved = localStorage.getItem('color-scheme');
         if (saved === 'light' || saved === 'dark') {
           document.querySelector('meta[name="color-scheme"]').content = saved;
+          // The same colors as in src/lib/theme.ts
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+            meta.content = saved === 'dark' ? '#1b1f27' : '#ffffff';
+          });
         }
         var fontSize = localStorage.getItem('matryo-font-size');
         if (fontSize === 'small' || fontSize === 'medium' || fontSize === 'large') {

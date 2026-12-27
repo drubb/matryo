@@ -20,6 +20,7 @@
   import { onImageError } from '#lib/image-error.js';
   import type { EntryDropMode } from '#lib/dnd.js';
   import { summarizeMarkdown } from '#lib/markdown-summary.js';
+  import { touchDrag } from '#lib/touch-drag.js';
   import EntryMeta from './EntryMeta.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
 
@@ -243,6 +244,7 @@
           {#if !readOnly}<button
               type="button"
               data-drag-handle={`entry:${entry.id}`}
+              {@attach touchDrag}
               onclick={(e) => e.stopPropagation()}
               onkeydown={(e) => {
                 if ((e.key === 'Enter' || e.key === ' ') && !isKeyboardDragging) {

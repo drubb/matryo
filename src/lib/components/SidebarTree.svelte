@@ -17,6 +17,7 @@
     setActiveDrag,
     type SidebarDropTarget,
   } from '#lib/dnd.js';
+  import { touchDrag } from '#lib/touch-drag.js';
   import Self from './SidebarTree.svelte';
 
   let {
@@ -323,6 +324,7 @@
             <button
               type="button"
               data-drag-handle={`sidebar-board:${node.id}`}
+              {@attach touchDrag}
               onclick={(e) => e.stopPropagation()}
               onkeydown={(e) => {
                 if (
@@ -337,7 +339,7 @@
               aria-label={`Drag ${node.type} ${node.title}`}
               aria-pressed={keyboardDragKind === 'entry' && keyboardDragId === node.id}
               title={`Drag to move, or press Enter/Space and use arrow keys`}
-              class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {keyboardDragKind ===
+              class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {keyboardDragKind ===
                 'entry' && keyboardDragId === node.id
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
                 : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'}"
@@ -443,6 +445,7 @@
                     <button
                       type="button"
                       data-drag-handle={`sidebar-column:${col.id}`}
+                      {@attach touchDrag}
                       onclick={(e) => e.stopPropagation()}
                       onkeydown={(e) => {
                         if (
@@ -457,7 +460,7 @@
                       aria-label={`Drag column ${col.title}`}
                       aria-pressed={keyboardDragKind === 'column' && keyboardDragId === col.id}
                       title="Drag to reorder column, or press Enter/Space and use arrow keys"
-                      class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing {keyboardDragKind ===
+                      class="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md transition-colors active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {keyboardDragKind ===
                         'column' && keyboardDragId === col.id
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]'
                         : 'text-[var(--text-muted)]/75 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'}"

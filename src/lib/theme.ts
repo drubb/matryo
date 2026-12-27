@@ -1,6 +1,8 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 const STORAGE_KEY = 'color-scheme';
+/** The color around an installed app, equal to `--bg-surface`. */
+const SURFACE = { light: '#ffffff', dark: '#1b1f27' };
 
 function getMeta(): HTMLMetaElement | null {
   if (typeof document === 'undefined') return null;
@@ -22,6 +24,13 @@ export function applyTheme(pref: ThemePreference, persist = true): void {
   const meta = getMeta();
   if (meta) {
     meta.content = pref === 'system' ? 'light dark' : pref;
+  }
+  if (typeof document !== 'undefined') {
+    // One for each system theme. A chosen theme applies to both.
+    for (const el of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      const systemTheme = el.media.includes('dark') ? 'dark' : 'light';
+      el.content = SURFACE[pref === 'system' ? systemTheme : pref];
+    }
   }
   if (persist && typeof localStorage !== 'undefined') {
     try {

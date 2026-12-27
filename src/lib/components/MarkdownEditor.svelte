@@ -303,7 +303,7 @@
 
 <div
   class={fullscreen
-    ? 'fixed inset-0 z-50 flex flex-col bg-[var(--bg-app)]'
+    ? 'safe-area fixed inset-0 z-50 flex flex-col bg-[var(--bg-app)]'
     : 'overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-app)]'}
 >
   <!-- Toolbar + view mode switcher -->

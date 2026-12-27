@@ -19,7 +19,7 @@ Matryo is a self-hosted **nested Kanban** web app with private accounts (`src/`)
 
 ```bash
 pnpm dev           # Vite dev server (http://localhost:5173)
-pnpm check         # svelte-kit sync && svelte-check
+pnpm check         # svelte-kit sync && svelte-check, plus tsc for the service worker
 pnpm test          # Vitest unit tests
 pnpm lint          # ESLint (scripts, extension) + oxlint (src, tests)
 pnpm format        # Prettier for all files (CI runs format:check)
@@ -52,6 +52,8 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
 - `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, and `board-filter` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
+- `src/lib/touch-drag.ts` — Sends drag events for a finger on a drag handle (`{@attach touchDrag}`), so drop targets need no code for touch. Every new drag handle needs it.
+- `src/service-worker/` — Caches only hashed build files and `static/offline.html`. Never cache pages, API responses, or uploads. It has its own `tsconfig.json`, which `pnpm check` covers. It is registered only in builds, not by `pnpm dev`.
 - `src/lib/entry-api.svelte.ts` — `patchEntry`, for every change of an entry from the client. It asks before a move to another owner, which the server refuses with `428` until `transferOwnership` is set.
 - `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
 - `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
@@ -76,6 +78,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - **Browser bundle:** Client code imports only types from `types.ts`. A value import pulls in zod, whose `eval` probe violates the CSP (the smoke test checks this).
 - **Broken images:** Use `{@attach onImageError(…)}` from `src/lib/image-error.ts`. `onerror` attributes become inline handlers in server-rendered HTML, which the CSP blocks. A failed image must never change stored data.
 - **Typography & layout preferences:** Use standard Tailwind font-size classes (`text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl`), not arbitrary `text-[Npx]`/`text-[Nrem]` values. Root font size (`small` 100% / `medium` 110% / `large` 125%) and card density (`minimal` / `standard` / `detailed`) are driven by `html[data-font-size]` and `html[data-card-layout]` in `src/app.css` and bootstrapped in `src/app.html` from `localStorage`.
+- **Safe areas:** The page reaches under notches and system bars (`viewport-fit=cover`). Place `fixed` elements with `--safe-top`, `--safe-right`, `--safe-bottom`, and `--safe-left`, and limit the height of dialogs with `--safe-height`, not `vh`.
 - **Drag-and-drop & accessibility:**
   - Keep permanently visible `GripVertical` drag handles (`<button type="button">`) on cards, columns, and all sidebar tree rows (recursive `<Self>` calls in `SidebarTree.svelte` must forward keyboard-drag props).
   - Keyboard DnD: `Enter`/`Space` grabs or drops, arrow keys move (bidirectional between board canvas and sidebar), `Escape` cancels and restores focus, `Tab`/outside click/focus cancels without stealing focus.

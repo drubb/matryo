@@ -42,8 +42,8 @@
   }
 </script>
 
-<div class="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-app)] p-4">
-  <header class="fixed top-4 right-4">
+<div class="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg-app)] p-4">
+  <header class="fixed top-[calc(1rem+var(--safe-top))] right-[calc(1rem+var(--safe-right))]">
     <ThemeToggle />
   </header>
 

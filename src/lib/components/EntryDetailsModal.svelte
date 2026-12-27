@@ -24,7 +24,9 @@
 <Modal open={entry !== null} title={entry?.title ?? ''} wide={entry?.type === 'card'} {onClose}>
   {#snippet icon()}<EntryTypeIcon type={entry?.type ?? 'card'} />{/snippet}
   {#if entry}
-    <div class="kanban-scroll max-h-[70vh] space-y-3 overflow-y-auto px-6 py-5">
+    <div
+      class="kanban-scroll max-h-[calc(var(--safe-height)*0.7)] space-y-3 overflow-y-auto px-6 py-5"
+    >
       {#if entry.url}
         <a
           href={entry.url}

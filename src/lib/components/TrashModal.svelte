@@ -51,7 +51,9 @@
 
 <Modal {open} title="Trash" {onClose}>
   {#snippet icon()}<Trash2 class="h-4 w-4" aria-hidden="true" />{/snippet}
-  <div class="kanban-scroll max-h-[60vh] space-y-2 overflow-y-auto px-6 py-5">
+  <div
+    class="kanban-scroll max-h-[calc(var(--safe-height)*0.6)] space-y-2 overflow-y-auto px-6 py-5"
+  >
     <p class="text-xs text-[var(--text-secondary)]">
       Deleted items stay here for 30 days and are then removed for good.
     </p>

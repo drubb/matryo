@@ -111,7 +111,9 @@
       </button>
     </div>
 
-    <div class="kanban-scroll max-h-[60vh] space-y-2.5 overflow-y-auto px-6 py-5">
+    <div
+      class="kanban-scroll max-h-[calc(var(--safe-height)*0.6)] space-y-2.5 overflow-y-auto px-6 py-5"
+    >
       {#if templates.length === 0}
         <p class="py-6 text-center text-sm text-[var(--text-muted)]">
           No templates saved yet. Open any board and click <strong>Save as template</strong> to store
