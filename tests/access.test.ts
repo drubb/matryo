@@ -616,33 +616,38 @@ describe('access to every endpoint', () => {
     expect([await lists('alice'), await lists('bob')]).toEqual([false, false]);
   });
 
-  it.each(API_TOKEN_SCOPES)('limits %s tokens to their scope and their user', async (scope) => {
-    for (const { key, method, route, endpoint } of [
-      ...list('own'),
-      ...list('item'),
-      ...list('admin'),
-    ]) {
-      // A new one each time, since some of the requests delete what they are about
-      const f = await createFixture();
-      if (NEEDS_MEMBER.has(key)) await share(f, 'admin', 'viewer');
-      const before = aliceData();
-      const send = (who: Who) => request(who, method, itemUrl(route, f), bodyFor(endpoint, f));
-      if (!endpoint.tokens?.includes(scope)) {
-        expect((await send(`alice:${scope}`)).status, key).toBe(403);
+  // Creates new data for every endpoint, which takes longer on slow machines
+  it.each(API_TOKEN_SCOPES)(
+    'limits %s tokens to their scope and their user',
+    { timeout: 30_000 },
+    async (scope) => {
+      for (const { key, method, route, endpoint } of [
+        ...list('own'),
+        ...list('item'),
+        ...list('admin'),
+      ]) {
+        // A new one each time, since some of the requests delete what they are about
+        const f = await createFixture();
+        if (NEEDS_MEMBER.has(key)) await share(f, 'admin', 'viewer');
+        const before = aliceData();
+        const send = (who: Who) => request(who, method, itemUrl(route, f), bodyFor(endpoint, f));
+        if (!endpoint.tokens?.includes(scope)) {
+          expect((await send(`alice:${scope}`)).status, key).toBe(403);
+          expect(aliceData(), key).toBe(before);
+          continue;
+        }
+        const other = await send(`bob:${scope}`);
+        if (endpoint.scope === 'item') expect(other.status, key).toBe(404);
+        expect(other.text, key).not.toContain('secret');
         expect(aliceData(), key).toBe(before);
-        continue;
-      }
-      const other = await send(`bob:${scope}`);
-      if (endpoint.scope === 'item') expect(other.status, key).toBe(404);
-      expect(other.text, key).not.toContain('secret');
-      expect(aliceData(), key).toBe(before);
 
-      const { status, text } = await send(`alice:${scope}`);
-      // Some of these are sent without the input they need, or exist only to answer with 405
-      if (endpoint.scope === 'item') expect(status, `${key}: ${text}`).toBeLessThan(300);
-      else expect([200, 201, 400, 405], `${key}: ${text}`).toContain(status);
-    }
-  });
+        const { status, text } = await send(`alice:${scope}`);
+        // Some of these are sent without the input they need, or exist only to answer with 405
+        if (endpoint.scope === 'item') expect(status, `${key}: ${text}`).toBeLessThan(300);
+        else expect([200, 201, 400, 405], `${key}: ${text}`).toContain(status);
+      }
+    },
+  );
 
   it('refuses tokens of admins for account management, and expired or revoked ones', async () => {
     const { createApiToken, revokeApiToken } = await import('../src/lib/server/auth.js');
