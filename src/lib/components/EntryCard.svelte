@@ -28,6 +28,7 @@
     entry,
     labels,
     readOnly = false,
+    isSelected,
     isDragging = false,
     isKeyboardDragging = false,
     highlighted = false,
@@ -42,11 +43,14 @@
     onEdit,
     onDelete,
     onOpenBoard,
+    onSelect,
   }: {
     entry: EntrySummary;
     labels: Label[];
     /** For people who can only view the board. */
     readOnly?: boolean;
+    /** Set while entries can be selected. The card itself does nothing then. */
+    isSelected?: boolean;
     isDragging?: boolean;
     isKeyboardDragging?: boolean;
     highlighted?: boolean;
@@ -61,6 +65,7 @@
     onEdit: (entry: EntrySummary) => void;
     onDelete: (entry: EntrySummary) => void;
     onOpenBoard: (boardId: string) => void;
+    onSelect?: (entry: EntrySummary, selected: boolean) => void;
   } = $props();
 
   let isBoard = $derived(entry.type === 'board');
@@ -161,10 +166,22 @@
     ondrop={handleDrop}
     class="group relative rounded-xl transition-all {isDragging ? 'opacity-40 scale-[0.98]' : ''}"
   >
+    {#if isSelected !== undefined}
+      <label class="absolute inset-0 z-10 cursor-pointer rounded-xl">
+        <input
+          type="checkbox"
+          checked={isSelected}
+          onchange={(e) => onSelect?.(entry, e.currentTarget.checked)}
+          aria-label={`Select ${entry.type} ${entry.title}`}
+          class="absolute top-2 right-2 h-5 w-5 cursor-pointer accent-[var(--accent)]"
+        />
+      </label>
+    {/if}
     <div
+      inert={isSelected !== undefined}
       class="relative overflow-hidden rounded-xl border transition-all {isKeyboardDragging
         ? 'border-[var(--accent)] bg-[var(--accent-soft)]/50 ring-2 ring-[var(--accent)] shadow-md'
-        : dropMode === 'nest' || highlighted
+        : dropMode === 'nest' || highlighted || isSelected
           ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]/50'
           : isContainer
             ? 'border-[var(--border-board)] bg-[var(--bg-board-tile)] hover:border-[var(--accent)]'
@@ -239,7 +256,7 @@
         </div>
       {/if}
 
-      <div class="relative p-3">
+      <div class="relative p-3 {isSelected === undefined || isLink ? '' : 'pr-10'}">
         <div class="flex items-start gap-1">
           {#if !readOnly}<button
               type="button"
@@ -437,53 +454,55 @@
             : null}
         />
 
-        <div
-          class="absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"
-        >
-          {#if onToggleFavorite}
-            <button
-              type="button"
-              onclick={(e) => {
-                e.stopPropagation();
-                onToggleFavorite(entry);
-              }}
-              aria-label={entry.isFavorite
-                ? `Remove ${entry.title} from favorites`
-                : `Add ${entry.title} to favorites`}
-              aria-pressed={Boolean(entry.isFavorite)}
-              title={entry.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.isFavorite
-                ? 'text-[var(--star)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-            >
-              <Star class="h-3.5 w-3.5 {entry.isFavorite ? 'fill-current' : ''}" />
-            </button>
-          {/if}
-          {#if !readOnly}<button
-              type="button"
-              onclick={(e) => {
-                e.stopPropagation();
-                onEdit(entry);
-              }}
-              aria-label={`Edit ${entry.type} ${entry.title}`}
-              title={`Edit ${entry.type}`}
-              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
-            >
-              <Pencil class="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onclick={(e) => {
-                e.stopPropagation();
-                onDelete(entry);
-              }}
-              aria-label={`Delete ${entry.type} ${entry.title}`}
-              title={`Delete ${entry.type}`}
-              class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
-            >
-              <Trash2 class="h-3.5 w-3.5" />
-            </button>{/if}
-        </div>
+        {#if isSelected === undefined}
+          <div
+            class="absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"
+          >
+            {#if onToggleFavorite}
+              <button
+                type="button"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite(entry);
+                }}
+                aria-label={entry.isFavorite
+                  ? `Remove ${entry.title} from favorites`
+                  : `Add ${entry.title} to favorites`}
+                aria-pressed={Boolean(entry.isFavorite)}
+                title={entry.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.isFavorite
+                  ? 'text-[var(--star)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+              >
+                <Star class="h-3.5 w-3.5 {entry.isFavorite ? 'fill-current' : ''}" />
+              </button>
+            {/if}
+            {#if !readOnly}<button
+                type="button"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onEdit(entry);
+                }}
+                aria-label={`Edit ${entry.type} ${entry.title}`}
+                title={`Edit ${entry.type}`}
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
+              >
+                <Pencil class="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onDelete(entry);
+                }}
+                aria-label={`Delete ${entry.type} ${entry.title}`}
+                title={`Delete ${entry.type}`}
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+              </button>{/if}
+          </div>
+        {/if}
 
         {#if dropMode === 'nest'}
           <div

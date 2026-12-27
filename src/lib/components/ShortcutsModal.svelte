@@ -29,6 +29,7 @@
         { keys: ['/'], text: 'Search' },
         { keys: ['N'], text: 'Add an entry to the current column, or to the first one' },
         { keys: ['F'], text: 'Filter the board' },
+        { keys: ['X'], text: 'Select the current entry, and more of them. Esc ends this.' },
         { keys: ['?'], text: 'Show this list' },
       ],
     },

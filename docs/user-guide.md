@@ -72,6 +72,12 @@ Drag cards, columns, boards, and collections by their handle, also between the b
 
 On a phone or tablet, put your finger on the handle and move it right away. Near the edge of the screen or of a column, the board scrolls along. For longer distances, it is easier to tap the pencil and choose the board and column in the dialog.
 
+### Several entries at once
+
+Choose **Select** above a board, or press `X` while a card has the focus. Every entry then has a checkbox, and a click anywhere on it selects it. The checkbox in the header of a column selects all entries in it, and **Select all** those on the whole board. If you use the filter, only the entries it shows are selected and changed.
+
+You can move the selection to a column on any board, add and remove labels, set or remove the due date, archive it, or delete it. An action applies to all entries or, if one of them cannot be changed, to none. Archiving and deleting can be undone from the notification. **Done** or `Escape` ends the selection.
+
 ### With the keyboard
 
 | Key                | Action                                                          |
@@ -90,6 +96,7 @@ Screen readers announce each step of a move.
 | `Ctrl`/`Cmd` + `K` or `/` | Search on all boards                                                      |
 | `N`                       | Add an entry to the column that has the focus, otherwise to the first one |
 | `F`                       | Filter the board                                                          |
+| `X`                       | Select the entry that has the focus, and then more of them                |
 | `?`                       | Show all shortcuts                                                        |
 | `Ctrl`/`Cmd` + `]` or `[` | In the Markdown editor: indent or outdent                                 |
 | `Ctrl`/`Cmd` + `Enter`    | In a comment: send it                                                     |

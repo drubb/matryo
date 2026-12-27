@@ -305,9 +305,9 @@ describe('moving to another owner', () => {
   });
 
   it('offers only places that the server accepts', () => {
-    const own = collectMoveBoardOptions(getBoardTree(db, me), shared);
+    const own = collectMoveBoardOptions(getBoardTree(db, me), [shared]);
     expect(own.map((o) => o.label)).toEqual(['Home', 'Home / Outer', 'Of guest (shared by guest)']);
-    const theirs = collectMoveBoardOptions(getBoardTree(db, me), null, guest.id);
+    const theirs = collectMoveBoardOptions(getBoardTree(db, me), [], guest.id);
     expect(theirs.map((o) => o.id)).toEqual([target]);
     setBoardMember(db, guest, target, me.id, 'viewer');
     expect(collectMoveBoardOptions(getBoardTree(db, me)).map((o) => o.id)).not.toContain(target);

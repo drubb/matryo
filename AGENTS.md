@@ -41,6 +41,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/events.ts` — Live updates (`/api/events`). `notifyEntry` announces a change to everyone who can see it, and `live.ts` in the browser reloads what is affected.
 - `src/lib/server/assignees.ts`, `comments.ts`, `activity.ts` — Who takes care of an entry, comments on cards and links, and the log of shared boards (90 days).
+- `src/lib/server/bulk.ts` — One action for several entries (`/api/entries/bulk`), all or nothing. It uses `applyEntryUpdate` and `applyEntryDeletion` from `boards.ts`, which run inside a transaction of the caller. `board-selection.svelte.ts` holds the selection in the browser.
 - `src/lib/server/versions.ts` — Texts of entries from before a change (`keepVersion`, 50 per entry). `actor.tokenName` tells changes with an API token apart. `text-diff.ts` compares versions in the browser.
 - `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
 - `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API tokens, several per user.
@@ -65,7 +66,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `calendar`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `sharing`, `templates`, `versions`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `bulk`, `calendar`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `sharing`, `templates`, `versions`).
 
 ## Conventions & Gotchas
 

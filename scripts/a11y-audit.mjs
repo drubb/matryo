@@ -465,6 +465,19 @@ async function main() {
       await page.click('button[title="Filter by label Label blue"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `/ filter bar (${theme})`);
 
+      // 3d. Selecting several entries
+      await page.click('button[aria-label="Select entries"]');
+      await page.click('[role="listitem"] label > input[type="checkbox"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ selection (${theme})`);
+      for (const action of ['Move', 'Labels', 'Due date']) {
+        await page.click(`[aria-label="Selected entries"] button[aria-label="${action}"]`);
+        await page.waitForSelector('dialog[open] form');
+        await new Promise((r) => setTimeout(r, 200));
+        totalViolations += await runAuditOnPage(page, pourBundle, `/ ${action} (${theme})`);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      }
+
       // 4. Nested sub-board
       await page.goto(`${ORIGIN}/boards/${seed.subBoardId}`, { waitUntil: 'networkidle2' });
       await page.evaluate((t) => {

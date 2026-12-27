@@ -7,6 +7,7 @@
     EntrySummary,
     Label,
   } from '#lib/types.js';
+  import type { BoardSelection } from '#lib/board-selection.svelte.js';
   import type { ColumnDropTarget, EntryDropMode, EntryDropTarget } from '#lib/dnd.js';
   import { touchDrag } from '#lib/touch-drag.js';
   import EntryCard from './EntryCard.svelte';
@@ -18,6 +19,7 @@
     labels,
     readOnly = false,
     isVisible,
+    selection,
     draggedEntryId = null,
     keyboardDraggedEntryId = null,
     entryDropTarget = null,
@@ -54,6 +56,8 @@
     readOnly?: boolean;
     /** Set while the board is filtered. Hidden entries keep their place in the column. */
     isVisible?: (entry: EntrySummary) => boolean;
+    /** Set while entries can be selected. */
+    selection?: BoardSelection;
     draggedEntryId: string | null;
     keyboardDraggedEntryId?: string | null;
     entryDropTarget: EntryDropTarget | null;
@@ -85,6 +89,8 @@
   } = $props();
 
   let visibleEntries = $derived(isVisible ? column.entries.filter(isVisible) : column.entries);
+
+  let selectedCount = $derived(selection ? visibleEntries.filter(selection.has).length : 0);
 
   let editingTitle = $state(false);
   let draftTitle = $state('');
@@ -262,7 +268,17 @@
         {isVisible ? `${visibleEntries.length}/` : ''}{column.entries.length}
       </span>
 
-      {#if onToggleFavoriteColumn}
+      {#if selection && visibleEntries.length > 0}
+        <input
+          type="checkbox"
+          checked={selectedCount === visibleEntries.length}
+          indeterminate={selectedCount > 0 && selectedCount < visibleEntries.length}
+          onchange={(e) => selection.set(visibleEntries, e.currentTarget.checked)}
+          aria-label={`Select all in column ${column.title}`}
+          title="Select all in this column"
+          class="mx-1 h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]"
+        />
+      {:else if onToggleFavoriteColumn && !selection}
         <button
           type="button"
           onclick={() => onToggleFavoriteColumn(column)}
@@ -297,6 +313,8 @@
           {entry}
           {labels}
           {readOnly}
+          isSelected={selection?.has(entry)}
+          onSelect={(e, selected) => selection?.set([e], selected)}
           isDragging={draggedEntryId === entry.id}
           isKeyboardDragging={keyboardDraggedEntryId === entry.id}
           highlighted={highlightedEntryId === entry.id}

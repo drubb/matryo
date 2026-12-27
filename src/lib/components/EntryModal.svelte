@@ -251,7 +251,7 @@
   let moveTargets = $derived(
     collectMoveBoardOptions(
       boardTree,
-      entry?.type === 'board' || entry?.type === 'collection' ? entry.id : null,
+      entry?.type === 'board' || entry?.type === 'collection' ? [entry.id] : [],
       owner?.id,
     ),
   );

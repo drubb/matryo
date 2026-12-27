@@ -248,148 +248,162 @@ function restoreFavorites(db: DatabaseSync, owner: Actor, payload: TrashPayload)
  * first column and then to Home when the original location no longer exists. People who deleted
  * something from a shared board can undo that, but only into the board it came from.
  */
-export function restoreFromTrash(
-  db: DatabaseSync,
-  actor: Actor,
-  trashId: string,
-): { kind: 'entry' | 'column'; id: string; boardId: string; title: string } {
+export function restoreFromTrash(db: DatabaseSync, actor: Actor, trashId: string): RestoredItem {
+  return withTransaction(db, () => applyRestore(db, actor, trashId));
+}
+
+/**
+ * Restores several items or, if one of them cannot be restored, none. The last one comes first,
+ * so items that were deleted in this order return to where they were.
+ */
+export function restoreAllFromTrash(db: DatabaseSync, actor: Actor, trashIds: string[]): number {
   return withTransaction(db, () => {
-    const item = db
-      .prepare('SELECT * FROM trash WHERE id = ? AND (user_id = ? OR deleted_by = ?)')
-      .get(trashId, actor.id, actor.id) as RawTrashRow | undefined;
-    if (!item) throw new DomainError(404, 'This item is no longer in the trash');
-    const ownerRow = db
-      .prepare('SELECT root_board_id FROM users WHERE id = ?')
-      .get(item.user_id) as { root_board_id: string };
-    const owner: Actor = { id: item.user_id, rootBoardId: ownerRow.root_board_id };
-    const payload = JSON.parse(item.payload_json) as TrashPayload;
-
-    const entryExists = db.prepare('SELECT 1 AS hit FROM entries WHERE id = ?');
-    const columnExists = db.prepare('SELECT 1 AS hit FROM columns WHERE id = ?');
-    if (
-      payload.entries.some((e) => entryExists.get(e.id)) ||
-      payload.columns.some((c) => columnExists.get(c.id))
-    ) {
-      throw new DomainError(409, `"${item.title}" already exists in the workspace`);
-    }
-
-    // Entries and columns reference each other, so check foreign keys at commit instead.
-    db.exec('PRAGMA defer_foreign_keys = ON;');
-
-    // The original board may be gone, or belong to someone else by now.
-    const originBoardId =
-      canAccess(db, owner, item.origin_board_id, 'owner') &&
-      canAccess(db, actor, item.origin_board_id, 'editor')
-        ? item.origin_board_id
-        : owner.rootBoardId;
-    let boardId: string;
-    if (item.kind === 'column') {
-      const originIsBoard = db
-        .prepare(`SELECT 1 AS hit FROM entries WHERE id = ? AND type = 'board'`)
-        .get(originBoardId);
-      boardId = originIsBoard ? originBoardId : owner.rootBoardId;
-      const column = payload.columns.find((c) => c.id === payload.rootId)!;
-      column.board_id = boardId;
-      db.prepare(
-        'UPDATE columns SET position = position + 1 WHERE board_id = ? AND position >= ?',
-      ).run(boardId, item.origin_position);
-      column.position = item.origin_position;
-    } else {
-      const originColumn = db
-        .prepare('SELECT id FROM columns WHERE id = ? AND board_id = ?')
-        .get(item.origin_column_id, originBoardId) as { id: string } | undefined;
-      const columnId =
-        originColumn?.id ??
-        firstColumnOf(db, originBoardId) ??
-        firstColumnOf(db, owner.rootBoardId);
-      if (!columnId) {
-        throw new DomainError(400, 'Add a column to Home before restoring this item');
-      }
-      boardId = (
-        db.prepare('SELECT board_id FROM columns WHERE id = ?').get(columnId) as {
-          board_id: string;
-        }
-      ).board_id;
-      const root = payload.entries.find((e) => e.id === payload.rootId)!;
-      root.column_id = columnId;
-      root.position = item.origin_position;
-      if (!root.archived_at)
-        db.prepare(
-          `UPDATE entries SET position = position + 1
-         WHERE column_id = ? AND archived_at IS NULL AND position >= ?`,
-        ).run(columnId, item.origin_position);
-    }
-
-    if (!canAccess(db, actor, boardId, 'editor')) {
-      throw new DomainError(403, 'Only the owner of the board can restore this item now');
-    }
-
-    for (const row of payload.columns) insertRow(db, 'columns', row);
-    for (const row of payload.entries) insertRow(db, 'entries', row);
-    const insertLabel = db.prepare(
-      `INSERT OR IGNORE INTO entry_labels (entry_id, label_id)
-       SELECT ?, id FROM labels WHERE id = ? AND user_id = ?`,
-    );
-    for (const l of payload.entryLabels) insertLabel.run(l.entry_id, l.label_id, owner.id);
-    restoreFavorites(db, owner, payload);
-    // Accounts may have been deleted since.
-    const insertMember = db.prepare(
-      `INSERT INTO board_members (board_id, user_id, role, created_at)
-       SELECT ?, id, ?, ? FROM users WHERE id = ? AND id != ?`,
-    );
-    for (const m of payload.boardMembers ?? []) {
-      insertMember.run(m.board_id, m.role, m.created_at, m.user_id, owner.id);
-    }
-
-    for (const a of payload.assignees ?? []) restoreAssignee(db, a.entry_id, a.user_id);
-    const insertComment = db.prepare(
-      `INSERT INTO comments (id, entry_id, user_id, author_name, body, created_at, updated_at)
-       VALUES (?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?)`,
-    );
-    for (const c of payload.comments ?? []) {
-      insertComment.run(
-        c.id,
-        c.entry_id,
-        c.user_id,
-        c.author_name,
-        c.body,
-        c.created_at,
-        c.updated_at,
-      );
-    }
-
-    // The board may have been shared with more people in the meantime.
-    const audience = new Set(payload.audience);
-    const hasNewPeople = audienceOf(db, boardId).some((id) => !audience.has(id));
-    restoreVersions(db, payload.versions ?? [], hasNewPeople);
-
-    const uploads = Map.groupBy(payload.entryUploads ?? [], (u) => u.entry_id);
-    for (const row of payload.entries) {
-      const id = row.id as string;
-      const names = uploadNamesIn(row.description as string, row.preview_image as string | null);
-      if (names.size === 0 && !uploads.has(id)) continue;
-      const trusted = new Set((uploads.get(id) ?? []).map((u) => u.filename));
-      syncEntryUploads(db, owner, id, trusted);
-    }
-
-    db.prepare('DELETE FROM trash WHERE id = ?').run(trashId);
-    logActivity(db, actor, boardId, 'restored', {
-      id: payload.rootId,
-      type: item.type,
-      title: item.title,
-    });
-    // Also for cards, since the sidebar counts the items in the trash.
-    notifyEntry(db, item.kind === 'entry' ? payload.rootId : boardId, {
-      inside: true,
-      sidebar: true,
-    });
-    return {
-      kind: item.kind,
-      id: payload.rootId,
-      boardId: toApiId(actor, boardId),
-      title: item.title,
-    };
+    for (const id of trashIds.toReversed()) applyRestore(db, actor, id);
+    return trashIds.length;
   });
+}
+
+interface RestoredItem {
+  kind: 'entry' | 'column';
+  id: string;
+  boardId: string;
+  title: string;
+}
+
+function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): RestoredItem {
+  const item = db
+    .prepare('SELECT * FROM trash WHERE id = ? AND (user_id = ? OR deleted_by = ?)')
+    .get(trashId, actor.id, actor.id) as RawTrashRow | undefined;
+  if (!item) throw new DomainError(404, 'This item is no longer in the trash');
+  const ownerRow = db.prepare('SELECT root_board_id FROM users WHERE id = ?').get(item.user_id) as {
+    root_board_id: string;
+  };
+  const owner: Actor = { id: item.user_id, rootBoardId: ownerRow.root_board_id };
+  const payload = JSON.parse(item.payload_json) as TrashPayload;
+
+  const entryExists = db.prepare('SELECT 1 AS hit FROM entries WHERE id = ?');
+  const columnExists = db.prepare('SELECT 1 AS hit FROM columns WHERE id = ?');
+  if (
+    payload.entries.some((e) => entryExists.get(e.id)) ||
+    payload.columns.some((c) => columnExists.get(c.id))
+  ) {
+    throw new DomainError(409, `"${item.title}" already exists in the workspace`);
+  }
+
+  // Entries and columns reference each other, so check foreign keys at commit instead.
+  db.exec('PRAGMA defer_foreign_keys = ON;');
+
+  // The original board may be gone, or belong to someone else by now.
+  const originBoardId =
+    canAccess(db, owner, item.origin_board_id, 'owner') &&
+    canAccess(db, actor, item.origin_board_id, 'editor')
+      ? item.origin_board_id
+      : owner.rootBoardId;
+  let boardId: string;
+  if (item.kind === 'column') {
+    const originIsBoard = db
+      .prepare(`SELECT 1 AS hit FROM entries WHERE id = ? AND type = 'board'`)
+      .get(originBoardId);
+    boardId = originIsBoard ? originBoardId : owner.rootBoardId;
+    const column = payload.columns.find((c) => c.id === payload.rootId)!;
+    column.board_id = boardId;
+    db.prepare(
+      'UPDATE columns SET position = position + 1 WHERE board_id = ? AND position >= ?',
+    ).run(boardId, item.origin_position);
+    column.position = item.origin_position;
+  } else {
+    const originColumn = db
+      .prepare('SELECT id FROM columns WHERE id = ? AND board_id = ?')
+      .get(item.origin_column_id, originBoardId) as { id: string } | undefined;
+    const columnId =
+      originColumn?.id ?? firstColumnOf(db, originBoardId) ?? firstColumnOf(db, owner.rootBoardId);
+    if (!columnId) {
+      throw new DomainError(400, 'Add a column to Home before restoring this item');
+    }
+    boardId = (
+      db.prepare('SELECT board_id FROM columns WHERE id = ?').get(columnId) as {
+        board_id: string;
+      }
+    ).board_id;
+    const root = payload.entries.find((e) => e.id === payload.rootId)!;
+    root.column_id = columnId;
+    root.position = item.origin_position;
+    if (!root.archived_at)
+      db.prepare(
+        `UPDATE entries SET position = position + 1
+       WHERE column_id = ? AND archived_at IS NULL AND position >= ?`,
+      ).run(columnId, item.origin_position);
+  }
+
+  if (!canAccess(db, actor, boardId, 'editor')) {
+    throw new DomainError(403, 'Only the owner of the board can restore this item now');
+  }
+
+  for (const row of payload.columns) insertRow(db, 'columns', row);
+  for (const row of payload.entries) insertRow(db, 'entries', row);
+  const insertLabel = db.prepare(
+    `INSERT OR IGNORE INTO entry_labels (entry_id, label_id)
+     SELECT ?, id FROM labels WHERE id = ? AND user_id = ?`,
+  );
+  for (const l of payload.entryLabels) insertLabel.run(l.entry_id, l.label_id, owner.id);
+  restoreFavorites(db, owner, payload);
+  // Accounts may have been deleted since.
+  const insertMember = db.prepare(
+    `INSERT INTO board_members (board_id, user_id, role, created_at)
+     SELECT ?, id, ?, ? FROM users WHERE id = ? AND id != ?`,
+  );
+  for (const m of payload.boardMembers ?? []) {
+    insertMember.run(m.board_id, m.role, m.created_at, m.user_id, owner.id);
+  }
+
+  for (const a of payload.assignees ?? []) restoreAssignee(db, a.entry_id, a.user_id);
+  const insertComment = db.prepare(
+    `INSERT INTO comments (id, entry_id, user_id, author_name, body, created_at, updated_at)
+     VALUES (?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?)`,
+  );
+  for (const c of payload.comments ?? []) {
+    insertComment.run(
+      c.id,
+      c.entry_id,
+      c.user_id,
+      c.author_name,
+      c.body,
+      c.created_at,
+      c.updated_at,
+    );
+  }
+
+  // The board may have been shared with more people in the meantime.
+  const audience = new Set(payload.audience);
+  const hasNewPeople = audienceOf(db, boardId).some((id) => !audience.has(id));
+  restoreVersions(db, payload.versions ?? [], hasNewPeople);
+
+  const uploads = Map.groupBy(payload.entryUploads ?? [], (u) => u.entry_id);
+  for (const row of payload.entries) {
+    const id = row.id as string;
+    const names = uploadNamesIn(row.description as string, row.preview_image as string | null);
+    if (names.size === 0 && !uploads.has(id)) continue;
+    const trusted = new Set((uploads.get(id) ?? []).map((u) => u.filename));
+    syncEntryUploads(db, owner, id, trusted);
+  }
+
+  db.prepare('DELETE FROM trash WHERE id = ?').run(trashId);
+  logActivity(db, actor, boardId, 'restored', {
+    id: payload.rootId,
+    type: item.type,
+    title: item.title,
+  });
+  // Also for cards, since the sidebar counts the items in the trash.
+  notifyEntry(db, item.kind === 'entry' ? payload.rootId : boardId, {
+    inside: true,
+    sidebar: true,
+  });
+  return {
+    kind: item.kind,
+    id: payload.rootId,
+    boardId: toApiId(actor, boardId),
+    title: item.title,
+  };
 }
 
 export function deleteTrashItem(db: DatabaseSync, actor: Actor, trashId: string): void {

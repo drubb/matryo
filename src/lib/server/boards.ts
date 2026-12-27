@@ -800,263 +800,274 @@ function columnDetail(db: DatabaseSync, columnId: string): { column?: string } {
   return row.type === 'collection' ? {} : { column: row.title };
 }
 
+export interface EntryUpdate {
+  title?: string;
+  description?: string;
+  columnId?: string;
+  position?: number;
+  targetBoardId?: string;
+  isFavorite?: boolean;
+  url?: string | null;
+  previewImage?: string | null;
+  siteName?: string | null;
+  embedUrl?: string | null;
+  dueDate?: string | null;
+  labelIds?: string[];
+  assigneeIds?: number[];
+  archived?: boolean;
+  expectedRevision?: number;
+  transferOwnership?: boolean;
+}
+
 export function updateEntry(
   db: DatabaseSync,
   actor: Actor,
   apiEntryId: string,
-  input: {
-    title?: string;
-    description?: string;
-    columnId?: string;
-    position?: number;
-    targetBoardId?: string;
-    isFavorite?: boolean;
-    url?: string | null;
-    previewImage?: string | null;
-    siteName?: string | null;
-    embedUrl?: string | null;
-    dueDate?: string | null;
-    labelIds?: string[];
-    assigneeIds?: number[];
-    archived?: boolean;
-    expectedRevision?: number;
-    transferOwnership?: boolean;
-  },
+  input: EntryUpdate,
 ): EntrySummary {
   return withTransaction(db, () => {
-    // Favorites are personal, so everyone who sees the entry can set them.
-    const { isFavorite, expectedRevision, ...shared } = input;
-    const changesEntry = Object.values(shared).some((value) => value !== undefined);
-    const entryId = requireEntry(db, actor, apiEntryId, changesEntry ? 'editor' : 'viewer');
-    const entry = db
-      .prepare('SELECT * FROM entries WHERE id = ?')
-      .get(entryId) as unknown as RawEntryRow;
-
-    if (expectedRevision !== undefined && expectedRevision !== entry.revision) {
-      throw new DomainError(
-        409,
-        'This entry was changed somewhere else in the meantime. Reload it before saving again.',
-      );
-    }
-    if (entry.type === 'link') {
-      if (input.url !== undefined && !input.url) {
-        throw new DomainError(400, 'URL is required for link entries');
-      }
-    } else if (input.url || input.previewImage || input.siteName || input.embedUrl) {
-      throw new DomainError(400, 'Only links can have a URL and preview data');
-    }
-    if (input.embedUrl && !isAllowedEmbedUrl(input.embedUrl)) {
-      throw new DomainError(400, 'Only YouTube and Vimeo embed URLs are supported');
-    }
-
-    const content: Array<[column: keyof RawEntryRow, value: string | null | undefined]> = [
-      ['title', input.title?.trim()],
-      ['description', input.description],
-      ['url', input.url],
-      ['preview_image', input.previewImage],
-      ['site_name', input.siteName],
-      ['embed_url', input.embedUrl],
-      ['due_date', input.dueDate],
-    ];
-    const changes = content.filter(
-      (c): c is [keyof RawEntryRow, string | null] => c[1] !== undefined && c[1] !== entry[c[0]],
-    );
-    const labelsChanged =
-      input.labelIds !== undefined &&
-      setEntryLabels(db, ownerIdOf(db, entryId), entryId, input.labelIds);
-    if (input.assigneeIds?.length && !entry.column_id) {
-      throw new DomainError(400, 'Nobody can be assigned to Home');
-    }
-    const assigned =
-      input.assigneeIds === undefined ? null : setEntryAssignees(db, entryId, input.assigneeIds);
-    if (changes.length > 0 || labelsChanged || assigned) {
-      const assignments = changes.map(([column]) => `${column} = ?, `).join('');
-      db.prepare(
-        `UPDATE entries SET ${assignments}revision = revision + 1, updated_at = datetime('now')
-         WHERE id = ?`,
-      ).run(...changes.map(([, value]) => value), entryId);
-
-      if (changes.some(([column]) => VERSIONED_FIELDS.includes(column))) {
-        keepVersion(db, actor, entryId, entry);
-      }
-
-      const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
-      // Boards have a log of their own, which people can see who do not see the board around it.
-      const logBoardId = isContainerType(entry.type) ? entryId : boardAround(db, entryId)!;
-      const fields = new Set(changes.map(([column]) => FIELD_NAMES[column] ?? 'link'));
-      if (labelsChanged) fields.add('labels');
-      if (assigned?.length === 0) fields.add('people');
-      if (fields.size > 0) {
-        logActivity(db, actor, logBoardId, 'edited', subject, { fields: [...fields] });
-      }
-      if (assigned?.length) {
-        logActivity(db, actor, logBoardId, 'assigned', subject, { people: assigned });
-      }
-      notifyEntry(db, entryId);
-    }
-    if (changes.length > 0) syncEntryUploads(db, actor, entryId);
-
-    // Favorites and the archive are organization, not content, so they leave the revision alone.
-    if (isFavorite !== undefined) {
-      db.prepare(
-        isFavorite
-          ? 'INSERT OR IGNORE INTO favorite_entries (user_id, entry_id) VALUES (?, ?)'
-          : 'DELETE FROM favorite_entries WHERE user_id = ? AND entry_id = ?',
-      ).run(actor.id, entryId);
-      notifyUser(actor.id, [boardAround(db, entryId) ?? entryId, entryId]);
-    }
-
-    if (input.archived !== undefined && input.archived !== Boolean(entry.archived_at)) {
-      if (!entry.column_id) {
-        throw new DomainError(400, 'The root board cannot be archived');
-      }
-      requireManage(db, actor, entryId);
-      if (input.archived) {
-        db.prepare(`UPDATE entries SET archived_at = datetime('now') WHERE id = ?`).run(entryId);
-      } else {
-        const last = db
-          .prepare(
-            `SELECT COALESCE(MAX(position), -1) AS max_pos FROM entries
-             WHERE column_id = ? AND archived_at IS NULL`,
-          )
-          .get(entry.column_id) as { max_pos: number };
-        db.prepare('UPDATE entries SET archived_at = NULL, position = ? WHERE id = ?').run(
-          Number(last.max_pos) + 1,
-          entryId,
-        );
-      }
-      reindexEntries(db, entry.column_id!);
-      const boardId = boardAround(db, entryId)!;
-      logActivity(db, actor, boardId, input.archived ? 'archived' : 'unarchived', {
-        id: entryId,
-        type: entry.type,
-        title: input.title?.trim() ?? entry.title,
-      });
-      notifyEntry(db, entryId, { inside: true });
-    }
-
-    const isMoving =
-      input.columnId !== undefined ||
-      input.position !== undefined ||
-      input.targetBoardId !== undefined;
-
-    if (isMoving) {
-      if (!entry.column_id) {
-        throw new DomainError(400, 'The root board cannot be moved');
-      }
-      requireManage(db, actor, entryId);
-      if (input.archived ?? Boolean(entry.archived_at)) {
-        throw new DomainError(400, 'Restore this entry from the archive before moving it');
-      }
-
-      let destColumnId = entry.column_id;
-      let destBoardId: string;
-
-      if (input.targetBoardId !== undefined) {
-        const targetId = requireEntry(
-          db,
-          actor,
-          input.targetBoardId,
-          'editor',
-          'Target board not found',
-        );
-        const targetBoard = db
-          .prepare(`SELECT id FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
-          .get(targetId) as { id: string } | undefined;
-        if (!targetBoard) {
-          throw new DomainError(404, 'Target board not found');
-        }
-        const firstCol = db
-          .prepare(
-            `SELECT id FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC LIMIT 1`,
-          )
-          .get(targetBoard.id) as { id: string } | undefined;
-        if (!firstCol) {
-          throw new DomainError(400, 'Target board has no columns to drop into');
-        }
-        destColumnId = firstCol.id;
-        destBoardId = targetBoard.id;
-      } else if (input.columnId !== undefined) {
-        destColumnId = input.columnId;
-        destBoardId = requireColumn(db, actor, input.columnId, 'editor', 'Target column not found');
-      } else {
-        const currentCol = db
-          .prepare('SELECT board_id FROM columns WHERE id = ?')
-          .get(destColumnId) as { board_id: string };
-        destBoardId = currentCol.board_id;
-      }
-
-      // Prevent moving a board or collection into itself or any descendant
-      if (isContainerType(entry.type) && isDescendantOrSelf(db, destBoardId, entryId)) {
-        throw new DomainError(
-          400,
-          `Cannot move a ${entry.type} into itself or one of its nested items`,
-        );
-      }
-
-      const oldColumnId = entry.column_id;
-      const newOwnerId = ownerIdOf(db, destBoardId)!;
-      const ownerId = ownerIdOf(db, entryId);
-      if (newOwnerId !== ownerId) {
-        if (ownerId !== actor.id) {
-          throw new DomainError(403, 'Only the owner can move items out of a shared board');
-        }
-        if (!input.transferOwnership) {
-          throw new DomainError(428, describeTransfer(db, entryId, newOwnerId));
-        }
-      }
-      const oldBoardId = boardAround(db, entryId)!;
-      const oldAudience = new Set(audienceOf(db, entryId));
-      const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
-      const changesBoard = oldBoardId !== destBoardId;
-      notifyEntry(db, entryId, { inside: changesBoard });
-      if (oldColumnId !== destColumnId) {
-        db.prepare(`UPDATE entries SET column_id = ? WHERE id = ?`).run(destColumnId, entryId);
-      }
-      if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
-      if (changesBoard) {
-        removeStaleAssignees(db, entryId);
-        // Its log and its versions were written for the people who could see it until now.
-        if (audienceOf(db, entryId).some((id) => !oldAudience.has(id))) {
-          clearActivity(db, entryId);
-          hideVersions(db, entryId);
-        }
-        // Neither side learns the name of the other board.
-        logActivity(db, actor, oldBoardId, 'moved_out', subject);
-        logActivity(db, actor, destBoardId, 'moved_in', subject, columnDetail(db, destColumnId));
-        notifyEntry(db, entryId, { inside: true });
-      } else if (oldColumnId !== destColumnId) {
-        logActivity(db, actor, destBoardId, 'moved', subject, columnDetail(db, destColumnId));
-      }
-
-      const siblings = db
-        .prepare(
-          'SELECT id FROM entries WHERE column_id = ? AND archived_at IS NULL ORDER BY position ASC, created_at ASC',
-        )
-        .all(destColumnId) as Array<{ id: string }>;
-
-      const withoutSelf = siblings.filter((s) => s.id !== entryId);
-      const targetPos =
-        input.position !== undefined
-          ? Math.max(0, Math.min(input.position, withoutSelf.length))
-          : input.targetBoardId !== undefined
-            ? 0
-            : withoutSelf.length;
-
-      withoutSelf.splice(targetPos, 0, { id: entryId });
-
-      const updatePos = db.prepare(
-        `UPDATE entries SET position = ? WHERE id = ? AND position != ?`,
-      );
-      withoutSelf.forEach((s, idx) => updatePos.run(idx, s.id, idx));
-
-      if (oldColumnId !== destColumnId) {
-        reindexEntries(db, oldColumnId);
-      }
-    }
-
+    const entryId = applyEntryUpdate(db, actor, apiEntryId, input);
     return readEntry(db, actor, entryId);
   });
+}
+
+/** Does the work of `updateEntry`. Must run inside a transaction. Returns the database ID. */
+export function applyEntryUpdate(
+  db: DatabaseSync,
+  actor: Actor,
+  apiEntryId: string,
+  input: EntryUpdate,
+): string {
+  // Favorites are personal, so everyone who sees the entry can set them.
+  const { isFavorite, expectedRevision, ...shared } = input;
+  const changesEntry = Object.values(shared).some((value) => value !== undefined);
+  const entryId = requireEntry(db, actor, apiEntryId, changesEntry ? 'editor' : 'viewer');
+  const entry = db
+    .prepare('SELECT * FROM entries WHERE id = ?')
+    .get(entryId) as unknown as RawEntryRow;
+
+  if (expectedRevision !== undefined && expectedRevision !== entry.revision) {
+    throw new DomainError(
+      409,
+      'This entry was changed somewhere else in the meantime. Reload it before saving again.',
+    );
+  }
+  if (entry.type === 'link') {
+    if (input.url !== undefined && !input.url) {
+      throw new DomainError(400, 'URL is required for link entries');
+    }
+  } else if (input.url || input.previewImage || input.siteName || input.embedUrl) {
+    throw new DomainError(400, 'Only links can have a URL and preview data');
+  }
+  if (input.embedUrl && !isAllowedEmbedUrl(input.embedUrl)) {
+    throw new DomainError(400, 'Only YouTube and Vimeo embed URLs are supported');
+  }
+
+  const content: Array<[column: keyof RawEntryRow, value: string | null | undefined]> = [
+    ['title', input.title?.trim()],
+    ['description', input.description],
+    ['url', input.url],
+    ['preview_image', input.previewImage],
+    ['site_name', input.siteName],
+    ['embed_url', input.embedUrl],
+    ['due_date', input.dueDate],
+  ];
+  const changes = content.filter(
+    (c): c is [keyof RawEntryRow, string | null] => c[1] !== undefined && c[1] !== entry[c[0]],
+  );
+  const labelsChanged =
+    input.labelIds !== undefined &&
+    setEntryLabels(db, ownerIdOf(db, entryId), entryId, input.labelIds);
+  if (input.assigneeIds?.length && !entry.column_id) {
+    throw new DomainError(400, 'Nobody can be assigned to Home');
+  }
+  const assigned =
+    input.assigneeIds === undefined ? null : setEntryAssignees(db, entryId, input.assigneeIds);
+  if (changes.length > 0 || labelsChanged || assigned) {
+    const assignments = changes.map(([column]) => `${column} = ?, `).join('');
+    db.prepare(
+      `UPDATE entries SET ${assignments}revision = revision + 1, updated_at = datetime('now')
+       WHERE id = ?`,
+    ).run(...changes.map(([, value]) => value), entryId);
+
+    if (changes.some(([column]) => VERSIONED_FIELDS.includes(column))) {
+      keepVersion(db, actor, entryId, entry);
+    }
+
+    const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
+    // Boards have a log of their own, which people can see who do not see the board around it.
+    const logBoardId = isContainerType(entry.type) ? entryId : boardAround(db, entryId)!;
+    const fields = new Set(changes.map(([column]) => FIELD_NAMES[column] ?? 'link'));
+    if (labelsChanged) fields.add('labels');
+    if (assigned?.length === 0) fields.add('people');
+    if (fields.size > 0) {
+      logActivity(db, actor, logBoardId, 'edited', subject, { fields: [...fields] });
+    }
+    if (assigned?.length) {
+      logActivity(db, actor, logBoardId, 'assigned', subject, { people: assigned });
+    }
+    notifyEntry(db, entryId);
+  }
+  if (changes.length > 0) syncEntryUploads(db, actor, entryId);
+
+  // Favorites and the archive are organization, not content, so they leave the revision alone.
+  if (isFavorite !== undefined) {
+    db.prepare(
+      isFavorite
+        ? 'INSERT OR IGNORE INTO favorite_entries (user_id, entry_id) VALUES (?, ?)'
+        : 'DELETE FROM favorite_entries WHERE user_id = ? AND entry_id = ?',
+    ).run(actor.id, entryId);
+    notifyUser(actor.id, [boardAround(db, entryId) ?? entryId, entryId]);
+  }
+
+  if (input.archived !== undefined && input.archived !== Boolean(entry.archived_at)) {
+    if (!entry.column_id) {
+      throw new DomainError(400, 'The root board cannot be archived');
+    }
+    requireManage(db, actor, entryId);
+    if (input.archived) {
+      db.prepare(`UPDATE entries SET archived_at = datetime('now') WHERE id = ?`).run(entryId);
+    } else {
+      const last = db
+        .prepare(
+          `SELECT COALESCE(MAX(position), -1) AS max_pos FROM entries
+           WHERE column_id = ? AND archived_at IS NULL`,
+        )
+        .get(entry.column_id) as { max_pos: number };
+      db.prepare('UPDATE entries SET archived_at = NULL, position = ? WHERE id = ?').run(
+        Number(last.max_pos) + 1,
+        entryId,
+      );
+    }
+    reindexEntries(db, entry.column_id!);
+    const boardId = boardAround(db, entryId)!;
+    logActivity(db, actor, boardId, input.archived ? 'archived' : 'unarchived', {
+      id: entryId,
+      type: entry.type,
+      title: input.title?.trim() ?? entry.title,
+    });
+    notifyEntry(db, entryId, { inside: true });
+  }
+
+  const isMoving =
+    input.columnId !== undefined ||
+    input.position !== undefined ||
+    input.targetBoardId !== undefined;
+
+  if (isMoving) {
+    if (!entry.column_id) {
+      throw new DomainError(400, 'The root board cannot be moved');
+    }
+    requireManage(db, actor, entryId);
+    if (input.archived ?? Boolean(entry.archived_at)) {
+      throw new DomainError(400, 'Restore this entry from the archive before moving it');
+    }
+
+    let destColumnId = entry.column_id;
+    let destBoardId: string;
+
+    if (input.targetBoardId !== undefined) {
+      const targetId = requireEntry(
+        db,
+        actor,
+        input.targetBoardId,
+        'editor',
+        'Target board not found',
+      );
+      const targetBoard = db
+        .prepare(`SELECT id FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
+        .get(targetId) as { id: string } | undefined;
+      if (!targetBoard) {
+        throw new DomainError(404, 'Target board not found');
+      }
+      const firstCol = db
+        .prepare(
+          `SELECT id FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC LIMIT 1`,
+        )
+        .get(targetBoard.id) as { id: string } | undefined;
+      if (!firstCol) {
+        throw new DomainError(400, 'Target board has no columns to drop into');
+      }
+      destColumnId = firstCol.id;
+      destBoardId = targetBoard.id;
+    } else if (input.columnId !== undefined) {
+      destColumnId = input.columnId;
+      destBoardId = requireColumn(db, actor, input.columnId, 'editor', 'Target column not found');
+    } else {
+      const currentCol = db
+        .prepare('SELECT board_id FROM columns WHERE id = ?')
+        .get(destColumnId) as { board_id: string };
+      destBoardId = currentCol.board_id;
+    }
+
+    // Prevent moving a board or collection into itself or any descendant
+    if (isContainerType(entry.type) && isDescendantOrSelf(db, destBoardId, entryId)) {
+      throw new DomainError(
+        400,
+        `Cannot move a ${entry.type} into itself or one of its nested items`,
+      );
+    }
+
+    const oldColumnId = entry.column_id;
+    const newOwnerId = ownerIdOf(db, destBoardId)!;
+    const ownerId = ownerIdOf(db, entryId);
+    if (newOwnerId !== ownerId) {
+      if (ownerId !== actor.id) {
+        throw new DomainError(403, 'Only the owner can move items out of a shared board');
+      }
+      if (!input.transferOwnership) {
+        throw new DomainError(428, describeTransfer(db, [entryId], newOwnerId));
+      }
+    }
+    const oldBoardId = boardAround(db, entryId)!;
+    const oldAudience = new Set(audienceOf(db, entryId));
+    const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
+    const changesBoard = oldBoardId !== destBoardId;
+    notifyEntry(db, entryId, { inside: changesBoard });
+    if (oldColumnId !== destColumnId) {
+      db.prepare(`UPDATE entries SET column_id = ? WHERE id = ?`).run(destColumnId, entryId);
+    }
+    if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
+    if (changesBoard) {
+      removeStaleAssignees(db, entryId);
+      // Its log and its versions were written for the people who could see it until now.
+      if (audienceOf(db, entryId).some((id) => !oldAudience.has(id))) {
+        clearActivity(db, entryId);
+        hideVersions(db, entryId);
+      }
+      // Neither side learns the name of the other board.
+      logActivity(db, actor, oldBoardId, 'moved_out', subject);
+      logActivity(db, actor, destBoardId, 'moved_in', subject, columnDetail(db, destColumnId));
+      notifyEntry(db, entryId, { inside: true });
+    } else if (oldColumnId !== destColumnId) {
+      logActivity(db, actor, destBoardId, 'moved', subject, columnDetail(db, destColumnId));
+    }
+
+    const siblings = db
+      .prepare(
+        'SELECT id FROM entries WHERE column_id = ? AND archived_at IS NULL ORDER BY position ASC, created_at ASC',
+      )
+      .all(destColumnId) as Array<{ id: string }>;
+
+    const withoutSelf = siblings.filter((s) => s.id !== entryId);
+    const targetPos =
+      input.position !== undefined
+        ? Math.max(0, Math.min(input.position, withoutSelf.length))
+        : input.targetBoardId !== undefined
+          ? 0
+          : withoutSelf.length;
+
+    withoutSelf.splice(targetPos, 0, { id: entryId });
+
+    const updatePos = db.prepare(`UPDATE entries SET position = ? WHERE id = ? AND position != ?`);
+    withoutSelf.forEach((s, idx) => updatePos.run(idx, s.id, idx));
+
+    if (oldColumnId !== destColumnId) {
+      reindexEntries(db, oldColumnId);
+    }
+  }
+
+  return entryId;
 }
 
 export function getEntryCascadeStats(
@@ -1369,47 +1380,50 @@ export function listFavorites(db: DatabaseSync, actor: Actor): FavoriteItem[] {
 
 /** Moves an entry and everything nested in it to the trash. Returns the trash item ID. */
 export function deleteEntry(db: DatabaseSync, actor: Actor, apiEntryId: string): string {
-  return withTransaction(db, () => {
-    const entryId = requireEntry(db, actor, apiEntryId, 'editor');
-    if (entryId === actor.rootBoardId) {
-      throw new DomainError(400, 'The root board cannot be deleted');
-    }
-    requireManage(db, actor, entryId);
-    const entry = db
-      .prepare(
-        `SELECT e.type, e.title, e.position, e.column_id, c.board_id, c.title AS column_title
-         FROM entries e JOIN columns c ON c.id = e.column_id
-         WHERE e.id = ?`,
-      )
-      .get(entryId) as
-      | {
-          type: EntryType;
-          title: string;
-          position: number;
-          column_id: string;
-          board_id: string;
-          column_title: string;
-        }
-      | undefined;
-    if (!entry) {
-      throw new DomainError(404, 'Entry not found');
-    }
-    const owner = ownerOf(db, entryId)!;
-    const trashId = moveToTrash(db, owner.id, actor.id, {
-      kind: 'entry',
-      id: entryId,
-      type: entry.type,
-      title: entry.title,
-      location: locationOf(db, owner, entry.board_id, entry.column_title),
-      boardId: entry.board_id,
-      columnId: entry.column_id,
-      position: entry.position,
-    });
-    logActivity(db, actor, entry.board_id, 'deleted', { id: entryId, ...entry });
-    // Also for cards, since the sidebar counts the items in the trash.
-    notifyEntry(db, entryId, { inside: true, sidebar: true });
-    db.prepare('DELETE FROM entries WHERE id = ?').run(entryId);
-    reindexEntries(db, entry.column_id);
-    return trashId;
+  return withTransaction(db, () => applyEntryDeletion(db, actor, apiEntryId));
+}
+
+/** Does the work of `deleteEntry`. Must run inside a transaction. */
+export function applyEntryDeletion(db: DatabaseSync, actor: Actor, apiEntryId: string): string {
+  const entryId = requireEntry(db, actor, apiEntryId, 'editor');
+  if (entryId === actor.rootBoardId) {
+    throw new DomainError(400, 'The root board cannot be deleted');
+  }
+  requireManage(db, actor, entryId);
+  const entry = db
+    .prepare(
+      `SELECT e.type, e.title, e.position, e.column_id, c.board_id, c.title AS column_title
+       FROM entries e JOIN columns c ON c.id = e.column_id
+       WHERE e.id = ?`,
+    )
+    .get(entryId) as
+    | {
+        type: EntryType;
+        title: string;
+        position: number;
+        column_id: string;
+        board_id: string;
+        column_title: string;
+      }
+    | undefined;
+  if (!entry) {
+    throw new DomainError(404, 'Entry not found');
+  }
+  const owner = ownerOf(db, entryId)!;
+  const trashId = moveToTrash(db, owner.id, actor.id, {
+    kind: 'entry',
+    id: entryId,
+    type: entry.type,
+    title: entry.title,
+    location: locationOf(db, owner, entry.board_id, entry.column_title),
+    boardId: entry.board_id,
+    columnId: entry.column_id,
+    position: entry.position,
   });
+  logActivity(db, actor, entry.board_id, 'deleted', { id: entryId, ...entry });
+  // Also for cards, since the sidebar counts the items in the trash.
+  notifyEntry(db, entryId, { inside: true, sidebar: true });
+  db.prepare('DELETE FROM entries WHERE id = ?').run(entryId);
+  reindexEntries(db, entry.column_id);
+  return trashId;
 }

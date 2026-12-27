@@ -19,7 +19,7 @@ const press = (key: string, more: object = {}, context: object = {}) =>
 
 describe('keyboard shortcuts', () => {
   it('know single keys, on keyboards that need Shift for some of them as well', () => {
-    expect(['n', 'f', '/', '?', 'x', 'Enter'].map((key) => press(key))).toEqual([
+    expect(['n', 'f', '/', '?', 'y', 'Enter'].map((key) => press(key))).toEqual([
       'new-entry',
       'filter',
       'search',

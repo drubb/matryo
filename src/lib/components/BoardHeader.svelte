@@ -5,6 +5,7 @@
     Columns3,
     History,
     LayoutGrid,
+    ListChecks,
     ListFilter,
     Pencil,
     Star,
@@ -24,7 +25,9 @@
     hasPath,
     filterOpen,
     filterActive,
+    isSelecting,
     onToggleFilter,
+    onToggleSelection,
     onToggleFavorite,
     onEdit,
     onShowArchive,
@@ -44,7 +47,9 @@
     hasPath: boolean;
     filterOpen: boolean;
     filterActive: boolean;
+    isSelecting: boolean;
     onToggleFilter: () => void;
+    onToggleSelection: () => void;
     onToggleFavorite: () => void;
     onEdit: () => void;
     onShowArchive: () => void;
@@ -144,6 +149,9 @@
       onToggleFilter,
       filterOpen || filterActive,
     )}
+    {#if access !== 'viewer'}
+      {@render action(ListChecks, 'Select', 'Select entries', onToggleSelection, isSelecting)}
+    {/if}
     {#if archivedCount > 0}
       {@render action(
         Archive,

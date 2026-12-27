@@ -1718,6 +1718,98 @@ async function runUploadAndBrowserTests() {
       await collectCsp();
     });
 
+    await test('several entries can be selected and changed at once', async () => {
+      const { columns } = await api(`/api/boards/${subBoard.id}`);
+      const add = (title) =>
+        api(`/api/columns/${columns[0].id}/entries`, 'POST', { type: 'card', title });
+      const cards = [await add('Bulk one'), await add('Bulk two'), await add('Bulk three')];
+      const label = await api('/api/labels', 'POST', { name: 'Bulk label', color: 'green' });
+      const titlesIn = async (index) =>
+        (await api(`/api/boards/${subBoard.id}`)).columns[index].entries
+          .map((e) => e.title)
+          .filter((title) => title.startsWith('Bulk'));
+      const bar = '[aria-label="Selected entries"]';
+      const isClosed = () =>
+        page.waitForFunction(() => !document.querySelector('dialog[open], [aria-busy="true"]'));
+      const status = (text) =>
+        page.waitForFunction(
+          (bar, text) =>
+            document.querySelector(`${bar} [role="status"]`)?.textContent.trim() === text,
+          {},
+          bar,
+          text,
+        );
+      const waitForTitles = (index, titles) =>
+        waitFor(
+          `column ${index} has ${titles.join(', ')}`,
+          async () => (await titlesIn(index)).join() === titles.join(),
+        );
+
+      await page.goto(`${srv.origin}/boards/${subBoard.id}`, { waitUntil: 'networkidle2' });
+      // With the keyboard: from the card that has the focus to its checkbox
+      await page.focus(`#entry-${cards[0].id} button`);
+      await page.keyboard.press('x');
+      await status('1 selected');
+      await page.waitForFunction(
+        () => document.activeElement.getAttribute('aria-label') === 'Select card Bulk one',
+      );
+      // A click on the text of the card selects it, too
+      await page.click(`#entry-${cards[2].id} label`, { offset: { x: 20, y: 20 } });
+      await status('2 selected');
+
+      await page.click(`${bar} button[aria-label="Labels"]`);
+      await page.waitForSelector('dialog[open] input[type="checkbox"]');
+      await page.evaluate(() =>
+        [...document.querySelectorAll('dialog[open] label')]
+          .find((l) => l.textContent.includes('Bulk label'))
+          .click(),
+      );
+      await clickText('Save');
+      await isClosed();
+      for (const [index, card] of cards.entries()) {
+        const { labelIds } = await api(`/api/entries/${card.id}`);
+        assert.deepEqual(labelIds, index === 1 ? [] : [label.id]);
+      }
+
+      await page.click(`${bar} button[aria-label="Move"]`);
+      await page.waitForSelector('dialog[open] select');
+      await page.select('dialog[open] div:nth-of-type(2) > select', columns[1].id);
+      await clickText('Move');
+      await isClosed();
+      await waitForTitles(1, ['Bulk one', 'Bulk three']);
+
+      // The selection stays, and what a filter hides is not part of it
+      await status('2 selected');
+      await page.keyboard.press('f');
+      await page.waitForSelector('[aria-label="Filter entries by text"]');
+      await page.type('[aria-label="Filter entries by text"]', 'three');
+      await status('1 selected');
+      await page.click(`${bar} button[aria-label="Archive"]`);
+      await waitForTitles(1, ['Bulk one']);
+      await page.waitForFunction(() => document.body.innerText.includes('Archived 1 entry'));
+      await clickText('Undo', 'body');
+      await waitForTitles(1, ['Bulk one', 'Bulk three']);
+      await clickText('Clear filter', 'body');
+
+      await status('2 selected');
+      await page.click(`${bar} button[aria-label="Delete"]`);
+      await waitForTitles(1, []);
+      await page.waitForFunction(() =>
+        document.body.innerText.includes('Moved 2 entries to the trash'),
+      );
+      await clickText('Undo', 'body');
+      await waitForTitles(1, ['Bulk one', 'Bulk three']);
+      await page.evaluate(() => document.activeElement.blur());
+      await page.keyboard.press('Escape');
+      await page.waitForFunction((bar) => !document.querySelector(bar), {}, bar);
+
+      const ids = cards.map((c) => c.id);
+      await api('/api/entries/bulk', 'POST', { action: 'delete', ids });
+      assert.deepEqual(await titlesIn(0), []);
+      await api(`/api/labels/${label.id}`, 'DELETE');
+      await collectCsp();
+    });
+
     await test('My work follows the time zone of the browser and changes made elsewhere', async () => {
       const { columns } = await api(`/api/boards/${subBoard.id}`);
       const card = await api(`/api/columns/${columns[0].id}/entries`, 'POST', {

@@ -32,6 +32,7 @@ docker run -d \
 - Search across all boards, including comments, with filters for type, label, and due date
 - Keyboard shortcuts
 - A page with everything that is due or assigned to you, across all boards, and a feed of due dates for your calendar app
+- Actions for several entries at once: move, label, set a due date, archive, and delete
 - Archive, a trash that keeps deleted items for 30 days, and undo
 - Board templates and favorites
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing

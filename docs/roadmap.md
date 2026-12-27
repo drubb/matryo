@@ -15,7 +15,6 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 | 12  | PWA: [share target](https://github.com/drubb/matryo/issues/12) and offline reading | Medium              | M      | None            | Share target probably not on iOS, no offline editing |
 | 13  | OpenAPI for a supported subset                                                     | Medium              | M      | None            | Request schemas exist already                        |
 | 14  | Duplicate and content templates                                                    | Medium              | M      | Better after 7  | Copies must include attached files                   |
-| 16  | [Bulk actions](https://github.com/drubb/matryo/issues/10)                          | Medium              | M      | None            | Move, label, or archive several entries              |
 | 18  | Recurring cards                                                                    | Medium              | M      | None            | Can use the job runner of the scheduled backups      |
 | 19  | Two-factor sign-in                                                                 | Medium              | M      | None            | Design together with 21 if both are wanted           |
 | 20  | Public read-only links                                                             | Medium              | L      | Better after 7  | Must also cover access to attached files             |

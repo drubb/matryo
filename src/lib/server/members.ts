@@ -163,21 +163,22 @@ export function countSharedBoards(db: DatabaseSync, owner: Actor): number {
 }
 
 /** Explains what a move to another owner means, for the user to confirm. */
-export function describeTransfer(db: DatabaseSync, entryId: string, newOwnerId: number): string {
-  const { title } = db.prepare('SELECT title FROM entries WHERE id = ?').get(entryId) as {
+export function describeTransfer(db: DatabaseSync, entryIds: string[], newOwnerId: number): string {
+  const { title } = db.prepare('SELECT title FROM entries WHERE id = ?').get(entryIds[0]) as {
     title: string;
   };
-  const shares = db
-    .prepare(
-      `${SUBTREE} SELECT 1 AS hit FROM board_members
-       WHERE board_id IN (SELECT id FROM subtree) LIMIT 1`,
-    )
-    .get(entryId);
+  const share = db.prepare(
+    `${SUBTREE} SELECT 1 AS hit FROM board_members
+     WHERE board_id IN (SELECT id FROM subtree) LIMIT 1`,
+  );
+  const isShared = entryIds.some((id) => share.get(id));
   const name = personName(getPerson(db, newOwnerId));
   return [
-    `The target board belongs to ${name}. If you move “${title}” there, it belongs to ${name} too, and only ${name} can move it out again.`,
+    entryIds.length === 1
+      ? `The target board belongs to ${name}. If you move “${title}” there, it belongs to ${name} too, and only ${name} can move it out again.`
+      : `The target board belongs to ${name}. If you move ${entryIds.length} entries there, they belong to ${name} too, and only ${name} can move them out again.`,
     `Labels are kept where ${name} has one with the same name.`,
-    ...(shares ? ['People you shared it with lose the access you gave them.'] : []),
+    ...(isShared ? ['People you shared it with lose the access you gave them.'] : []),
   ].join(' ');
 }
 

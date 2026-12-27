@@ -7,6 +7,7 @@
   import { BoardDragDrop } from '#lib/board-dnd.svelte.js';
   import { BoardFilter } from '#lib/board-filter.svelte.js';
   import { BoardKeyboardDrag } from '#lib/board-keyboard-dnd.svelte.js';
+  import { BoardSelection, countEntries, type BulkChange } from '#lib/board-selection.svelte.js';
   import { BoardState, isContainerType } from '#lib/board-state.svelte.js';
   import { boardHref } from '#lib/hrefs.js';
   import { KEYBOARD_DND_CONTEXT, type KeyboardDragController } from '#lib/dnd.js';
@@ -31,6 +32,7 @@
   import BoardFilterBar from './BoardFilterBar.svelte';
   import BoardHeader from './BoardHeader.svelte';
   import Breadcrumbs from './Breadcrumbs.svelte';
+  import BulkEditModal from './BulkEditModal.svelte';
   import Column from './Column.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import ConvertModal from './ConvertModal.svelte';
@@ -39,6 +41,7 @@
   import EntryDetailsModal from './EntryDetailsModal.svelte';
   import EntryModal from './EntryModal.svelte';
   import SaveTemplateModal from './SaveTemplateModal.svelte';
+  import SelectionBar from './SelectionBar.svelte';
   import ShareModal from './ShareModal.svelte';
 
   let {
@@ -62,6 +65,7 @@
   const boardState = new BoardState(() => initialDetail);
   const drag = new BoardDragDrop(boardState, () => boardTree);
   const filter = new BoardFilter();
+  const selection = new BoardSelection(boardState, filter.matches);
   const kbDnd = getContext<KeyboardDragController>(KEYBOARD_DND_CONTEXT);
   const keyboardDrag = new BoardKeyboardDrag(kbDnd, boardState, drag, () => boardTree);
 
@@ -76,10 +80,13 @@
   ]);
   let owner = $derived(initialDetail.owner);
   let readOnly = $derived(initialDetail.access === 'viewer');
+  /** While entries are selected, nothing else on the board can be changed. */
+  let isLocked = $derived(readOnly || selection.active);
   /** Entries carry labels of the board's owner. */
   let labels = $derived(initialDetail.labels ?? ownLabels);
 
   let editingEntry = $state.raw<EntrySummary | null>(null);
+  let bulkEdit = $state<'move' | 'label' | 'due' | null>(null);
   let saveTemplateOpen = $state(false);
   let archiveOpen = $state(false);
   let shareOpen = $state(false);
@@ -290,6 +297,64 @@
     });
   }
 
+  async function runOnSelection(change: BulkChange) {
+    const done = await selection.apply(change);
+    if (!done) return;
+    bulkEdit = null;
+    const what = countEntries(done.ids.length);
+    const undo = (path: string, body: object) => ({
+      label: 'Undo',
+      run: async () => {
+        try {
+          await apiRequest(path, { method: 'POST', body: JSON.stringify(body) });
+          toasts.show(`Restored ${what}`, 'success');
+        } catch (err) {
+          toasts.showError(err, 'Failed to restore');
+        }
+        await invalidateAll();
+      },
+    });
+    if (change.action === 'delete') {
+      toasts.show(
+        `Moved ${what} to the trash`,
+        'success',
+        undo('/api/trash/restore', { ids: done.trashIds }),
+      );
+    } else if (change.action === 'archive') {
+      toasts.show(
+        `Archived ${what}`,
+        'success',
+        undo('/api/entries/bulk', { action: 'unarchive', ids: done.ids }),
+      );
+    } else {
+      toasts.show(`${change.action === 'move' ? 'Moved' : 'Changed'} ${what}`, 'success');
+    }
+  }
+
+  /** Asks only if boards are among the entries, since their contents are easy to forget. */
+  function deleteSelection() {
+    const boards = selection.entries.filter((e) => isContainerType(e.type)).length;
+    const action = () => runOnSelection({ action: 'delete' });
+    if (boards === 0) return action();
+    const what = countEntries(selection.entries.length);
+    pendingConfirm = {
+      title: `Delete ${what}?`,
+      message: `Move ${what} to the trash, including ${boards} ${boards === 1 ? 'board or collection' : 'boards or collections'} with everything inside? ${
+        owner
+          ? `They go to the trash of ${personName(owner)}, who can restore them for 30 days.`
+          : 'You can restore them for 30 days.'
+      }`,
+      confirmLabel: 'Delete',
+      action,
+    };
+  }
+
+  /** The checkbox or button with the focus is gone afterwards. */
+  function stopSelecting() {
+    selection.stop();
+    viewEl?.querySelector<HTMLElement>('button[aria-label="Select entries"]')?.focus();
+  }
+
   async function saveTemplate(payload: { name: string; description: string; isShared: boolean }) {
     const saved = await apiRequest<BoardTemplate>('/api/templates', {
       method: 'POST',
@@ -319,6 +384,10 @@
   let filterBar = $state<ReturnType<typeof BoardFilterBar> | null>(null);
 
   async function handleShortcut(e: KeyboardEvent) {
+    if (e.key === 'Escape' && selection.active && !e.defaultPrevented) {
+      if (!document.querySelector('dialog[open]')) stopSelecting();
+      return;
+    }
     const shortcut = kbDnd.active ? null : readShortcut(e, singleKeyShortcuts);
     if (shortcut === 'new-entry') {
       const column = document.activeElement?.closest('section[id^="col-"]');
@@ -333,6 +402,14 @@
       filter.open = true;
       await tick();
       filterBar?.focusText();
+    } else if (shortcut === 'select' && !readOnly && !selection.active) {
+      e.preventDefault();
+      const card = document.activeElement?.closest('[id^="entry-"]');
+      const entryId = card?.id.slice('entry-'.length);
+      selection.start(entryId);
+      await tick();
+      // The card cannot have the focus in this mode, but its checkbox can
+      if (entryId) card?.querySelector<HTMLElement>('input')?.focus();
     }
   }
 </script>
@@ -373,6 +450,8 @@
       filter.open = !filter.open;
       if (!filter.open) filter.clear();
     }}
+    isSelecting={selection.active}
+    onToggleSelection={() => (selection.active ? selection.stop() : selection.start())}
     onToggleFavorite={() => boardState.toggleFavoriteEntry(board)}
     onEdit={() => openEntry(board)}
     onShowArchive={() => (archiveOpen = true)}
@@ -400,6 +479,18 @@
     />
   {/if}
 
+  {#if selection.active}
+    <SelectionBar
+      {selection}
+      onMove={() => (bulkEdit = 'move')}
+      onLabel={() => (bulkEdit = 'label')}
+      onDue={() => (bulkEdit = 'due')}
+      onArchive={() => runOnSelection({ action: 'archive' })}
+      onDelete={deleteSelection}
+      onDone={stopSelecting}
+    />
+  {/if}
+
   {#if collectionColumn}
     <!-- Collection grid view (no columns) -->
     <div
@@ -407,14 +498,14 @@
       role="list"
       aria-label={`${board.title} entries`}
       ondragover={(e) => {
-        if (!readOnly && e.dataTransfer?.types.includes('application/x-matryo-entry')) {
+        if (!isLocked && e.dataTransfer?.types.includes('application/x-matryo-entry')) {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
           drag.onColumnAreaDragOver(collectionColumn.id);
         }
       }}
       ondrop={(e) => {
-        if (!readOnly && e.dataTransfer?.types.includes('application/x-matryo-entry')) {
+        if (!isLocked && e.dataTransfer?.types.includes('application/x-matryo-entry')) {
           e.preventDefault();
           void drag.onColumnAreaDrop(collectionColumn.id, e);
         }
@@ -425,7 +516,9 @@
           <EntryCard
             {entry}
             {labels}
-            {readOnly}
+            readOnly={isLocked}
+            isSelected={selection.active ? selection.has(entry) : undefined}
+            onSelect={(e, selected) => selection.set([e], selected)}
             isDragging={drag.draggedEntryId === entry.id}
             isKeyboardDragging={kbDnd.isActive('entry', entry.id)}
             highlighted={highlightedId === entry.id}
@@ -446,7 +539,7 @@
           />
         {/each}
 
-        {#if !readOnly}<div class="py-1">
+        {#if !isLocked}<div class="py-1">
             <div
               class="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-column)]/40 p-1"
             >
@@ -466,7 +559,8 @@
           {column}
           {templates}
           {labels}
-          {readOnly}
+          readOnly={isLocked}
+          selection={selection.active ? selection : undefined}
           isVisible={filter.active ? filter.matches : undefined}
           draggedEntryId={drag.draggedEntryId}
           keyboardDraggedEntryId={kbDnd.active?.kind === 'entry' ? kbDnd.active.id : null}
@@ -502,7 +596,7 @@
           onOpenBoard={(boardId) => goto(boardHref(boardId))}
         />
       {/each}
-      {#if !readOnly}
+      {#if !isLocked}
         <AddColumn onAdd={(title) => boardState.addColumn(title)} />
       {/if}
     </div>
@@ -526,6 +620,18 @@
   onArchive={canManageEditing ? setArchived : undefined}
   onDelete={canManageEditing ? deleteEntry : undefined}
   onClose={() => (editingEntry = null)}
+/>
+
+<BulkEditModal
+  kind={bulkEdit}
+  entries={selection.entries}
+  currentBoardId={board.id}
+  {boardTree}
+  {owner}
+  {labels}
+  busy={selection.busy}
+  onApply={runOnSelection}
+  onClose={() => (bulkEdit = null)}
 />
 
 <EntryDetailsModal

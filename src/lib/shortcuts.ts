@@ -1,9 +1,10 @@
-export type Shortcut = 'search' | 'new-entry' | 'filter' | 'help';
+export type Shortcut = 'search' | 'new-entry' | 'filter' | 'select' | 'help';
 
 const SINGLE_KEYS: Record<string, Shortcut> = {
   '/': 'search',
   n: 'new-entry',
   f: 'filter',
+  x: 'select',
   '?': 'help',
 };
 

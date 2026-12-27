@@ -186,19 +186,19 @@ export function locateColumnInTree(nodes: BoardTreeNode[], colId: string): Locat
 }
 
 /**
- * Collects boards and collections the user can move something to, optionally excluding a board and
- * its descendants. Set `ownerId` for items on a shared board, which cannot leave their owner.
+ * Collects boards and collections the user can move something to, optionally excluding boards and
+ * their descendants. Set `ownerId` for items on a shared board, which cannot leave their owner.
  */
 export function collectMoveBoardOptions(
   tree: BoardTreeNode[],
-  excludeId: string | null = null,
+  excludeIds: string[] = [],
   ownerId: number | null = null,
 ): MoveBoardOption[] {
   const out: MoveBoardOption[] = [];
 
   function walk(nodes: BoardTreeNode[], prefix: string, insideExcluded: boolean) {
     for (const n of nodes) {
-      const nowExcluded = insideExcluded || (excludeId !== null && n.id === excludeId);
+      const nowExcluded = insideExcluded || excludeIds.includes(n.id);
       const rootLabel = n.owner ? `${n.title} (shared by ${personName(n.owner)})` : n.title;
       const nextPrefix = prefix ? `${prefix} / ${n.title}` : rootLabel;
       const isAllowed = n.access !== 'viewer' && (ownerId === null || n.owner?.id === ownerId);

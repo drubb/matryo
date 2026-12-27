@@ -121,6 +121,12 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/entries/[id]': { scope: 'item', tokens: READERS, shared: READ },
   'PATCH /api/entries/[id]': { scope: 'item', body: { title: 'x' }, tokens: SAVERS, shared: WRITE },
   'DELETE /api/entries/[id]': { scope: 'item', tokens: WRITERS, shared: WRITE },
+  'POST /api/entries/bulk': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { action: 'delete', ids: ['ALICE_ENTRY'] },
+    shared: WRITE,
+  },
   'GET /api/entries/[id]/stats': { scope: 'item', tokens: READERS, shared: READ },
   'GET /api/entries/[id]/comments': { scope: 'item', tokens: READERS, shared: READ },
   'POST /api/entries/[id]/comments': {
@@ -172,6 +178,12 @@ const ENDPOINTS: Record<string, Endpoint> = {
   },
   'DELETE /api/templates/[id]': { scope: 'item', tokens: WRITERS, shared: PRIVATE },
   'DELETE /api/trash/[id]': { scope: 'item', shared: PRIVATE },
+  'POST /api/trash/restore': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { ids: ['ALICE_TRASH'] },
+    shared: PRIVATE,
+  },
   'POST /api/trash/[id]/restore': { scope: 'item', tokens: WRITERS, shared: PRIVATE },
   'GET /api/uploads/[filename]': { scope: 'item', tokens: READERS, shared: READ },
   'GET /api/admin/users': { scope: 'admin' },
@@ -340,7 +352,13 @@ function itemUrl(route: string, f: Fixture): string {
 const bodyFor = ({ body }: Endpoint, f: Fixture): unknown =>
   body instanceof FormData
     ? body
-    : body && JSON.parse(JSON.stringify(body).replace('ALICE_BOARD', f.board));
+    : body &&
+      JSON.parse(
+        JSON.stringify(body)
+          .replace('ALICE_BOARD', f.board)
+          .replace('ALICE_ENTRY', f.entry)
+          .replace('ALICE_TRASH', f.trash),
+      );
 
 const list = (scope: Endpoint['scope']) =>
   Object.entries(ENDPOINTS)
@@ -365,6 +383,7 @@ const aliceData = () =>
       'entry_assignees',
       'comments',
       'activity',
+      'entry_versions',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 

@@ -1,5 +1,5 @@
 import { ApiError, apiRequest, CancelledError } from './api.js';
-import type { EntrySummary, UpdateEntryPayload } from './types.js';
+import type { BulkPayload, EntrySummary, UpdateEntryPayload } from './types.js';
 
 interface Question {
   message: string;
@@ -28,20 +28,37 @@ class TransferPrompt {
 export const transferPrompt = new TransferPrompt();
 
 /**
- * Changes an entry. The server refuses moves to another owner with 428 until they are confirmed,
- * so every way of moving something asks the same question.
+ * The server refuses moves to another owner with 428 until they are confirmed, so every way of
+ * moving something asks the same question.
  */
-export async function patchEntry(id: string, patch: UpdateEntryPayload): Promise<EntrySummary> {
-  const send = (body: UpdateEntryPayload) =>
-    apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
+async function sendWithTransfer<T>(send: (extra: { transferOwnership?: true }) => Promise<T>) {
   try {
-    return await send(patch);
+    return await send({});
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 428) throw err;
     if (!(await transferPrompt.ask(err.message))) throw new CancelledError('Nothing was changed');
-    return send({ ...patch, transferOwnership: true });
+    return send({ transferOwnership: true });
   }
+}
+
+/** Changes an entry. */
+export function patchEntry(id: string, patch: UpdateEntryPayload): Promise<EntrySummary> {
+  return sendWithTransfer((extra) =>
+    apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ ...patch, ...extra }),
+    }),
+  );
+}
+
+/** Does the same to several entries at once. */
+export function changeEntries(
+  payload: BulkPayload,
+): Promise<{ changed: number; trashIds?: string[] }> {
+  return sendWithTransfer((extra) =>
+    apiRequest('/api/entries/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, ...extra }),
+    }),
+  );
 }

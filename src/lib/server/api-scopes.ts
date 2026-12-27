@@ -42,6 +42,7 @@ const SCOPES: Record<string, ApiTokenScope[]> = {
   'PATCH /api/columns/[id]': WRITE,
   'DELETE /api/columns/[id]': WRITE,
   'DELETE /api/entries/[id]': WRITE,
+  'POST /api/entries/bulk': WRITE,
   'POST /api/entries/[id]/convert': WRITE,
   'POST /api/entries/[id]/comments': WRITE,
   'PATCH /api/entries/[id]/comments/[commentId]': WRITE,
@@ -54,6 +55,7 @@ const SCOPES: Record<string, ApiTokenScope[]> = {
   'PATCH /api/templates/[id]': WRITE,
   'DELETE /api/templates/[id]': WRITE,
   'POST /api/trash/[id]/restore': WRITE,
+  'POST /api/trash/restore': WRITE,
   'POST /api/uploads': WRITE,
 };
 

@@ -625,6 +625,42 @@ export const updateEntrySchema = z
     { message: 'Nothing to update' },
   );
 
+export const MAX_BULK_ENTRIES = 500;
+
+const bulkIdsSchema = z.array(z.string().min(1)).min(1).max(MAX_BULK_ENTRIES);
+
+/** One action for several entries. They are handled in the order of the list. */
+export const bulkSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('move'),
+      ids: bulkIdsSchema,
+      /** Entries go to the end of this column, or of this collection or the board's first column. */
+      columnId: z.string().min(1).optional(),
+      targetBoardId: z.string().min(1).optional(),
+      transferOwnership: z.boolean().optional(),
+    })
+    .refine((val) => (val.columnId === undefined) !== (val.targetBoardId === undefined), {
+      message: 'Choose either a column or a board',
+    }),
+  z.object({
+    action: z.literal('label'),
+    ids: bulkIdsSchema,
+    add: z.array(z.string().min(1)).max(50).default([]),
+    remove: z.array(z.string().min(1)).max(50).default([]),
+  }),
+  z.object({
+    action: z.literal('due'),
+    ids: bulkIdsSchema,
+    dueDate: dueDateSchema.nullable(),
+  }),
+  z.object({ action: z.literal('archive'), ids: bulkIdsSchema }),
+  z.object({ action: z.literal('unarchive'), ids: bulkIdsSchema }),
+  z.object({ action: z.literal('delete'), ids: bulkIdsSchema }),
+]);
+
+export const bulkRestoreSchema = z.object({ ids: bulkIdsSchema });
+
 export const commentSchema = z.object({
   body: z
     .string()
@@ -635,3 +671,4 @@ export const commentSchema = z.object({
 
 export type CreateEntryPayload = z.input<typeof createEntrySchema>;
 export type UpdateEntryPayload = z.input<typeof updateEntrySchema>;
+export type BulkPayload = z.input<typeof bulkSchema>;
