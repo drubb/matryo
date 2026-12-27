@@ -15,11 +15,11 @@ Matryo tells you when you save a link that already exists, and can remove tracki
 
 ## Organizing
 
-- Tag entries with colored labels, set a due date, and tick tasks directly in the preview. Cards show overdue dates and the progress of their tasks.
+- Tag entries with colored labels, set a due date, and tick tasks directly in the preview. Cards show overdue dates and the progress of their tasks. If an entry has more than three labels or assigned people, its card shows the first three and how many there are in addition. Its dialog lists all of them.
 - Assign entries to yourself to find them under **My work**, also without a due date. On shared boards, you can [assign other people](#working-together) as well.
 - Filter a board by text, label, due date, or assigned person.
 - Mark boards, collections, columns, cards, or links as favorites to reach them from the sidebar.
-- Archive finished entries to clear a board without losing them.
+- Archive finished entries to clear a board without losing them. **More → Archive** above the board lists them.
 - Deleted entries, columns, and boards stay in the trash for 30 days. You can undo a deletion right away from the notification.
 
 ## Search
@@ -98,7 +98,7 @@ Matryo reminds you of due dates with an item in your inbox, for entries that are
 
 ### Push messages
 
-Phones and computers can show new items of the inbox as a message, also while Matryo is closed. This is off until you turn it on for a device: open Matryo there, go to **Settings → Push messages**, choose **Turn on**, and allow messages when the browser asks. The first message confirms that it works.
+Phones and computers can show new items of the inbox as a message, also while Matryo is closed. This is off until you turn it on for a device: open Matryo there, go to **Settings → Notifications**, choose **Turn on**, and allow messages when the browser asks. The first message confirms that it works.
 
 - **Android and computers:** This works in the browser and in the [installed app](#installing-the-app).
 - **iPhone and iPad:** Install the app first (iOS 16.4 or later), and turn messages on there. They do not work in Safari itself.
@@ -153,11 +153,11 @@ Screen readers announce each step of a move.
 | `Ctrl`/`Cmd` + `]` or `[` | In the Markdown editor: indent or outdent                                 |
 | `Ctrl`/`Cmd` + `Enter`    | In a comment: send it                                                     |
 
-Single keys do nothing while you are typing or while a dialog is open. If they get in your way, for example with speech input, turn them off under **Settings > Keyboard**.
+Single keys do nothing while you are typing or while a dialog is open. If they get in your way, for example with speech input, turn them off under **Settings → Appearance → Shortcuts**.
 
 ## Templates
 
-Save the columns of a board, with their names and order, as a template. You can use it for new boards and when you turn a collection into a board.
+With **More → Save as template** above a board, you save its columns, with their names and order, as a template. You can use it for new boards and when you turn a collection into a board.
 
 If you tick **Include the entries on this board**, new boards also start with its cards, links, collections, and boards. That suits work that repeats, such as the checklist for a new project. All tasks are open again. Due dates and everything that a [duplicate](#duplicating) leaves out are missing. A collection that becomes a board only gets the columns. To change a template, save the board again and delete the old one.
 
@@ -188,13 +188,23 @@ This is how people work together on a shared board:
 - Everyone with access to a board can be assigned to the cards, links, and boards in it. An assignment ends when the person loses access.
 - Editors and the owner can comment on cards and links, and viewers can read along. Authors can change and delete their comments, and the owner of the board can delete all of them.
 - Everyone with access, including viewers, can vote for cards and links with the thumb on a card or in its dialog, for example to choose from a list of ideas. Each person has one vote for each entry and can take it back. Cards show how many votes they have, the dialog shows who they are from, and the board can be [sorted](#sorting) by them. A vote ends when the person loses access.
-- **Activity** lists who added, changed, moved, archived, deleted, or commented on something, for 90 days. It starts when a board is shared, and new members only see what happened since they joined.
+- **More → Activity** above the board lists who added, changed, moved, archived, deleted, or commented on something, for 90 days. It starts when a board is shared, and new members only see what happened since they joined.
 
 The [inbox](#inbox) tells you what concerns you.
 
 ## Appearance
 
-In the settings, choose between small, medium, and large text and between minimal, standard, and detailed cards. The theme can be light, dark, or follow your system.
+Under **Settings → Appearance**, choose the size of the text and how much the cards on a board show. Changes are saved right away.
+
+| Card layout | Shows                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Minimal     | The title and small details such as the due date. Labels are colored dots, and links have no image. Videos do not play on the board |
+| Standard    | Also two lines of the text, and images                                                                                              |
+| Detailed    | Titles with up to two lines, and four lines of the text                                                                             |
+
+On phones and tablets, minimal cards only have the button that opens the entry. To mark a card as a favorite there, use another layout.
+
+The theme can be light, dark, or follow your system. You find it at the top of every page.
 
 ## Installing the app
 
@@ -221,7 +231,7 @@ This opens Safari, so you have to be signed in there. The page also works as a b
 
 ## Export and import
 
-Under **Settings → Data & Backup**, you can save your boards as a ZIP file, including images and [attached files](#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
+Under **Settings → Data & backup**, you can save your boards as a ZIP file, including images and [attached files](#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
 
 - The ZIP file contains the data in `matryo.json`, and images and files in folders, so you can also open them without Matryo.
 - An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes.
@@ -231,7 +241,7 @@ Under **Settings → Data & Backup**, you can save your boards as a ZIP file, in
 
 ### From Trello or your browser
 
-**Settings → Data & Backup → Import from Trello or bookmarks** adds content from other apps as a new board or collection in the first column of Home. Nothing else changes, and deleting the new board takes it all back.
+**Settings → Data & backup → Import from Trello or bookmarks** adds content from other apps as a new board or collection in the first column of Home. Nothing else changes, and deleting the new board takes it all back.
 
 - **Trello:** Open the menu of the board and choose **Print, export, and share → Export as JSON**. Every member of a board can do that.
 - **Bookmarks:** Export them in the bookmark manager of your browser. Chrome, Edge, Firefox, and Safari all save the same kind of HTML file.

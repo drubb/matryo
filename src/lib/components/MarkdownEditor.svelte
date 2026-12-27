@@ -36,7 +36,10 @@
 
   const PREVIEW_DEBOUNCE_MS = 200;
 
-  let mode = $state<'write' | 'split' | 'preview'>('split');
+  // Existing text is there to be read first
+  let mode = $state<'write' | 'split' | 'preview'>(
+    untrack(() => value.trim()) ? 'preview' : 'split',
+  );
   let fullscreen = $state(false);
   let fullscreenBtnEl = $state<HTMLButtonElement | null>(null);
   let previewSource = $state('');
@@ -88,7 +91,7 @@
   });
 
   onMount(() => {
-    if (window.innerWidth < 768) {
+    if (mode === 'split' && window.innerWidth < 768) {
       mode = 'write';
     }
   });
@@ -310,14 +313,13 @@
   <div
     class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-muted)]/60 px-2.5 py-1.5"
   >
-    <div class="flex flex-wrap items-center gap-0.5">
+    <div class="flex flex-wrap items-center gap-0.5 {mode === 'preview' ? 'hidden' : ''}">
       <button
         type="button"
         title="Heading"
         aria-label="Insert heading"
         onclick={() => insertAround('## ', '', 'Heading')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Heading2 class="h-3.5 w-3.5" />
       </button>
@@ -326,8 +328,7 @@
         title="Bold"
         aria-label="Bold"
         onclick={() => insertAround('**', '**', 'bold')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Bold class="h-3.5 w-3.5" />
       </button>
@@ -336,8 +337,7 @@
         title="Italic"
         aria-label="Italic"
         onclick={() => insertAround('*', '*', 'italic')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Italic class="h-3.5 w-3.5" />
       </button>
@@ -346,8 +346,7 @@
         title="Inline code"
         aria-label="Inline code"
         onclick={() => insertAround('`', '`', 'code')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Code class="h-3.5 w-3.5" />
       </button>
@@ -358,8 +357,7 @@
           bind:value={selectedLang}
           aria-label="Code block language"
           title="Code block language"
-          disabled={mode === 'preview'}
-          class="h-7 cursor-pointer bg-transparent px-1.5 font-mono text-xs text-[var(--text-secondary)] focus:outline-none disabled:opacity-40"
+          class="h-7 cursor-pointer bg-transparent px-1.5 font-mono text-xs text-[var(--text-secondary)] focus:outline-none"
         >
           {#each CODE_LANGUAGES as lang (lang)}
             <option value={lang}>{lang}</option>
@@ -370,8 +368,7 @@
           title="Wrap selection in code block (or unwrap if already inside one)"
           aria-label="Wrap or unwrap code block"
           onclick={() => toggleCodeBlock(selectedLang)}
-          disabled={mode === 'preview'}
-          class="inline-flex h-7 cursor-pointer items-center gap-1 border-l border-[var(--border)] px-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          class="inline-flex h-7 cursor-pointer items-center gap-1 border-l border-[var(--border)] px-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
         >
           <FileCode2 class="h-3.5 w-3.5" />
           <span class="hidden sm:inline">Fence</span>
@@ -382,8 +379,7 @@
         title="Mermaid diagram"
         aria-label="Insert Mermaid diagram"
         onclick={() => insertAtCursor('\n```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```\n')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Workflow class="h-3.5 w-3.5" />
       </button>
@@ -392,8 +388,7 @@
         title="Quote"
         aria-label="Insert quote"
         onclick={() => insertAround('> ', '', 'Quote')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Quote class="h-3.5 w-3.5" />
       </button>
@@ -402,8 +397,7 @@
         title="List"
         aria-label="Insert list"
         onclick={() => insertAround('- ', '', 'List item')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <List class="h-3.5 w-3.5" />
       </button>
@@ -412,8 +406,7 @@
         title="Link"
         aria-label="Insert link"
         onclick={() => insertAround('[', '](https://)', 'link text')}
-        disabled={mode === 'preview'}
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       >
         <Link2 class="h-3.5 w-3.5" />
       </button>
@@ -422,7 +415,7 @@
         title="Upload image (or paste directly)"
         aria-label="Upload image"
         onclick={() => fileInputEl?.click()}
-        disabled={mode === 'preview' || uploading}
+        disabled={uploading}
         class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] disabled:opacity-40"
       >
         {#if uploading}
@@ -441,7 +434,7 @@
       />
     </div>
 
-    <div class="flex items-center gap-1.5">
+    <div class="flex max-w-full flex-wrap items-center gap-1.5">
       <div
         class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-0.5"
         role="group"
@@ -465,7 +458,7 @@
           onclick={() => (mode = 'split')}
           aria-pressed={mode === 'split'}
           title="Split write and preview mode"
-          class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
+          class="inline-flex max-md:hidden cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors {mode ===
           'split'
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
@@ -519,35 +512,40 @@
 
   <!-- Editor & Live Preview Panes -->
   <div
-    class="grid {fullscreen ? 'min-h-0 flex-1' : 'min-h-[22rem]'} {mode === 'split'
+    class="grid {fullscreen
+      ? 'min-h-0 flex-1'
+      : mode === 'preview'
+        ? ''
+        : 'min-h-[22rem]'} {mode === 'split'
       ? `grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[var(--border)]${fullscreen ? ' grid-rows-2 md:grid-rows-1' : ''}`
       : 'grid-cols-1'}"
   >
-    {#if mode !== 'preview'}
-      <textarea
-        {id}
-        bind:this={textareaEl}
-        bind:value
-        maxlength="50000"
-        {placeholder}
-        onkeydown={handleKeyDown}
-        onpaste={handlePaste}
-        ondragover={(e) => {
-          if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
-        }}
-        ondrop={handleDrop}
-        class="kanban-scroll w-full min-w-0 bg-[var(--bg-app)] font-mono text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none {fullscreen
-          ? 'h-full min-h-0 resize-none p-5'
-          : 'min-h-[22rem] max-h-[55vh] resize-y p-3.5'} {mode === 'split'
-          ? 'border-b border-[var(--border)] md:border-b-0'
+    <!-- Hidden instead of removed, so undo still works after a look at the preview -->
+    <textarea
+      {id}
+      bind:this={textareaEl}
+      bind:value
+      maxlength="50000"
+      {placeholder}
+      onkeydown={handleKeyDown}
+      onpaste={handlePaste}
+      ondragover={(e) => {
+        if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+      }}
+      ondrop={handleDrop}
+      class="kanban-scroll w-full min-w-0 bg-[var(--bg-app)] font-mono text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none {fullscreen
+        ? 'h-full min-h-0 resize-none p-5'
+        : 'min-h-[22rem] max-h-[55vh] resize-y p-3.5'} {mode === 'split'
+        ? 'border-b border-[var(--border)] md:border-b-0'
+        : mode === 'preview'
+          ? 'hidden'
           : ''}"></textarea>
-    {/if}
 
     {#if mode !== 'write'}
       <div
         class="kanban-scroll isolate min-w-0 overflow-y-auto bg-[var(--bg-surface)] {fullscreen
           ? 'h-full min-h-0 p-6'
-          : 'min-h-[22rem] max-h-[55vh] p-4'}"
+          : `${mode === 'preview' ? 'min-h-24' : 'min-h-[22rem]'} max-h-[55vh] p-4`}"
       >
         <MarkdownPreview source={previewSource} onToggleTask={toggleTask} />
       </div>

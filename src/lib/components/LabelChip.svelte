@@ -17,6 +17,7 @@
 </script>
 
 <span
+  title={label.name}
   class="label-chip inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs font-medium"
   data-color={label.color}
   data-checked={checked || undefined}
@@ -26,6 +27,6 @@
   {:else}
     <span class="label-dot h-2 w-2 shrink-0 rounded-full" aria-hidden="true"></span>
   {/if}
-  <span class="truncate">{label.name}</span>
+  <span class="label-name truncate">{label.name}</span>
   {@render children?.()}
 </span>

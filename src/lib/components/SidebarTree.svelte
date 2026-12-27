@@ -305,7 +305,7 @@
                 <Columns3 class="h-3.5 w-3.5 opacity-80" />
               </span>
             {/if}
-            <span class="truncate">{node.title}</span>
+            <span class="truncate" title={node.title}>{node.title}</span>
             {#if depth === 0 && node.owner}
               <span
                 class="ml-auto max-w-24 shrink-0 truncate text-xs font-normal text-[var(--text-muted)]"
@@ -438,7 +438,7 @@
                     <span class="inline-flex shrink-0" title="Column">
                       <Layers class="h-3 w-3 opacity-70" />
                     </span>
-                    <span class="truncate font-medium">{col.title}</span>
+                    <span class="truncate font-medium" title={col.title}>{col.title}</span>
                   </a>
 
                   {#if !forceExpand && node.access !== 'viewer' && onToggleKeyboardDragColumn}

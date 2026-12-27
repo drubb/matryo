@@ -232,6 +232,7 @@
 
       {#if readOnly}
         <h2
+          title={column.title}
           class="min-w-0 flex-1 truncate px-1 py-0.5 text-sm font-semibold text-[var(--text-primary)]"
         >
           {column.title}
@@ -257,7 +258,7 @@
         <button
           type="button"
           onclick={startRename}
-          title="Click to rename column"
+          title={`${column.title}\nClick to rename`}
           class="min-w-0 flex-1 cursor-pointer truncate rounded-md px-1 py-0.5 text-left text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
         >
           {column.title}

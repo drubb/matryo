@@ -4,6 +4,7 @@
     ArrowUpDown,
     BookmarkPlus,
     Columns3,
+    Ellipsis,
     History,
     LayoutGrid,
     ListChecks,
@@ -15,6 +16,7 @@
   import { SORT_ORDERS, type BoardSort } from '#lib/board-sort.svelte.js';
   import { personName } from '#lib/people.js';
   import type { BoardAccess, BoardDetail, Label, Person } from '#lib/types.js';
+  import Dropdown from './Dropdown.svelte';
   import EntryMeta from './EntryMeta.svelte';
 
   let {
@@ -67,12 +69,58 @@
     SORT_ORDERS.filter(({ value }) => value !== 'votes' || isShared || sort.order === 'votes'),
   );
   let isCollection = $derived(board.type === 'collection');
-  let convertLabel = $derived(
-    isCollection ? 'Convert collection to board' : 'Convert board to collection',
-  );
+  /** What is needed less often. */
+  let moreActions = $derived.by(() => {
+    const actions: Array<{
+      icon: typeof ListFilter;
+      text: string;
+      label: string;
+      run: () => void;
+    }> = [];
+    if (archivedCount > 0) {
+      actions.push({
+        icon: Archive,
+        text: `Archive (${archivedCount})`,
+        label: `Show ${archivedCount} archived ${archivedCount === 1 ? 'entry' : 'entries'}`,
+        run: onShowArchive,
+      });
+    }
+    if (isShared) {
+      actions.push({
+        icon: History,
+        text: 'Activity',
+        label: 'Show what happened on this board',
+        run: onShowActivity,
+      });
+    }
+    if (board.id !== 'root' && access !== 'viewer') {
+      actions.push({
+        icon: isCollection ? Columns3 : LayoutGrid,
+        text: isCollection ? 'Convert to board' : 'Convert to collection',
+        label: isCollection ? 'Convert collection to board' : 'Convert board to collection',
+        run: onConvert,
+      });
+    }
+    if (!isCollection) {
+      actions.push({
+        icon: BookmarkPlus,
+        text: 'Save as template',
+        label: 'Save board as template',
+        run: onSaveTemplate,
+      });
+    }
+    return actions;
+  });
   let favoriteLabel = $derived(
     board.isFavorite ? `Remove ${board.title} from favorites` : `Add ${board.title} to favorites`,
   );
+
+  const buttonClass = (pressed = false) => [
+    'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)]',
+    pressed
+      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+      : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]',
+  ];
 </script>
 
 {#snippet action(
@@ -88,12 +136,10 @@
     title={label}
     aria-label={label}
     aria-pressed={pressed}
-    class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] {pressed
-      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-      : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'}"
+    class={buttonClass(pressed)}
   >
     <ButtonIcon class="h-3.5 w-3.5" aria-hidden="true" />
-    <span class="hidden @2xl:inline">{text}</span>
+    <span class="hidden @lg:inline">{text}</span>
   </button>
 {/snippet}
 
@@ -110,7 +156,10 @@
           <LayoutGrid class="h-5 w-5 text-[var(--accent)]" />
         </span>
       {/if}
-      <h1 class="truncate text-xl font-bold tracking-tight text-[var(--text-primary)]">
+      <h1
+        title={board.title}
+        class="truncate text-xl font-bold tracking-tight text-[var(--text-primary)]"
+      >
         {board.title}
       </h1>
       <button
@@ -156,18 +205,21 @@
       onToggleFilter,
       filterOpen || filterActive,
     )}
-    <!-- Always shows the order, so nobody wonders why entries are not where they were put. -->
+    <!-- Always shows another order than the manual one, so nobody wonders why entries are not
+         where they were put. Without enough space, the manual order is only an icon. -->
     <label
       title="Sort entries"
-      class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border py-1.5 pl-2.5 text-xs font-medium transition-colors focus-within:outline-2 focus-within:outline-[var(--accent)] hover:border-[var(--accent)] {sort.active
+      class="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border py-1.5 pl-2.5 text-xs font-medium transition-colors focus-within:outline-2 focus-within:outline-[var(--accent)] hover:border-[var(--accent)] {sort.active
         ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-        : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'}"
+        : 'border-[var(--border)] bg-[var(--bg-surface)] pr-2.5 text-[var(--text-secondary)] @lg:pr-0'}"
     >
       <ArrowUpDown class="h-3.5 w-3.5" />
       <select
         bind:value={sort.order}
         aria-label="Sort entries"
-        class="cursor-pointer bg-transparent pr-1.5 focus:outline-none"
+        class="cursor-pointer bg-transparent pr-1.5 focus:outline-none {sort.active
+          ? ''
+          : 'absolute inset-0 w-full opacity-0 @lg:static @lg:w-auto @lg:opacity-100'}"
       >
         {#each sortOrders as { value, label } (value)}
           <option {value} class="bg-[var(--bg-surface)] text-[var(--text-primary)]">{label}</option>
@@ -177,14 +229,6 @@
     {#if access !== 'viewer'}
       {@render action(ListChecks, 'Select', 'Select entries', onToggleSelection, isSelecting)}
     {/if}
-    {#if archivedCount > 0}
-      {@render action(
-        Archive,
-        `Archive (${archivedCount})`,
-        `Show ${archivedCount} archived ${archivedCount === 1 ? 'entry' : 'entries'}`,
-        onShowArchive,
-      )}
-    {/if}
     {#if board.id !== 'root'}
       {@render action(
         Users,
@@ -193,19 +237,33 @@
         onShare,
       )}
     {/if}
-    {#if isShared}
-      {@render action(History, 'Activity', 'Show what happened on this board', onShowActivity)}
-    {/if}
-    {#if board.id !== 'root' && access !== 'viewer'}
-      {@render action(
-        isCollection ? Columns3 : LayoutGrid,
-        isCollection ? 'Convert to board' : 'Convert to collection',
-        convertLabel,
-        onConvert,
-      )}
-    {/if}
-    {#if !isCollection}
-      {@render action(BookmarkPlus, 'Save as template', 'Save board as template', onSaveTemplate)}
+    {#if moreActions.length > 0}
+      <Dropdown label="More actions" align="end" class={buttonClass(false)}>
+        {#snippet button()}
+          <Ellipsis class="h-3.5 w-3.5" />
+          <span class="hidden @lg:inline">More</span>
+        {/snippet}
+        {#snippet children(close)}
+          <ul class="min-w-48">
+            {#each moreActions as { icon: ActionIcon, text, label, run } (text)}
+              <li>
+                <button
+                  type="button"
+                  title={label}
+                  onclick={() => {
+                    close();
+                    run();
+                  }}
+                  class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <ActionIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {text}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/snippet}
+      </Dropdown>
     {/if}
   </div>
 </div>

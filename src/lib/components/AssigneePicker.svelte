@@ -37,12 +37,12 @@
   }
 </script>
 
-<fieldset>
+<fieldset class="min-w-0">
   <legend class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">Assigned to</legend>
   <div class="kanban-scroll flex max-h-32 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto p-0.5">
     {#each people as person (person.id)}
       <label
-        title={person.username}
+        title={person.displayName ? `${person.displayName} (${person.username})` : person.username}
         class="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-sm text-[var(--text-primary)]"
       >
         <input

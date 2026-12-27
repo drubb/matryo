@@ -36,10 +36,10 @@ export function shortcutFor(
   return SINGLE_KEYS[e.key.toLowerCase()] ?? null;
 }
 
-/** Reads a shortcut from a key event, unless a dialog is open that it would reach around. */
+/** Reads a shortcut from a key event, unless a dialog or menu is open that it would reach around. */
 export function readShortcut(e: KeyboardEvent, singleKeys: boolean): Shortcut | null {
   const target = e.target instanceof Element ? e.target : null;
   const isTyping = target?.closest('input, textarea, select, [contenteditable]') != null;
   const shortcut = shortcutFor(e, { singleKeys, isTyping });
-  return shortcut && !document.querySelector('dialog[open]') ? shortcut : null;
+  return shortcut && !document.querySelector('dialog[open], :popover-open') ? shortcut : null;
 }

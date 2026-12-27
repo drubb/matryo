@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Check, Copy, KeyRound, Trash2 } from '@lucide/svelte';
+  import { Check, Copy, Trash2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { toIsoDate } from '#lib/due-date.js';
   import { formatDay } from '#lib/time.js';
   import type { ApiToken, ApiTokenScope } from '#lib/types.js';
 
-  let { tokens = $bindable(), hasOtherUsers }: { tokens: ApiToken[]; hasOtherUsers: boolean } =
-    $props();
+  let { hasOtherUsers }: { hasOtherUsers: boolean } = $props();
 
   const SCOPES: Array<{ value: ApiTokenScope; label: string; hint: string }> = [
     {
@@ -33,6 +32,7 @@
   ];
   const today = toIsoDate(new Date());
 
+  let tokens = $state.raw<ApiToken[]>([]);
   let name = $state('');
   let scope = $state<ApiTokenScope>('extension');
   let expiryDate = $state('');
@@ -44,7 +44,7 @@
   let copied = $state(false);
   let revoking = $state<string | null>(null);
 
-  // Tokens can also be revoked by changing the password in the form above.
+  // Gone once the token is revoked, and after leaving the page.
   let shownToken = $derived(tokens.some((t) => t.id === created?.id) ? created : null);
   let isCalendar = $derived(shownToken?.scope === 'calendar');
   /** What to copy, which is the address for calendars. */
@@ -129,14 +129,9 @@
     'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]';
 </script>
 
-<section class="space-y-3 border-t border-[var(--border)] pt-5">
+<section class="space-y-3">
   <div>
-    <h2 class="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-      <span class="inline-flex shrink-0 text-[var(--accent)]" title="API tokens">
-        <KeyRound class="h-4 w-4" aria-hidden="true" />
-      </span>
-      API tokens
-    </h2>
+    <h2 class="text-sm font-semibold text-[var(--text-primary)]">API tokens</h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
       The browser extension, scripts, AI assistants, and calendar apps use a token instead of your
       password. Create one for each, so you can revoke it without affecting the others.

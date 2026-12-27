@@ -4,7 +4,7 @@ The commands on this page use a container named `matryo` with the volume `matryo
 
 ## Accounts
 
-The first account is an admin. Under **Users** in the sidebar, admins can invite people, change roles, create password reset links, and disable or delete accounts. At least one active admin always remains.
+The first account is an admin. Under **Settings → Users**, admins can invite people, change roles, create password reset links, and disable or delete accounts. At least one active admin always remains.
 
 Matryo does not send email. Invite and reset links are shown once, and you pass them on yourself. Each link works a single time. Invites expire after 7 days and reset links after 24 hours. A new reset link replaces the earlier one.
 
@@ -65,7 +65,7 @@ docker cp matryo:/app/data/backups ./matryo-backups
 
 Even without scheduled backups, Matryo saves copies of the database: before a schema migration (`matryo.db.bak-v…` next to the database) and before an import (`backups/pre-import-….db`, the newest five are kept).
 
-Users can export their own boards as a ZIP file under **Settings → Data & Backup**. See [Export and import](user-guide.md#export-and-import) for what that covers.
+Users can export their own boards as a ZIP file under **Settings → Data & backup**. See [Export and import](user-guide.md#export-and-import) for what that covers.
 
 ### Restore
 
@@ -97,7 +97,7 @@ Without Docker, stop Matryo, delete `matryo.db-wal` and `matryo.db-shm`, copy `m
 
 ## Upgrading
 
-The version you are running is shown at the bottom of the settings.
+The version you are running is shown in the settings, below the list of sections.
 
 Create a backup and read the [release notes](https://github.com/drubb/matryo/releases), then replace the container. The data stays in the volume.
 

@@ -7,11 +7,8 @@
 
   let {
     onImported,
-    onOpenBoard,
   }: {
     onImported: () => Promise<void> | void;
-    /** Called before the page changes to the new board. */
-    onOpenBoard: () => void;
   } = $props();
 
   let inputEl = $state<HTMLInputElement | null>(null);
@@ -148,7 +145,6 @@
         : ''}.
       <a
         href={boardHref(done.boardId)}
-        onclick={onOpenBoard}
         class="font-semibold text-[var(--accent)] underline underline-offset-2"
       >
         Open “{done.title}”

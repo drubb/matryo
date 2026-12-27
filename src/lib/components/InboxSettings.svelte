@@ -69,8 +69,8 @@
   }
 </script>
 
-<section class="space-y-3 border-t border-[var(--border)] pt-5">
-  <fieldset>
+<section class="space-y-3 border-t border-[var(--border)] pt-5 first:border-t-0 first:pt-0">
+  <fieldset class="min-w-0">
     <legend class="text-sm font-semibold text-[var(--text-primary)]">Inbox</legend>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
       Choose what appears in your inbox. Changes are saved right away.

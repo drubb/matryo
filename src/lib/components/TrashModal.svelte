@@ -69,8 +69,10 @@
             class="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2"
           >
             <EntryTypeIcon type={item.type} />
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-medium text-[var(--text-primary)]">{item.title}</p>
+            <div class="min-w-0 flex-1 basis-32">
+              <p class="truncate text-sm font-medium text-[var(--text-primary)]" title={item.title}>
+                {item.title}
+              </p>
               <p class="truncate text-xs text-[var(--text-muted)]" title={item.location}>
                 {formatDeleted(item.deletedAt)}{item.deletedBy ? ` by ${item.deletedBy}` : ''} · {item.location}
                 {#if item.itemCount > 0}

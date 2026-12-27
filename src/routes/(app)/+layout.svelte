@@ -11,6 +11,7 @@
   import { applyFontSize } from '#lib/font-size.js';
   import { liveUpdates } from '#lib/live.js';
   import { forgetPush, resumePush } from '#lib/push.js';
+  import { saveSettings } from '#lib/settings-api.js';
   import { readShortcut } from '#lib/shortcuts.js';
   import { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import { filterBoardTree } from '#lib/sidebar-filter.js';
@@ -29,14 +30,12 @@
   import LabelsModal from '#lib/components/LabelsModal.svelte';
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
   import SearchModal from '#lib/components/SearchModal.svelte';
-  import SettingsModal from '#lib/components/SettingsModal.svelte';
   import ShortcutsModal from '#lib/components/ShortcutsModal.svelte';
   import SidebarContent, { type SidebarPanel } from '#lib/components/SidebarContent.svelte';
   import TemplatesModal from '#lib/components/TemplatesModal.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import Toast from '#lib/components/Toast.svelte';
   import TrashModal from '#lib/components/TrashModal.svelte';
-  import UsersModal from '#lib/components/UsersModal.svelte';
 
   type AppLayoutData = {
     liveVersion: string;
@@ -84,6 +83,7 @@
   /** Items in the inbox, which can change while the rest of the page stays as it is. */
   let unread = $derived(data.unreadCount);
   let isInbox = $derived(page.route.id === '/(app)/inbox');
+  let isSettings = $derived(page.route.id?.startsWith('/(app)/settings') ?? false);
 
   async function countUnread() {
     try {
@@ -228,15 +228,6 @@
     }
   }
 
-  async function saveSettings(payload: Partial<AppSettings>) {
-    await apiRequest<AppSettings>('/api/settings', {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-    toasts.show('Settings saved', 'success');
-    await invalidateAll();
-  }
-
   /** A dialog reports that it closed only after another one may have been opened instead. */
   function closePanel(panel: SidebarPanel) {
     if (openPanel === panel) openPanel = null;
@@ -279,13 +270,13 @@
     {searching}
     {activeBoardId}
     isMyWork={page.route.id === '/(app)/my-work'}
+    {isSettings}
     {ancestorIds}
     counts={{
       labels: data.labels.length,
       templates: data.templates.length,
       trash: data.trashCount,
     }}
-    showUsers={data.user.role === 'admin'}
     {drag}
     onUnfavorite={unfavorite}
     onOpenPanel={(panel) => (openPanel = panel)}
@@ -409,15 +400,17 @@
           {/if}
         </a>
         <ThemeToggle />
-        <button
-          type="button"
-          onclick={() => (openPanel = 'settings')}
+        <a
+          href="/settings"
           title="Open settings"
           aria-label={`Open settings (${data.user.username})`}
-          class="hidden h-8 cursor-pointer items-center rounded-lg bg-[var(--bg-muted)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:inline-flex"
+          aria-current={isSettings ? 'page' : undefined}
+          class="hidden h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:inline-flex {isSettings
+            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'}"
         >
           <span class="max-w-40 truncate">{data.user.displayName || data.user.username}</span>
-        </button>
+        </a>
         <button
           type="button"
           onclick={logout}
@@ -471,34 +464,6 @@
   onShare={shareTemplate}
   onDelete={deleteTemplate}
   onClose={() => closePanel('templates')}
-/>
-
-{#if data.user.role === 'admin'}
-  <UsersModal
-    open={openPanel === 'users'}
-    currentUsername={data.user.username}
-    onClose={() => closePanel('users')}
-  />
-{/if}
-
-<SettingsModal
-  open={openPanel === 'settings'}
-  settings={data.settings}
-  userId={data.user.id}
-  username={data.user.username}
-  displayName={data.user.displayName}
-  sharedBoardCount={data.sharedBoardCount}
-  sharedTemplateCount={data.templates.filter((t) => t.isShared && !t.owner).length}
-  hasOtherUsers={data.hasOtherUsers}
-  version={data.version}
-  onSave={saveSettings}
-  onAccountUpdated={async () => {
-    toasts.show('Account updated', 'success');
-    await invalidateAll();
-  }}
-  onImported={() => invalidateAll()}
-  onShowShortcuts={() => (openPanel = 'shortcuts')}
-  onClose={() => closePanel('settings')}
 />
 
 <ShortcutsModal

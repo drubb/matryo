@@ -116,6 +116,8 @@
   let isArchived = $derived(Boolean(entry?.archivedAt));
   let isContainer = $derived(entry?.type === 'board' || entry?.type === 'collection');
   let showComments = $derived(!isContainer);
+  /** Cards have the space for their details next to the text. */
+  let isWide = $derived(entry?.type === 'card');
 
   const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -256,6 +258,7 @@
       }
     } else {
       wasOpen = false;
+      base = null;
       confirmingDiscard = false;
       if (el.open) {
         el.close();
@@ -545,7 +548,7 @@
   onkeydown={handleDialogKeyDown}
   oncancel={handleDialogCancel}
   onclose={handleDialogClose}
-  class={entry?.type === 'card' ? 'dialog-wide' : ''}
+  class={isWide ? 'dialog-wide' : ''}
   {...{ closedby: 'closerequest' } as Record<string, string>}
 >
   {#if entry}
@@ -616,117 +619,131 @@
       </div>
 
       <div
-        class="kanban-scroll max-h-[min(var(--safe-height)*0.7,var(--safe-height)-12.5rem)] space-y-4 overflow-y-auto px-6 py-5"
+        class={[
+          'kanban-scroll max-h-[min(var(--safe-height)*0.7,var(--safe-height)-12.5rem)] space-y-4 overflow-y-auto px-6 py-5',
+          isWide &&
+            'lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:gap-y-4 lg:space-y-0',
+        ]}
       >
-        {#if entry.type === 'link'}
-          <div>
-            <label
-              for="entry-url"
-              class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              URL
-            </label>
-            <div class="flex items-center gap-2">
-              <input
-                id="entry-url"
-                type="url"
-                bind:value={linkUrl}
-                oninput={handleLinkUrlInput}
-                required
-                placeholder="https://…"
-                class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
-              />
-              <button
-                type="button"
-                onclick={refreshPreview}
-                disabled={fetching || !linkUrl.trim()}
-                title="Refresh metadata (fills empty fields without overwriting your text)"
-                class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
+        <div class="min-w-0 space-y-4">
+          {#if entry.type === 'link'}
+            <div>
+              <label
+                for="entry-url"
+                class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
               >
-                {#if fetching}
-                  <LoaderCircle class="h-3.5 w-3.5 animate-spin" />
-                {:else}
-                  <RefreshCw class="h-3.5 w-3.5" />
-                {/if}
-                Refresh
-              </button>
-            </div>
-            {#if pendingPreviewText}
-              <div
-                role="status"
-                class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]"
-              >
-                <span>Metadata refreshed. Your existing title and description were kept.</span>
+                URL
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  id="entry-url"
+                  type="url"
+                  bind:value={linkUrl}
+                  oninput={handleLinkUrlInput}
+                  required
+                  placeholder="https://…"
+                  class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+                />
                 <button
                   type="button"
-                  onclick={applyPendingPreviewText}
-                  class="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
+                  onclick={refreshPreview}
+                  disabled={fetching || !linkUrl.trim()}
+                  title="Refresh metadata (fills empty fields without overwriting your text)"
+                  class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
                 >
-                  Apply fetched text
+                  {#if fetching}
+                    <LoaderCircle class="h-3.5 w-3.5 animate-spin" />
+                  {:else}
+                    <RefreshCw class="h-3.5 w-3.5" />
+                  {/if}
+                  Refresh
                 </button>
               </div>
-            {/if}
-          </div>
+              {#if pendingPreviewText}
+                <div
+                  role="status"
+                  class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]"
+                >
+                  <span>Metadata refreshed. Your existing title and description were kept.</span>
+                  <button
+                    type="button"
+                    onclick={applyPendingPreviewText}
+                    class="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    Apply fetched text
+                  </button>
+                </div>
+              {/if}
+            </div>
 
-          <div
-            class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
-          >
-            {#if previewImage && previewImage !== brokenImage}
-              <img
-                src={previewImage}
-                alt={title}
-                class="h-full w-full object-cover"
-                {@attach onImageError(() => (brokenImage = previewImage))}
-              />
-            {:else}
-              <LinkFallbackPreview url={linkUrl} {siteName} />
-            {/if}
-          </div>
-        {/if}
-
-        <div>
-          <label
-            for="entry-title"
-            class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-          >
-            Title
-          </label>
-          <input
-            id="entry-title"
-            name="title"
-            type="text"
-            bind:value={title}
-            required
-            maxlength="200"
-            autofocus
-            placeholder={entry.type === 'board' ? 'Board title' : 'Title'}
-            class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
-          />
-        </div>
-
-        <div>
-          <label
-            for="entry-description"
-            class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-          >
-            {entry.type === 'card' ? 'Description (Markdown)' : 'Description'}
-          </label>
-          {#if entry.type === 'card'}
-            <MarkdownEditor id="entry-description" bind:value={description} bind:uploading />
-          {:else}
-            <textarea
-              id="entry-description"
-              name="description"
-              rows="4"
-              bind:value={description}
-              maxlength="10000"
-              placeholder="Add details or notes..."
-              class="w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
-            ></textarea>
+            <div
+              class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
+            >
+              {#if previewImage && previewImage !== brokenImage}
+                <img
+                  src={previewImage}
+                  alt={title}
+                  class="h-full w-full object-cover"
+                  {@attach onImageError(() => (brokenImage = previewImage))}
+                />
+              {:else}
+                <LinkFallbackPreview url={linkUrl} {siteName} />
+              {/if}
+            </div>
           {/if}
-        </div>
 
-        <div class="space-y-4">
+          <div>
+            <label
+              for="entry-title"
+              class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Title
+            </label>
+            <input
+              id="entry-title"
+              name="title"
+              type="text"
+              bind:value={title}
+              required
+              maxlength="200"
+              autofocus
+              placeholder={entry.type === 'board' ? 'Board title' : 'Title'}
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+            />
+          </div>
+
+          <div>
+            <label
+              for="entry-description"
+              class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              {entry.type === 'card' ? 'Description (Markdown)' : 'Description'}
+            </label>
+            {#if entry.type === 'card'}
+              <!-- Not before the text is there, which decides between reading and writing -->
+              {#if base}
+                <MarkdownEditor id="entry-description" bind:value={description} bind:uploading />
+              {/if}
+            {:else}
+              <textarea
+                id="entry-description"
+                name="description"
+                rows="4"
+                bind:value={description}
+                maxlength="10000"
+                placeholder="Add details or notes..."
+                class="w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+              ></textarea>
+            {/if}
+          </div>
+        </div>
+        <div
+          class={[
+            'min-w-0 space-y-4',
+            isWide &&
+              'lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-[var(--border)] lg:pl-6',
+          ]}
+        >
           <div>
             <label
               for="entry-due-date"
@@ -754,131 +771,137 @@
               bind:selected={assigneeIds}
             />
           {/if}
-        </div>
 
-        {#if !isRoot && !entry.archivedAt && entry.id !== currentBoardId && moveTargets.length > 0 && (moveTargets.length > 1 || localColumns.length > 1 || (currentColumnId && (localColumns.find((c) => c.id === currentColumnId)?.itemCount ?? 0) > 1))}
-          <div
-            class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/30 p-3"
-          >
-            <div>
-              <label
-                for="entry-location"
-                class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Board location
-              </label>
-              <select
-                id="entry-location"
-                bind:value={targetBoardId}
-                onchange={handleTargetBoardChange}
-                class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
-              >
-                {#each moveTargets as target (target.id)}
-                  <option value={target.id}>
-                    {target.label}{target.id === currentBoardId ? ' (current)' : ''}
-                  </option>
-                {/each}
-              </select>
-            </div>
-
-            {#if selectedTargetBoard?.type === 'board' && selectedTargetColumns.length > 0}
+          {#if !isRoot && !entry.archivedAt && entry.id !== currentBoardId && moveTargets.length > 0 && (moveTargets.length > 1 || localColumns.length > 1 || (currentColumnId && (localColumns.find((c) => c.id === currentColumnId)?.itemCount ?? 0) > 1))}
+            <div
+              class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/30 p-3"
+            >
               <div>
                 <label
-                  for="entry-column"
+                  for="entry-location"
                   class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Column
+                  Board location
                 </label>
                 <select
-                  id="entry-column"
-                  bind:value={targetColumnId}
-                  onchange={handleTargetColumnChange}
+                  id="entry-location"
+                  bind:value={targetBoardId}
+                  onchange={handleTargetBoardChange}
                   class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
                 >
-                  {#each selectedTargetColumns as col (col.id)}
-                    <option value={col.id}>
-                      {col.title}{isSameBoard && col.id === currentColumnId ? ' (current)' : ''}
+                  {#each moveTargets as target (target.id)}
+                    <option value={target.id}>
+                      {target.label}{target.id === currentBoardId ? ' (current)' : ''}
                     </option>
                   {/each}
                 </select>
               </div>
-            {/if}
 
-            <div>
-              <label
-                for="entry-position"
-                class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Position
-              </label>
-              <select
-                id="entry-position"
-                bind:value={targetPosition}
-                aria-describedby={isSorted && isSameBoard ? 'entry-position-hint' : undefined}
-                class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
-              >
-                {#if exactPositionCount > 0}
-                  {#each Array.from({ length: exactPositionCount }, (_, i) => i) as idx (idx)}
-                    <option value={String(idx)}>
-                      {idx + 1}{idx === 0
-                        ? ' (top)'
-                        : idx === exactPositionCount - 1
-                          ? ' (bottom)'
-                          : ''}{isSameColumn && idx === currentIndex ? ', current' : ''}
-                    </option>
-                  {/each}
-                {:else}
-                  <option value="top">Top (first position)</option>
-                  <option value="bottom">Bottom (last position)</option>
-                {/if}
-              </select>
-              {#if isSorted && isSameBoard}
-                <p id="entry-position-hint" class="mt-1 text-xs text-[var(--text-secondary)]">
-                  This board is sorted. The position applies to its manual order.
-                </p>
+              {#if selectedTargetBoard?.type === 'board' && selectedTargetColumns.length > 0}
+                <div>
+                  <label
+                    for="entry-column"
+                    class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Column
+                  </label>
+                  <select
+                    id="entry-column"
+                    bind:value={targetColumnId}
+                    onchange={handleTargetColumnChange}
+                    class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+                  >
+                    {#each selectedTargetColumns as col (col.id)}
+                      <option value={col.id}>
+                        {col.title}{isSameBoard && col.id === currentColumnId ? ' (current)' : ''}
+                      </option>
+                    {/each}
+                  </select>
+                </div>
               {/if}
-            </div>
-          </div>
-        {/if}
 
-        {#if showComments && open}
-          {#if isShared}
+              <div>
+                <label
+                  for="entry-position"
+                  class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Position
+                </label>
+                <select
+                  id="entry-position"
+                  bind:value={targetPosition}
+                  aria-describedby={isSorted && isSameBoard ? 'entry-position-hint' : undefined}
+                  class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+                >
+                  {#if exactPositionCount > 0}
+                    {#each Array.from({ length: exactPositionCount }, (_, i) => i) as idx (idx)}
+                      <option value={String(idx)}>
+                        {idx + 1}{idx === 0
+                          ? ' (top)'
+                          : idx === exactPositionCount - 1
+                            ? ' (bottom)'
+                            : ''}{isSameColumn && idx === currentIndex ? ', current' : ''}
+                      </option>
+                    {/each}
+                  {:else}
+                    <option value="top">Top (first position)</option>
+                    <option value="bottom">Bottom (last position)</option>
+                  {/if}
+                </select>
+                {#if isSorted && isSameBoard}
+                  <p id="entry-position-hint" class="mt-1 text-xs text-[var(--text-secondary)]">
+                    This board is sorted. The position applies to its manual order.
+                  </p>
+                {/if}
+              </div>
+            </div>
+          {/if}
+
+          {#if showComments && open && isShared}
             <VoteList
               entryId={entry.id}
               hasVoted={entry.hasVoted}
               onChanged={(counts) => entry && onCountsChanged?.(entry.id, counts)}
             />
           {/if}
-          <AttachmentList
-            bind:this={attachmentList}
-            bind:uploading={attaching}
-            entryId={entry.id}
-            canWrite
-            onCountChanged={(attachmentCount) =>
-              entry && onCountsChanged?.(entry.id, { attachmentCount })}
-          />
-          <CommentList
-            bind:this={commentList}
-            bind:hasUnsaved={hasUnsavedComment}
-            entryId={entry.id}
-            canWrite
-            onCountChanged={(commentCount) =>
-              entry && onCountsChanged?.(entry.id, { commentCount })}
-          />
-        {/if}
+        </div>
 
-        {#if open && base}
-          {#key base.revision}
-            <VersionList
+        <div class="min-w-0 space-y-4 empty:hidden">
+          {#if showComments && open}
+            <AttachmentList
+              bind:this={attachmentList}
+              bind:uploading={attaching}
               entryId={entry.id}
-              current={base}
-              canDelete={owner === null}
-              onUse={applyVersion}
+              canWrite
+              onCountChanged={(attachmentCount) =>
+                entry && onCountsChanged?.(entry.id, { attachmentCount })}
             />
-          {/key}
-        {/if}
+            <CommentList
+              bind:this={commentList}
+              bind:hasUnsaved={hasUnsavedComment}
+              entryId={entry.id}
+              canWrite
+              onCountChanged={(commentCount) =>
+                entry && onCountsChanged?.(entry.id, { commentCount })}
+            />
+          {/if}
 
-        {#if error}
+          {#if open && base}
+            {#key base.revision}
+              <VersionList
+                entryId={entry.id}
+                current={base}
+                canDelete={owner === null}
+                onUse={applyVersion}
+              />
+            {/key}
+          {/if}
+        </div>
+      </div>
+
+      <!-- Outside of the part that scrolls, so nobody misses it -->
+      {#if error}
+        <div class="space-y-2 border-t border-[var(--border)] px-6 py-3">
           <p
             role="alert"
             class="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]"
@@ -904,8 +927,8 @@
               </button>
             </div>
           {/if}
-        {/if}
-      </div>
+        </div>
+      {/if}
 
       <div
         class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"

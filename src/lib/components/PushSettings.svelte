@@ -85,7 +85,7 @@
     'shrink-0 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]';
 </script>
 
-<section class="space-y-3 border-t border-[var(--border)] pt-5">
+<section class="space-y-3 border-t border-[var(--border)] pt-5 first:border-t-0 first:pt-0">
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
     <div class="min-w-0 flex-1 basis-56">
       <h2 class="text-sm font-semibold text-[var(--text-primary)]">Push messages</h2>

@@ -116,15 +116,20 @@
     >
       {#if templates.length === 0}
         <p class="py-6 text-center text-sm text-[var(--text-muted)]">
-          No templates saved yet. Open any board and click <strong>Save as template</strong> to store
-          its columns, and its entries if you want.
+          No templates saved yet. Open any board and choose <strong>Save as template</strong> under
+          <strong>More</strong> to store its columns, and its entries if you want.
         </p>
       {:else}
         {#each templates as tpl (tpl.id)}
           <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-app)] p-3.5">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-[var(--text-primary)]">{tpl.name}</p>
+                <p
+                  class="truncate text-sm font-semibold text-[var(--text-primary)]"
+                  title={tpl.name}
+                >
+                  {tpl.name}
+                </p>
                 {#if tpl.description}
                   <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{tpl.description}</p>
                 {/if}

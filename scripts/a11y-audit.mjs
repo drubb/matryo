@@ -432,17 +432,24 @@ async function main() {
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 
+      const openMore = async () => {
+        await page.click('button[title="More actions"]');
+        await page.waitForSelector('[popover]:popover-open[style*="top"]');
+      };
+      await openMore();
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ more actions (${theme})`);
+      await page.keyboard.press('Escape');
+
       // 3b. Dialogs opened from the sidebar and the board header
       for (const [name, title] of [
-        ['settings modal', 'Open settings'],
         ['search', 'Search with filters'],
         ['labels modal', 'Manage labels'],
         ['templates modal', 'Manage board templates'],
         ['save template modal', 'Save board as template'],
         ['trash modal', 'Restore deleted items'],
-        ['users modal', 'Manage users'],
         ['archive modal', 'Show 1 archived entry'],
       ]) {
+        if (name === 'save template modal' || name === 'archive modal') await openMore();
         await page.click(`button[title="${title}"]`);
         await page.waitForSelector('dialog[open]');
         await new Promise((r) => setTimeout(r, 200));
@@ -456,26 +463,6 @@ async function main() {
           await page.waitForSelector('dialog[open] ul[aria-label="Results"] a');
           await page.focus('dialog[open] ul[aria-label="Results"] a');
           totalViolations += await runAuditOnPage(page, pourBundle, `/ search results (${theme})`);
-        }
-        if (name === 'users modal') {
-          await page.click('button[aria-label="Delete guest"]');
-          totalViolations += await runAuditOnPage(page, pourBundle, `/ delete account (${theme})`);
-        }
-        if (name === 'settings modal') {
-          await page.$eval('dialog[open] input[data-content-import]', (input) => {
-            const file =
-              '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><A HREF="https://example.com">A</A></DL>';
-            const transfer = new DataTransfer();
-            transfer.items.add(new File([file], 'bookmarks.html'));
-            input.files = transfer.files;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-          });
-          await page.type('#api-token-name', theme);
-          await page.select('#api-token-scope', 'calendar');
-          await page.click('dialog[open] form:has(#api-token-name) button[type="submit"]');
-          await page.waitForSelector('#created-api-token');
-          await page.click('button[aria-label="Revoke token Chrome"]');
-          totalViolations += await runAuditOnPage(page, pourBundle, `/ new token (${theme})`);
         }
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.querySelector('dialog[open]'));
@@ -493,6 +480,8 @@ async function main() {
       await page.select('select[aria-label="Sort entries"]', 'manual');
       await page.click('button[title="Filter entries"]');
       await page.waitForSelector('[aria-label="Filter this board"]');
+      await page.click('button[title="Filter by labels"]');
+      await page.waitForSelector('[popover]:popover-open[style*="top"]');
       await page.click('button[title="Filter by label Label blue"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `/ filter bar (${theme})`);
 
@@ -538,7 +527,8 @@ async function main() {
       };
       await closeDialog();
 
-      await page.click('button[aria-label="Show what happened on this board"]');
+      await openMore();
+      await page.click('button[title="Show what happened on this board"]');
       await page.waitForSelector('dialog[open] ol');
       totalViolations += await runAuditOnPage(page, pourBundle, `activity modal (${theme})`);
       await closeDialog();
@@ -564,6 +554,44 @@ async function main() {
       await page.click('button[title="Filter entries"]');
       await page.waitForSelector('select[aria-label="Filter by person"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `person filter (${theme})`);
+
+      // 4c. Settings
+      const audit = async (label) => {
+        totalViolations += await runAuditOnPage(page, pourBundle, `${label} (${theme})`);
+      };
+      for (const section of ['appearance', 'notifications', 'account', 'tokens', 'data', 'users']) {
+        await page.goto(`${ORIGIN}/settings/${section}`, { waitUntil: 'networkidle2' });
+        await page.evaluate((t) => {
+          document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+        }, theme);
+        await new Promise((r) => setTimeout(r, 250));
+        await audit(`/settings/${section}`);
+        if (section === 'tokens') {
+          await page.type('#api-token-name', theme);
+          await page.select('#api-token-scope', 'calendar');
+          await page.click('form:has(#api-token-name) button[type="submit"]');
+          await page.waitForSelector('#created-api-token');
+          await page.click('button[aria-label="Revoke token Chrome"]');
+          await audit('new token');
+        } else if (section === 'data') {
+          await page.$eval('input[data-content-import]', (input) => {
+            const file =
+              '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><A HREF="https://example.com">A</A></DL>';
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([file], 'bookmarks.html'));
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          await page.waitForFunction(() =>
+            document.querySelector('main')?.textContent.includes('1 link'),
+          );
+          await audit('import from other apps');
+        } else if (section === 'users') {
+          await page.waitForSelector('button[aria-label="Delete guest"]');
+          await page.click('button[aria-label="Delete guest"]');
+          await audit('delete account');
+        }
+      }
 
       await page.goto(`${ORIGIN}/boards/${seed.sharedBoardId}`, { waitUntil: 'networkidle2' });
       await page.evaluate((t) => {

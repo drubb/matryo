@@ -18,10 +18,14 @@
     onLabelsChanged: () => Promise<void>;
   } = $props();
 
+  /** The most space that the suggestions need, including their distance from the field. */
+  const LIST_HEIGHT_REM = 12;
+
   const uid = $props.id();
   let inputEl = $state<HTMLInputElement | null>(null);
   let query = $state('');
   let listOpen = $state(false);
+  let opensUpwards = $state(true);
   let activeIndex = $state(0);
   let busy = $state(false);
   let error = $state('');
@@ -43,6 +47,11 @@
   );
 
   function openList() {
+    if (inputEl) {
+      const area = inputEl.closest('.kanban-scroll')?.getBoundingClientRect().top ?? 0;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      opensUpwards = inputEl.getBoundingClientRect().top - area > LIST_HEIGHT_REM * rem;
+    }
     listOpen = true;
     activeIndex = 0;
   }
@@ -159,11 +168,13 @@
       onkeydown={handleKeyDown}
       class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
     />
-    <!-- Opens upwards, so it neither covers the assigned labels nor needs space below the field. -->
+    <!-- Opens upwards if it can, so it does not cover the assigned labels. -->
     <div
-      class="absolute inset-x-0 bottom-full z-20 mb-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1 shadow-lg {listOpen
-        ? ''
-        : 'hidden'}"
+      class={[
+        'absolute inset-x-0 z-20 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1 shadow-lg',
+        opensUpwards ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
+        !listOpen && 'hidden',
+      ]}
     >
       <ul
         id={`${uid}-list`}

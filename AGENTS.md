@@ -61,7 +61,8 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/calendar.ts` — Feed of due dates (iCalendar) at `/api/calendar/<token>.ics`. Only tokens with the scope `calendar` work there, and they work nowhere else.
 - `src/lib/server/settings.ts` — Preferences per user, stored in `user_settings` (`fontSize`, `cardLayout`, `singleKeyShortcuts`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
-- `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
+- `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `MarkdownEditor`, etc.). `Dropdown.svelte` is for menus and small panels, which open above everything else (popover).
+- `src/routes/(app)/settings/` — Settings, one page for each section. `users/` is for admins only. `src/lib/settings-api.ts` saves preferences.
 - `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, `board-filter`, and `board-sort` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
 - `src/lib/touch-drag.ts` — Sends drag events for a finger on a drag handle (`{@attach touchDrag}`), so drop targets need no code for touch. Every new drag handle needs it.
 - `src/routes/(app)/share/` — Form for what other apps share (`share_target` in the manifest, `shared-content.ts`). The service worker moves the data behind the `#`, so it stays out of the page request. Opening the page only looks for duplicates of the address (`find-link`). It must never save anything or contact the website on its own, since any website can link to it. `next-path.ts` decides which pages may follow after signing in.
@@ -74,7 +75,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `attachments`, `inbox`, `push`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `board-sort`, `bulk`, `calendar`, `collaboration`, `content`, `extension`, `import-content`, `inbox`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `push`, `reminders`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`, `votes`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `board-sort`, `bulk`, `calendar`, `collaboration`, `content`, `extension`, `import-content`, `inbox`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `people`, `preview`, `push`, `reminders`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`, `votes`).
 
 ## Conventions & Gotchas
 
@@ -100,6 +101,8 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
   - Put `title` tooltips on `<button>`/`<a>`/`<input>` or on a `<span class="inline-flex shrink-0" title="...">` wrapping standalone Lucide SVGs (browsers ignore `title` directly on `<svg>`).
   - Never nest `<button>` inside `<a>` or `<button>`.
   - Keep `Board location` / `Column` / `Position` fields in `EntryModal.svelte` as the non-drag move path.
+- **Limits on cards:** `EntryMeta` shows three labels and three people, then only counts them. Set `showAll` where there is space for everything. Parts of a card that the minimal layout leaves out have the class `entry-extra`.
+- **Long names:** Text that can be cut (`truncate`) needs a `title` with the full text. A `<fieldset>` around it needs `min-w-0`, or it grows with the longest name.
 - **Wording:** Use **"Board"**, never "Sub-Board".
 - **Privacy & security:**
   - Never store plaintext passwords, session tokens, or API bearer tokens.

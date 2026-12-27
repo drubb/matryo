@@ -5,6 +5,7 @@
     FileText,
     GripVertical,
     Image as ImageIcon,
+    Info,
     Columns3,
     LayoutGrid,
     Link2,
@@ -168,7 +169,9 @@
     ondragend={onDragEnd}
     ondragover={handleDragOver}
     ondrop={handleDrop}
-    class="group relative rounded-xl transition-all {isDragging ? 'opacity-40 scale-[0.98]' : ''}"
+    class="entry-card group relative rounded-xl transition-all {isDragging
+      ? 'opacity-40 scale-[0.98]'
+      : ''}"
   >
     {#if isSelected !== undefined}
       <label class="absolute inset-0 z-10 cursor-pointer rounded-xl">
@@ -193,7 +196,7 @@
     >
       {#if isLink}
         <div
-          class="relative aspect-video w-full overflow-hidden border-b border-[var(--border)] bg-[var(--bg-muted)]"
+          class="entry-extra relative aspect-video w-full overflow-hidden border-b border-[var(--border)] bg-[var(--bg-muted)]"
         >
           {#if playing && activeEmbedUrl}
             <iframe
@@ -261,7 +264,7 @@
       {/if}
 
       <div class="relative p-3 {isSelected === undefined || isLink ? '' : 'pr-10'}">
-        <div class="flex items-start gap-1">
+        <div class="entry-head flex items-start gap-1">
           {#if !readOnly}<button
               type="button"
               data-drag-handle={`entry:${entry.id}`}
@@ -291,11 +294,12 @@
               rel="noopener noreferrer"
               class="block min-w-0 flex-1 text-left focus-visible:rounded"
             >
-              <div class="flex items-center gap-1.5">
-                <span class="inline-flex shrink-0" title="Link">
+              <div class="flex items-start gap-1.5">
+                <span class="inline-flex h-5 shrink-0 items-center" title="Link">
                   <Link2 class="h-3.5 w-3.5 text-[var(--accent)]" />
                 </span>
                 <span
+                  title={entry.title}
                   class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)] hover:underline"
                 >
                   {entry.title}
@@ -303,20 +307,20 @@
                 </span>
                 {#if entry.isFavorite}
                   <span
-                    class="inline-flex shrink-0 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
+                    class="entry-favorite inline-flex h-5 shrink-0 items-center transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
                     title="Favorite"
                   >
                     <Star class="h-3.5 w-3.5 fill-current text-[var(--star)]" aria-hidden="true" />
                   </span>
                   <span class="sr-only"> (favorite)</span>
                 {/if}
-                <span class="inline-flex shrink-0" title="Opens in new tab">
+                <span class="inline-flex h-5 shrink-0 items-center" title="Opens in new tab">
                   <ExternalLink class="h-3 w-3 text-[var(--text-muted)]" aria-hidden="true" />
                 </span>
               </div>
 
               {#if entry.siteName}
-                <p class="mt-0.5 truncate text-xs font-medium text-[var(--text-muted)]">
+                <p class="entry-extra mt-0.5 truncate text-xs font-medium text-[var(--text-muted)]">
                   {entry.siteName}
                 </p>
               {/if}
@@ -335,28 +339,29 @@
               onclick={handleMainClick}
               class="block min-w-0 flex-1 cursor-pointer text-left focus-visible:rounded"
             >
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-start gap-1.5">
                 {#if isCollection}
-                  <span class="inline-flex shrink-0" title="Collection">
+                  <span class="inline-flex h-5 shrink-0 items-center" title="Collection">
                     <LayoutGrid class="h-3.5 w-3.5 text-[var(--accent)]" />
                   </span>
                 {:else if isBoard}
-                  <span class="inline-flex shrink-0" title="Board">
+                  <span class="inline-flex h-5 shrink-0 items-center" title="Board">
                     <Columns3 class="h-3.5 w-3.5 text-[var(--accent)]" />
                   </span>
                 {:else}
-                  <span class="inline-flex shrink-0" title="Card">
+                  <span class="inline-flex h-5 shrink-0 items-center" title="Card">
                     <FileText class="h-3.5 w-3.5 text-[var(--accent)]" />
                   </span>
                 {/if}
                 <span
+                  title={entry.title}
                   class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]"
                 >
                   {entry.title}
                 </span>
                 {#if entry.isFavorite}
                   <span
-                    class="inline-flex shrink-0 transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
+                    class="entry-favorite inline-flex h-5 shrink-0 items-center transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
                     title="Favorite"
                   >
                     <Star class="h-3.5 w-3.5 fill-current text-[var(--star)]" aria-hidden="true" />
@@ -368,7 +373,7 @@
               {#if mdSummary}
                 {#if mdSummary.firstImageUrl}
                   <div
-                    class="mt-2 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
+                    class="entry-extra mt-2 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
                   >
                     <img
                       src={mdSummary.firstImageUrl}
@@ -388,7 +393,7 @@
                 {/if}
                 {#if mdSummary.hasCode || mdSummary.hasMermaid || mdSummary.imageCount > 0}
                   <div
-                    class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"
+                    class="entry-extra mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]"
                   >
                     {#if mdSummary.hasCode}
                       <span
@@ -426,7 +431,9 @@
               {/if}
 
               {#if isContainer}
-                <div class="mt-2 flex items-center gap-2 text-xs font-medium text-[var(--accent)]">
+                <div
+                  class="entry-extra mt-2 flex items-center gap-2 text-xs font-medium text-[var(--accent)]"
+                >
                   <span
                     title={countsLabel}
                     class="inline-flex items-center gap-1 rounded-md border border-[var(--border-board)]/60 bg-[var(--bg-surface)]/80 px-1.5 py-0.5"
@@ -461,7 +468,7 @@
 
         {#if isSelected === undefined}
           <div
-            class="absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"
+            class="entry-actions absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"
           >
             {#if onToggleFavorite}
               <button
@@ -499,6 +506,21 @@
                 <ThumbsUp class="h-3.5 w-3.5 {entry.hasVoted ? 'fill-current' : ''}" />
               </button>
             {/if}
+            {#if readOnly && isLink}
+              <!-- The image opens the details otherwise, and this layout has none -->
+              <button
+                type="button"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onEdit(entry);
+                }}
+                aria-label={`Show details of link ${entry.title}`}
+                title="Show details"
+                class="entry-minimal-only entry-open inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
+              >
+                <Info class="h-3.5 w-3.5" />
+              </button>
+            {/if}
             {#if !readOnly}<button
                 type="button"
                 onclick={(e) => {
@@ -507,7 +529,7 @@
                 }}
                 aria-label={`Edit ${entry.type} ${entry.title}`}
                 title={`Edit ${entry.type}`}
-                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
+                class="entry-open inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8"
               >
                 <Pencil class="h-3.5 w-3.5" />
               </button>

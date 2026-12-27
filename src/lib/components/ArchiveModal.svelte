@@ -70,7 +70,7 @@
             <button
               type="button"
               onclick={() => onEdit(entry)}
-              title="Open"
+              title={`Open ${entry.title}`}
               class="min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium text-[var(--text-primary)] hover:underline"
             >
               {entry.title}

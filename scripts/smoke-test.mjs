@@ -325,7 +325,12 @@ async function runHttpTests() {
       assert.ok(markup.includes('From Extension'), 'entry missing in HTML');
       assert.ok(markup.includes('Smoke Label'), 'label missing in HTML');
       const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-      assert.ok(markup.includes(`Matryo ${version}`), 'version missing in the settings');
+      const settings = await fetch(`${srv1.origin}/settings`, { headers: { Cookie: cookie } });
+      assert.equal(new URL(settings.url).pathname, '/settings/appearance');
+      assert.ok(
+        (await settings.text()).includes(`Matryo ${version}`),
+        'version missing in the settings',
+      );
     });
 
     await test('outdated edits are refused with 409, and deleted columns can be restored', async () => {
@@ -849,6 +854,18 @@ async function runUploadAndBrowserTests() {
         text,
         scope,
       );
+    /** Chooses something from the menu "More" above a board. */
+    const chooseMore = async (title) => {
+      await page.click('button[title="More actions"]');
+      await page.waitForSelector('[popover]:popover-open[style*="top"]');
+      await page.click(`button[title="${title}"]`);
+    };
+    const openSettings = async (section) => {
+      await page.click('header a[title="Open settings"]');
+      await page.waitForSelector('nav a[href="/settings/appearance"][aria-current="page"]');
+      await page.click(`nav a[href="/settings/${section}"]`);
+      await page.waitForSelector(`nav a[href="/settings/${section}"][aria-current="page"]`);
+    };
     const col2Id = root.columns[1].id;
 
     await test('keyboard drag and drop is saved', async () => {
@@ -1057,7 +1074,7 @@ async function runUploadAndBrowserTests() {
       await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
       await page.click('button[aria-label="Edit card Private Notes"]');
       await page.waitForSelector('dialog[open] textarea[aria-label="New comment"]');
-      assert.equal(await page.$('dialog[open] fieldset label[title="guest"]'), null);
+      assert.equal(await page.$('dialog[open] fieldset label[title$="(guest)"]'), null);
       await page.type('textarea[aria-label="New comment"]', 'Note to self');
       await clickText('Add comment');
       await page.waitForSelector('dialog[open] button[aria-label="Edit comment"]');
@@ -1549,8 +1566,8 @@ async function runUploadAndBrowserTests() {
       await shows(page, 'dialog[open]', 'Hello from the guest');
 
       // Assigning somebody shows up on the board once no dialog is in the way
-      await guest.waitForSelector('dialog[open] fieldset label[title="guest"]');
-      await guest.click('dialog[open] fieldset label[title="guest"]');
+      await guest.waitForSelector('dialog[open] fieldset label[title$="(guest)"]');
+      await guest.click('dialog[open] fieldset label[title$="(guest)"]');
       await press(guest, 'Save');
       await isClosed(guest);
       await shows(guest, `#entry-${card.id}`, 'Guest Person');
@@ -1577,7 +1594,7 @@ async function runUploadAndBrowserTests() {
       );
       await shows(guest, `#entry-${card.id}`, '2 comments');
 
-      await page.click('button[aria-label="Show what happened on this board"]');
+      await chooseMore('Show what happened on this board');
       await shows(page, 'dialog[open]', 'commented on');
       await shows(page, 'dialog[open]', 'assigned');
       await page.keyboard.press('Escape');
@@ -1632,8 +1649,8 @@ async function runUploadAndBrowserTests() {
       await unread(guest, 'Inbox, 1 unread');
 
       // The counter also changes while a dialog is open
-      await guest.click('header button[title="Open settings"]');
-      await guest.waitForSelector('dialog[open] fieldset input[type="checkbox"]');
+      await guest.click('button[title="Search with filters"]');
+      await guest.waitForSelector('dialog[open]');
       await api(`/api/entries/${card.id}`, 'PATCH', { assigneeIds: [guestId] });
       await unread(guest, 'Inbox, 2 unread');
       await guest.keyboard.press('Escape');
@@ -1787,7 +1804,7 @@ async function runUploadAndBrowserTests() {
       await guest.waitForSelector('select[aria-label="Board template"]');
 
       await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
-      await page.click('button[title="Save board as template"]');
+      await chooseMore('Save board as template');
       await page.waitForSelector('dialog[open] input[aria-describedby="template-shared-hint"]');
       await page.click('dialog[open] input[aria-describedby="template-shared-hint"]');
       await page.click('dialog[open] button[type="submit"]');
@@ -1835,7 +1852,7 @@ async function runUploadAndBrowserTests() {
         ['Checklist', 'Checklist (copy)'],
       );
 
-      await page.click('button[title="Save board as template"]');
+      await chooseMore('Save board as template');
       const include = 'dialog[open] input[aria-describedby="template-entries-hint"]';
       await page.waitForSelector(include);
       await page.click(include);
@@ -1880,12 +1897,12 @@ async function runUploadAndBrowserTests() {
 
     await test('API tokens can be created, used, and revoked in the settings', async () => {
       await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
-      await page.click('button[title="Open settings"]');
+      await openSettings('tokens');
       const create = async (name, scope) => {
-        await page.waitForSelector('dialog[open] #api-token-name');
+        await page.waitForSelector('#api-token-name');
         await page.type('#api-token-name', name);
         await page.select('#api-token-scope', scope);
-        await clickText('Create token');
+        await clickText('Create token', 'main');
         await page.waitForSelector(`button[aria-label="Revoke token ${name}"]`);
         return page.$eval('#created-api-token', (el) => el.value);
       };
@@ -1900,22 +1917,95 @@ async function runUploadAndBrowserTests() {
       assert.deepEqual([await status(chrome), await status(script)], [403, 200]);
 
       await page.click('button[aria-label="Revoke token Script"]');
-      await clickText('Revoke');
+      await clickText('Revoke', 'main');
       await page.waitForFunction(
         () => !document.querySelector('button[aria-label="Revoke token Script"]'),
       );
       assert.equal(await page.$('#created-api-token'), null);
       assert.deepEqual([await status(chrome), await status(script)], [403, 401]);
 
-      // Without a saved copy, a token is lost after closing
+      // Without a saved copy, a token is lost after leaving the page
       await create('Once', 'write');
-      await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
-      await page.click('button[title="Open settings"]');
+      await page.click('nav a[href="/settings/data"]');
+      await page.waitForSelector('nav a[href="/settings/data"][aria-current="page"]');
+      await page.click('nav a[href="/settings/tokens"]');
       await page.waitForSelector('button[aria-label="Revoke token Once"]');
       assert.equal(await page.$('#created-api-token'), null);
-      await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    });
+
+    await test('the appearance is saved right away, and only admins can manage users', async () => {
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await openSettings('appearance');
+      await page.click('label:has(input[name="card-layout"][value="minimal"])');
+      await waitFor(
+        'the layout is saved',
+        async () => (await api('/api/settings')).cardLayout === 'minimal',
+      );
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.dataset.cardLayout),
+        'minimal',
+      );
+      await api('/api/settings', 'PATCH', { cardLayout: 'standard' });
+
+      const signIn = await fetch(`${srv.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({ username: 'guest', password: PASS }),
+      });
+      const guestCookie = signIn.headers.getSetCookie()[0].split(';')[0];
+      const users = (Cookie) =>
+        fetch(`${srv.origin}/settings/users`, { headers: { Cookie }, redirect: 'manual' });
+      assert.equal((await users(cookie)).status, 200);
+      const refused = await users(guestCookie);
+      assert.deepEqual([refused.status, refused.headers.get('location')], [303, '/settings']);
+    });
+
+    await test('a card shows three labels at most, and small screens can reach the entries', async () => {
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Small Screen',
+      });
+      const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      const card = await api(`/api/columns/${columnId}/entries`, 'POST', {
+        type: 'card',
+        title: 'Labeled',
+      });
+      const labels = [];
+      for (let i = 1; i <= 25; i++) {
+        labels.push(await api('/api/labels', 'POST', { name: `Small ${i}`, color: 'blue' }));
+      }
+      await api(`/api/entries/${card.id}`, 'PATCH', { labelIds: labels.map((l) => l.id) });
+      const viewport = page.viewport();
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 844, height: 390 },
+      ]) {
+        await page.setViewport(size);
+        await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+        assert.deepEqual(
+          await page.$eval(`#entry-${card.id}`, (el) => [
+            el.querySelectorAll('.label-chip').length,
+            el.textContent.includes('+22'),
+          ]),
+          [3, true],
+        );
+        await page.click('button[title="Filter entries"]');
+        await page.click('button[title="Filter by labels"]');
+        await page.waitForSelector('[popover]:popover-open[style*="top"]');
+        await page.click('button[title="Filter by label Small 1"]');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('button[aria-label="Stop filtering by label Small 1"]');
+        const height = await page.$eval(`#entry-${card.id}`, (el) => {
+          el.scrollIntoView({ block: 'center' });
+          const { top, bottom } = el.getBoundingClientRect();
+          return Math.min(bottom, innerHeight) - Math.max(top, 0);
+        });
+        assert.ok(height > 60, `only ${height}px of the card can be seen at ${size.width}px`);
+      }
+      await page.setViewport(viewport);
+      for (const { id } of labels) await api(`/api/labels/${id}`, 'DELETE');
+      await api(`/api/entries/${board.id}`, 'DELETE');
     });
 
     await test('calendar apps can subscribe to due dates', async () => {
@@ -1925,7 +2015,7 @@ async function runUploadAndBrowserTests() {
       });
       await api(`/api/entries/${card.id}`, 'PATCH', { dueDate: '2030-05-31' });
       await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
-      await page.click('button[title="Open settings"]');
+      await openSettings('tokens');
       await page.waitForSelector('#api-token-name');
       await page.type('#api-token-name', 'Phone');
       await page.select('#api-token-scope', 'calendar');
@@ -1942,19 +2032,15 @@ async function runUploadAndBrowserTests() {
       assert.ok(text.includes(`${srv.origin}/#entry-${card.id}`.slice(0, 40)));
 
       // The choice is part of the address, and only offered if there is anyone to share with
-      await page.click(
-        '::-p-xpath(//dialog[@open]//label[contains(., "only include what")]/input)',
-      );
+      await page.click('::-p-xpath(//main//label[contains(., "only include what")]/input)');
       assert.equal(await address(), `${url}?shared=assigned`);
       assert.equal((await fetch(await address())).status, 200);
 
       await page.click('button[aria-label="Revoke token Phone"]');
-      await clickText('Revoke');
+      await clickText('Revoke', 'main');
       await page.waitForFunction(() => !document.querySelector('#created-api-token'));
       assert.equal((await fetch(url)).status, 404);
       await collectCsp();
-      await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       await api(`/api/entries/${card.id}`, 'DELETE');
     });
 
@@ -2106,9 +2192,8 @@ async function runUploadAndBrowserTests() {
       assert.equal(await formColumn(), col2Id);
 
       // The list of shortcuts, from the settings and with a key
-      await page.click('button[title="Open settings"]');
-      await waitForDialog('Settings');
-      await clickText('Shortcuts');
+      await openSettings('appearance');
+      await clickText('Shortcuts', 'main');
       await waitForDialog('Keyboard shortcuts');
       assert.ok(await page.evaluate(() => document.activeElement.closest('dialog[open]')));
       const reloaded = page.waitForResponse((res) => res.url().includes('__data.json'));
@@ -2233,10 +2318,10 @@ async function runUploadAndBrowserTests() {
       });
       const before = (await api('/api/boards/root')).columns[0].entries.length;
       await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
-      await page.click('button[title="Open settings"]');
+      await openSettings('data');
       const choose = (name, content) =>
         page.$eval(
-          'dialog[open] input[data-content-import]',
+          'input[data-content-import]',
           (input, name, content) => {
             const transfer = new DataTransfer();
             transfer.items.add(new File([content], name));
@@ -2248,8 +2333,7 @@ async function runUploadAndBrowserTests() {
         );
       const shows = (text) =>
         page.waitForFunction(
-          (text) =>
-            document.querySelector('dialog[open]').textContent.replace(/\s+/g, ' ').includes(text),
+          (text) => document.querySelector('main').textContent.replace(/\s+/g, ' ').includes(text),
           {},
           text,
         );
@@ -2263,19 +2347,17 @@ async function runUploadAndBrowserTests() {
         </DL>`,
       );
       await shows('Smoke bookmarks (2 links, 1 collection)');
-      await clickText('Import');
+      await clickText('Import', 'main');
       await shows('Added 2 entries, left out 1 link you have saved already.');
       const { entries } = (await api('/api/boards/root')).columns[0];
       assert.equal(entries.length, before + 1);
       const added = entries.at(-1);
       assert.equal(added.type, 'collection');
 
-      // The link leads to the new collection and closes the settings
-      await page.click(`dialog[open] a[href="/boards/${added.id}"]`);
+      // The link leads to the new collection
+      await page.click(`main a[href="/boards/${added.id}"]`);
       await page.waitForFunction(
-        () =>
-          !document.querySelector('dialog[open]') &&
-          document.querySelector('main h1')?.textContent.trim() === 'Smoke bookmarks',
+        () => document.querySelector('main h1')?.textContent.trim() === 'Smoke bookmarks',
       );
       await api('/api/entries/bulk', 'POST', { action: 'delete', ids: [known.id, added.id] });
       await collectCsp();
@@ -2336,24 +2418,22 @@ async function runUploadAndBrowserTests() {
       assert.equal(timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
       const choose = async (label, value) => {
         const id = await page.$$eval(
-          'dialog[open] label[for]',
+          'main label[for]',
           (labels, label) => labels.find((l) => l.textContent.trim() === label).htmlFor,
           label,
         );
-        await page.select(`dialog[open] [id="${id}"]`, value);
+        await page.select(`main [id="${id}"]`, value);
       };
       const saved = (key, value) =>
         waitFor(`${key} is saved`, async () => (await api('/api/settings'))[key] === value);
-      await page.click('header button[title="Open settings"]');
-      await page.waitForSelector('dialog[open] fieldset input[type="checkbox"]');
+      await openSettings('notifications');
+      await page.waitForSelector('main fieldset input[type="checkbox"]');
       await choose('Time zone', 'Asia/Tokyo');
       await saved('timeZone', 'Asia/Tokyo');
       await choose('Remind me', '7');
       await saved('reminderDays', 7);
       await choose('At', '0');
       await saved('reminderHour', 0);
-      await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 
       // Another browser does not change what was chosen
       await page.emulateTimezone('America/New_York');
@@ -2561,7 +2641,7 @@ async function runUploadAndBrowserTests() {
         async () => (await api('/api/inbox')).unread === unread - 1,
       );
 
-      await page.click('header button[title="Open settings"]');
+      await openSettings('notifications');
       const toggle = (text) =>
         page.waitForFunction(
           (text) => document.querySelector('#push-toggle')?.textContent.trim() === text,
@@ -2573,8 +2653,6 @@ async function runUploadAndBrowserTests() {
       await toggle('Turn on');
       assert.deepEqual((await api('/api/push')).devices, []);
       assert.equal(await page.evaluate(() => document.activeElement?.id), 'push-toggle');
-      await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       await cdp.detach();
       await collectCsp();
       await api(`/api/entries/${board.id}`, 'DELETE');

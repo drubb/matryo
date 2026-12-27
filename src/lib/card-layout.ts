@@ -7,9 +7,9 @@ export const CARD_LAYOUT_OPTIONS: ReadonlyArray<{
   label: string;
   description: string;
 }> = [
-  { value: 'minimal', label: 'Minimal', description: '1 title · no desc' },
-  { value: 'standard', label: 'Standard', description: '1 title · 2 desc' },
-  { value: 'detailed', label: 'Detailed', description: '2 title · 4 desc' },
+  { value: 'minimal', label: 'Minimal', description: 'Title only' },
+  { value: 'standard', label: 'Standard', description: '2 lines of text' },
+  { value: 'detailed', label: 'Detailed', description: '4 lines of text' },
 ];
 
 export function isCardLayoutPreference(val: unknown): val is CardLayoutPreference {

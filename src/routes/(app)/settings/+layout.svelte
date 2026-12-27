@@ -1,0 +1,59 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
+  import { Bell, Database, KeyRound, Palette, UserRound, Users } from '@lucide/svelte';
+  import type { LayoutData } from './$types';
+
+  let { data, children }: { data: LayoutData; children: Snippet } = $props();
+
+  let scrollEl = $state<HTMLDivElement | null>(null);
+
+  const SECTIONS = [
+    { path: '/settings/appearance', label: 'Appearance', icon: Palette },
+    { path: '/settings/notifications', label: 'Notifications', icon: Bell },
+    { path: '/settings/account', label: 'Account', icon: UserRound },
+    { path: '/settings/tokens', label: 'API tokens', icon: KeyRound },
+    { path: '/settings/data', label: 'Data & backup', icon: Database },
+    { path: '/settings/users', label: 'Users', icon: Users, isAdminOnly: true },
+  ];
+
+  let sections = $derived(SECTIONS.filter((s) => !s.isAdminOnly || data.user.role === 'admin'));
+
+  // The sections share this element, so its position would stay the same.
+  afterNavigate(() => scrollEl?.scrollTo(0, 0));
+</script>
+
+<div bind:this={scrollEl} class="kanban-scroll h-full overflow-y-auto">
+  <div class="mx-auto max-w-4xl px-5 pt-4 pb-10">
+    <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">Settings</h1>
+    <div class="mt-4 gap-8 md:flex">
+      <nav aria-label="Settings" class="shrink-0 md:w-44">
+        <ul class="flex flex-wrap gap-1 md:flex-col">
+          {#each sections as { path, label, icon: SectionIcon } (path)}
+            {const isCurrent = $derived(page.url.pathname === path)}
+            <li>
+              <a
+                href={path}
+                aria-current={isCurrent ? 'page' : undefined}
+                class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors {isCurrent
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+              >
+                <SectionIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {label}
+              </a>
+            </li>
+          {/each}
+        </ul>
+        <p class="mt-4 hidden px-2.5 text-xs text-[var(--text-secondary)] md:block">
+          Matryo {data.version}
+        </p>
+      </nav>
+      <div class="mt-5 max-w-2xl min-w-0 flex-1 md:mt-0">
+        {@render children()}
+        <p class="mt-8 text-xs text-[var(--text-secondary)] md:hidden">Matryo {data.version}</p>
+      </div>
+    </div>
+  </div>
+</div>

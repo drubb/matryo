@@ -132,7 +132,8 @@
 </script>
 
 {#snippet name(person: Person)}
-  <div class="min-w-0 flex-1">
+  <!-- Gets its own row if there is no space for it next to the buttons -->
+  <div class="min-w-0 flex-1 basis-32" title={personName(person)}>
     <p class="truncate text-sm font-medium text-[var(--text-primary)]">
       {personName(person)}{person.username === currentUsername ? ' (you)' : ''}
     </p>
@@ -161,7 +162,8 @@
           <h2 class="text-sm font-semibold text-[var(--text-primary)]">Add people</h2>
           {#if people.length === 0}
             <p class="text-xs text-[var(--text-secondary)]">
-              Nobody else has an account on this server yet. Admins can invite people under Users.
+              Nobody else has an account on this server yet. Admins can invite people under Settings
+              → Users.
             </p>
           {:else}
             <div class="flex items-center gap-2">
@@ -179,7 +181,7 @@
             </div>
             <ul aria-label="People to add" class="space-y-1">
               {#each matches.slice(0, MAX_SUGGESTIONS) as person (person.id)}
-                <li class="flex items-center gap-2 rounded-lg px-2 py-1">
+                <li class="flex flex-wrap items-center gap-2 rounded-lg px-2 py-1">
                   {@render name(person)}
                   <button
                     type="button"
@@ -211,14 +213,14 @@
         <h2 class="text-sm font-semibold text-[var(--text-primary)]">People with access</h2>
         <ul class="space-y-2">
           <li
-            class="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+            class="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]"
           >
             {@render name(data.owner)}
             Owner
           </li>
           {#each data.members as member (`${member.person.id}-${member.inherited}`)}
             <li
-              class="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+              class="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]"
             >
               {@render name(member.person)}
               {#if member.inherited}

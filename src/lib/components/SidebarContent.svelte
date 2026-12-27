@@ -8,7 +8,6 @@
     Star,
     Tag,
     Trash2,
-    Users,
     X,
   } from '@lucide/svelte';
   import { isContainerType } from '#lib/board-state.svelte.js';
@@ -18,8 +17,7 @@
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import SidebarTree from './SidebarTree.svelte';
 
-  export type SidebarPanel =
-    'search' | 'shortcuts' | 'labels' | 'templates' | 'trash' | 'users' | 'settings';
+  export type SidebarPanel = 'search' | 'shortcuts' | 'labels' | 'templates' | 'trash';
 
   let {
     query = $bindable(),
@@ -30,9 +28,9 @@
     searching,
     activeBoardId,
     isMyWork,
+    isSettings,
     ancestorIds,
     counts,
-    showUsers,
     drag,
     onUnfavorite,
     onOpenPanel,
@@ -47,10 +45,9 @@
     /** Null on pages that do not show a board. */
     activeBoardId: string | null;
     isMyWork: boolean;
+    isSettings: boolean;
     ancestorIds: Set<string>;
     counts: Partial<Record<SidebarPanel, number>>;
-    /** Account management, for admins only. */
-    showUsers: boolean;
     drag: SidebarDragController;
     onUnfavorite: (favorite: FavoriteItem) => void;
     onOpenPanel: (panel: SidebarPanel) => void;
@@ -60,7 +57,7 @@
 
   let isFiltering = $derived(query.trim().length > 0);
 
-  const ALL_PANELS: Array<{
+  const PANELS: Array<{
     id: SidebarPanel;
     label: string;
     hint: string;
@@ -69,11 +66,7 @@
     { id: 'labels', label: 'Labels', hint: 'Manage labels', icon: Tag },
     { id: 'templates', label: 'Templates', hint: 'Manage board templates', icon: LayoutTemplate },
     { id: 'trash', label: 'Trash', hint: 'Restore deleted items', icon: Trash2 },
-    { id: 'users', label: 'Users', hint: 'Manage users', icon: Users },
-    { id: 'settings', label: 'Settings', hint: 'Open settings', icon: Settings },
   ];
-
-  let panels = $derived(ALL_PANELS.filter((panel) => panel.id !== 'users' || showUsers));
 
   let trees = $derived([
     { title: 'Boards', nodes: filteredTree.filter((n) => !n.owner) },
@@ -270,7 +263,7 @@
 </div>
 
 <div class="space-y-0.5 border-t border-[var(--border)] p-2.5">
-  {#each panels as { id, label, hint, icon: PanelIcon } (id)}
+  {#each PANELS as { id, label, hint, icon: PanelIcon } (id)}
     <button
       type="button"
       onclick={() => {
@@ -293,4 +286,16 @@
       {/if}
     </button>
   {/each}
+  <a
+    href="/settings"
+    title="Open settings"
+    aria-current={isSettings ? 'page' : undefined}
+    onclick={onNavigate}
+    class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors {isSettings
+      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+  >
+    <Settings class="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+    Settings
+  </a>
 </div>

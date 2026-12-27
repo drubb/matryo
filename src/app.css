@@ -157,8 +157,55 @@ html[data-font-size='large'] {
   overflow: hidden;
 }
 
-html[data-card-layout='minimal'] .entry-description {
+/* Only the title and small details. Labels are dots, and their names stay readable for
+   screen readers and in tooltips. */
+html[data-card-layout='minimal'] :is(.entry-description, .entry-extra),
+html:not([data-card-layout='minimal']) .entry-minimal-only {
   display: none;
+}
+
+html[data-card-layout='minimal'] .entry-card .label-chip {
+  border-color: transparent;
+  background: none;
+  padding-inline: 0;
+}
+
+html[data-card-layout='minimal'] .entry-card .label-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+html[data-card-layout='minimal'] .entry-card .label-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Touch screens show the buttons all the time. A row of them would be larger than the rest of
+   the card, so only the one that opens the entry stays, next to the title. */
+@media (hover: none) {
+  html[data-card-layout='minimal'] .entry-actions {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  html[data-card-layout='minimal'] .entry-actions > :not(.entry-open) {
+    display: none;
+  }
+
+  html[data-card-layout='minimal'] .entry-head {
+    padding-right: 1.75rem;
+  }
+
+  html[data-card-layout='minimal'] .entry-favorite {
+    display: inline-flex;
+  }
 }
 
 html[data-card-layout='detailed'] .entry-title {

@@ -419,7 +419,7 @@
 
   async function handleShortcut(e: KeyboardEvent) {
     if (e.key === 'Escape' && selection.active && !e.defaultPrevented) {
-      if (!document.querySelector('dialog[open]')) stopSelecting();
+      if (!document.querySelector('dialog[open], :popover-open')) stopSelecting();
       return;
     }
     const shortcut = kbDnd.active ? null : readShortcut(e, singleKeyShortcuts);
@@ -450,7 +450,11 @@
 
 <svelte:window onkeydown={handleShortcut} />
 
-<div bind:this={viewEl} class="flex h-full flex-col overflow-hidden">
+<!-- Scrolls as a whole if the header leaves too little space, such as on a phone held sideways. -->
+<div
+  bind:this={viewEl}
+  class="kanban-scroll flex h-full flex-col overflow-x-hidden overflow-y-auto"
+>
   {#if board.archivedAt}
     <div
       class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-muted)] px-5 py-2 text-sm text-[var(--text-primary)]"
@@ -529,7 +533,7 @@
   {#if collectionColumn}
     <!-- Collection grid view (no columns) -->
     <div
-      class="kanban-scroll flex-1 overflow-y-auto px-5 pt-1 pb-6"
+      class="kanban-scroll min-h-[min(22rem,100%)] flex-1 overflow-y-auto px-5 pt-1 pb-6"
       role="list"
       aria-label={`${board.title} entries`}
       ondragover={(e) => {
@@ -589,7 +593,9 @@
     </div>
   {:else}
     <!-- Horizontal Kanban canvas -->
-    <div class="kanban-scroll flex flex-1 items-start gap-4 overflow-x-auto px-5 pt-1 pb-6">
+    <div
+      class="kanban-scroll flex min-h-[min(22rem,100%)] flex-1 items-start gap-4 overflow-x-auto px-5 pt-1 pb-6"
+    >
       {#each sortedColumns as column (column.id)}
         <Column
           {column}

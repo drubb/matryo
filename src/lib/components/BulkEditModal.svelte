@@ -140,7 +140,7 @@
             : 'You have no labels yet. Create them with Manage labels in the sidebar.'}
         </p>
       {:else}
-        <fieldset>
+        <fieldset class="min-w-0">
           <legend class="sr-only">Labels</legend>
           <ul class="kanban-scroll max-h-[calc(var(--safe-height)*0.4)] space-y-2 overflow-y-auto">
             {#each labels as label (label.id)}

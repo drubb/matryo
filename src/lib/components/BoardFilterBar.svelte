@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { ChevronDown, Tag, X } from '@lucide/svelte';
   import type { BoardFilter } from '#lib/board-filter.svelte.js';
   import { DUE_FILTERS } from '#lib/due-date.js';
   import { personName } from '#lib/people.js';
   import type { Label, Person } from '#lib/types.js';
+  import Dropdown from './Dropdown.svelte';
   import LabelChip from './LabelChip.svelte';
 
   let {
@@ -41,15 +43,23 @@
     bind:value={filter.text}
     placeholder="Filter entries…"
     aria-label="Filter entries by text"
-    class="{fieldClass} w-44"
+    class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32 sm:w-44"
   />
-  <select bind:value={filter.due} aria-label="Filter by due date" class={fieldClass}>
+  <select
+    bind:value={filter.due}
+    aria-label="Filter by due date"
+    class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32"
+  >
     {#each DUE_FILTERS as option (option.value)}
       <option value={option.value}>{option.label}</option>
     {/each}
   </select>
   {#if people.length > 0 || filter.person !== 'any'}
-    <select bind:value={filter.person} aria-label="Filter by person" class="{fieldClass} max-w-44">
+    <select
+      bind:value={filter.person}
+      aria-label="Filter by person"
+      class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32 sm:max-w-44"
+    >
       <option value="any">Anyone</option>
       <option value="none">Nobody assigned</option>
       {#each people as person (person.id)}
@@ -57,16 +67,47 @@
       {/each}
     </select>
   {/if}
-  {#each labels as label (label.id)}
-    <button
-      type="button"
-      aria-pressed={filter.labelIds.includes(label.id)}
-      title={`Filter by label ${label.name}`}
-      onclick={() => filter.toggleLabel(label.id)}
-      class="inline-flex max-w-40 cursor-pointer rounded-full"
+  {#if labels.length > 0}
+    <Dropdown
+      label="Filter by labels"
+      class="{fieldClass} inline-flex cursor-pointer items-center gap-1.5"
     >
-      <LabelChip {label} checked={filter.labelIds.includes(label.id)} />
-    </button>
+      {#snippet button()}
+        <Tag class="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+        Labels
+        <ChevronDown class="h-3 w-3 text-[var(--text-secondary)]" />
+      {/snippet}
+      {#snippet children()}
+        <div class="flex max-w-xs flex-wrap gap-1.5 p-1">
+          {#each labels as label (label.id)}
+            <button
+              type="button"
+              aria-pressed={filter.labelIds.includes(label.id)}
+              title={`Filter by label ${label.name}`}
+              onclick={() => filter.toggleLabel(label.id)}
+              class="inline-flex max-w-full cursor-pointer rounded-full"
+            >
+              <LabelChip {label} checked={filter.labelIds.includes(label.id)} />
+            </button>
+          {/each}
+        </div>
+      {/snippet}
+    </Dropdown>
+  {/if}
+  {#each labels.filter((l) => filter.labelIds.includes(l.id)) as label (label.id)}
+    <span class="inline-flex max-w-40">
+      <LabelChip {label}>
+        <button
+          type="button"
+          onclick={() => filter.toggleLabel(label.id)}
+          aria-label={`Stop filtering by label ${label.name}`}
+          title="Remove from the filter"
+          class="-mr-0.5 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-70 hover:bg-[var(--text-primary)]/15 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-offset-0!"
+        >
+          <X class="h-3 w-3" />
+        </button>
+      </LabelChip>
+    </span>
   {/each}
   {#if filter.active}
     <span role="status" class="text-xs text-[var(--text-secondary)] tabular-nums">

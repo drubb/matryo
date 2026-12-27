@@ -44,7 +44,7 @@
           <span class="sr-only">(opens in new tab)</span>
         </a>
       {/if}
-      <EntryMeta {entry} {labels} />
+      <EntryMeta {entry} {labels} showAll />
       {#if !entry.description}
         <p class="text-sm text-[var(--text-secondary)]">No description</p>
       {:else if entry.type === 'card'}
