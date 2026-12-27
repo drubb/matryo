@@ -121,7 +121,7 @@ Everything that was added or changed since the upgrade is lost.
 3. Copy the `matryo.db.bak-v…` file from the time of the upgrade to `matryo.db`.
 4. Start the older version.
 
-### Notes for schema version 8
+### Notes for 2.5.0 (schema version 8)
 
 - Each user can now have [several API tokens](security.md#api-tokens). The token from before keeps working and appears in the list as "Browser extension". It can do the same as before, so the extension needs no change.
 - `/api/auth/token` was replaced by `/api/auth/tokens`. Both need a browser session.
