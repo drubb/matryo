@@ -103,6 +103,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
   - Keep `Board location` / `Column` / `Position` fields in `EntryModal.svelte` as the non-drag move path.
 - **Limits on cards:** `EntryMeta` shows three labels and three people, then only counts them. Set `showAll` where there is space for everything. Parts of a card that the minimal layout leaves out have the class `entry-extra`.
 - **Long names:** Text that can be cut (`truncate`) needs a `title` with the full text. A `<fieldset>` around it needs `min-w-0`, or it grows with the longest name.
+- **Selection fields:** `src/app.css` gives every `<select>` its arrow and the space for it, since Safari draws a box of its own otherwise. Do not add an arrow or right padding to single ones.
 - **Wording:** Use **"Board"**, never "Sub-Board".
 - **Privacy & security:**
   - Never store plaintext passwords, session tokens, or API bearer tokens.

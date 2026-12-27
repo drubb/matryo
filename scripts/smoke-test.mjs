@@ -2024,6 +2024,34 @@ async function runUploadAndBrowserTests() {
       await api(`/api/entries/${board.id}`, 'DELETE');
     });
 
+    await test('a long path is shortened, and a menu has the rest of it', async () => {
+      const ids = [];
+      let columnId = col2Id;
+      for (const title of ['Deep 1', 'Deep 2', 'Deep 3']) {
+        const board = await api(`/api/columns/${columnId}/entries`, 'POST', {
+          type: 'board',
+          title,
+        });
+        ids.push(board.id);
+        columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      }
+      await page.goto(`${srv.origin}/boards/${ids[2]}`, { waitUntil: 'networkidle2' });
+      const path = () =>
+        page.$$eval('nav[aria-label="Breadcrumb"] > ol > li > a', (all) =>
+          all.map((a) => a.textContent.trim()),
+        );
+      assert.deepEqual((await path()).slice(0, 2), ['Home', 'Deep 2']);
+      await page.click('button[title="Show the whole path"]');
+      await page.waitForSelector('[popover]:popover-open[style*="top"]');
+      await page.click(`[popover] a[href="/boards/${ids[0]}"]`);
+      await page.waitForFunction(
+        () => document.querySelector('main h1')?.textContent.trim() === 'Deep 1',
+      );
+      assert.equal(await page.$(':popover-open'), null);
+      assert.equal((await path()).length, 2);
+      await api(`/api/entries/${ids[0]}`, 'DELETE');
+    });
+
     await test('calendar apps can subscribe to due dates', async () => {
       const card = await api(`/api/columns/${col1Id}/entries`, 'POST', {
         type: 'card',

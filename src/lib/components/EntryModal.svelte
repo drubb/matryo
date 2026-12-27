@@ -116,8 +116,8 @@
   let isArchived = $derived(Boolean(entry?.archivedAt));
   let isContainer = $derived(entry?.type === 'board' || entry?.type === 'collection');
   let showComments = $derived(!isContainer);
-  /** Cards have the space for their details next to the text. */
-  let isWide = $derived(entry?.type === 'card');
+  /** Cards and links have their details next to the text if there is enough space. */
+  let isWide = $derived(!isContainer);
 
   const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -626,90 +626,99 @@
         ]}
       >
         <div class="min-w-0 space-y-4">
-          {#if entry.type === 'link'}
-            <div>
-              <label
-                for="entry-url"
-                class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                URL
-              </label>
-              <div class="flex items-center gap-2">
-                <input
-                  id="entry-url"
-                  type="url"
-                  bind:value={linkUrl}
-                  oninput={handleLinkUrlInput}
-                  required
-                  placeholder="https://…"
-                  class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
-                />
-                <button
-                  type="button"
-                  onclick={refreshPreview}
-                  disabled={fetching || !linkUrl.trim()}
-                  title="Refresh metadata (fills empty fields without overwriting your text)"
-                  class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
+          <!-- For links, the preview is next to the address and the title on large screens -->
+          <div
+            class={[
+              'space-y-4',
+              entry.type === 'link' &&
+                'lg:grid lg:grid-cols-[minmax(0,1fr)_9rem] xl:grid-cols-[minmax(0,1fr)_12rem] lg:gap-4 lg:space-y-0',
+            ]}
+          >
+            {#if entry.type === 'link'}
+              <div>
+                <label
+                  for="entry-url"
+                  class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  {#if fetching}
-                    <LoaderCircle class="h-3.5 w-3.5 animate-spin" />
-                  {:else}
-                    <RefreshCw class="h-3.5 w-3.5" />
-                  {/if}
-                  Refresh
-                </button>
-              </div>
-              {#if pendingPreviewText}
-                <div
-                  role="status"
-                  class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]"
-                >
-                  <span>Metadata refreshed. Your existing title and description were kept.</span>
+                  URL
+                </label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="entry-url"
+                    type="url"
+                    bind:value={linkUrl}
+                    oninput={handleLinkUrlInput}
+                    required
+                    placeholder="https://…"
+                    class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+                  />
                   <button
                     type="button"
-                    onclick={applyPendingPreviewText}
-                    class="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
+                    onclick={refreshPreview}
+                    disabled={fetching || !linkUrl.trim()}
+                    title="Refresh metadata (fills empty fields without overwriting your text)"
+                    class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
                   >
-                    Apply fetched text
+                    {#if fetching}
+                      <LoaderCircle class="h-3.5 w-3.5 animate-spin" />
+                    {:else}
+                      <RefreshCw class="h-3.5 w-3.5" />
+                    {/if}
+                    <span class="lg:max-xl:sr-only">Refresh</span>
                   </button>
                 </div>
-              {/if}
-            </div>
+                {#if pendingPreviewText}
+                  <div
+                    role="status"
+                    class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]"
+                  >
+                    <span>Metadata refreshed. Your existing title and description were kept.</span>
+                    <button
+                      type="button"
+                      onclick={applyPendingPreviewText}
+                      class="cursor-pointer font-semibold text-[var(--accent)] hover:underline"
+                    >
+                      Apply fetched text
+                    </button>
+                  </div>
+                {/if}
+              </div>
 
-            <div
-              class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
-            >
-              {#if previewImage && previewImage !== brokenImage}
-                <img
-                  src={previewImage}
-                  alt={title}
-                  class="h-full w-full object-cover"
-                  {@attach onImageError(() => (brokenImage = previewImage))}
-                />
-              {:else}
-                <LinkFallbackPreview url={linkUrl} {siteName} />
-              {/if}
-            </div>
-          {/if}
+              <div
+                class="aspect-video overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-end"
+              >
+                {#if previewImage && previewImage !== brokenImage}
+                  <img
+                    src={previewImage}
+                    alt={title}
+                    class="h-full w-full object-cover"
+                    {@attach onImageError(() => (brokenImage = previewImage))}
+                  />
+                {:else}
+                  <LinkFallbackPreview url={linkUrl} {siteName} />
+                {/if}
+              </div>
+            {/if}
 
-          <div>
-            <label
-              for="entry-title"
-              class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              Title
-            </label>
-            <input
-              id="entry-title"
-              name="title"
-              type="text"
-              bind:value={title}
-              required
-              maxlength="200"
-              autofocus
-              placeholder={entry.type === 'board' ? 'Board title' : 'Title'}
-              class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
-            />
+            <div>
+              <label
+                for="entry-title"
+                class="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Title
+              </label>
+              <input
+                id="entry-title"
+                name="title"
+                type="text"
+                bind:value={title}
+                required
+                maxlength="200"
+                autofocus
+                placeholder={entry.type === 'board' ? 'Board title' : 'Title'}
+                class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+              />
+            </div>
           </div>
 
           <div>

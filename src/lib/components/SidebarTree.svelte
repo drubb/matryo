@@ -55,6 +55,13 @@
     onNavigate?: () => void;
   } = $props();
 
+  /** Deep levels move in less, so their names keep enough space. */
+  function indent(level: number): string {
+    const wide = Math.min(level, 4);
+    const narrow = Math.min(level - wide, 6);
+    return `${wide * 12 + narrow * 4 + 6}px`;
+  }
+
   let expandedBoards = $state<Record<string, boolean>>({});
   let expandedColumns = $state<Record<string, boolean>>({});
 
@@ -264,7 +271,7 @@
               : node.id === activeBoardId
                 ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
-          style:padding-left={`${depth * 12 + 6}px`}
+          style:padding-left={indent(depth)}
         >
           {#if hasNestedItems(node)}
             <button
@@ -405,7 +412,7 @@
                         dropTarget.mode === 'into'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-2 ring-[var(--accent)]/60'
                       : 'text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
-                  style:padding-left={`${(depth + 1) * 12 + 6}px`}
+                  style:padding-left={indent(depth + 1)}
                 >
                   {#if col.boards.length > 0}
                     <button
