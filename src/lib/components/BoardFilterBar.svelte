@@ -20,6 +20,12 @@
     totalCount: number;
   } = $props();
 
+  let textEl = $state<HTMLInputElement | null>(null);
+
+  export function focusText() {
+    textEl?.focus();
+  }
+
   const fieldClass =
     'rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]';
 </script>
@@ -30,6 +36,7 @@
   class="flex shrink-0 flex-wrap items-center gap-2 px-5 pb-3"
 >
   <input
+    bind:this={textEl}
     type="search"
     bind:value={filter.text}
     placeholder="Filter entries…"

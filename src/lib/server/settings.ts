@@ -4,6 +4,7 @@ import type { AppSettings, CardLayoutPreference, FontSizePreference } from '#lib
 
 const KEY_FONT_SIZE = 'font_size';
 const KEY_CARD_LAYOUT = 'card_layout';
+const KEY_SINGLE_KEY_SHORTCUTS = 'single_key_shortcuts';
 
 function parseFontSize(val: string): FontSizePreference {
   if (val === 'small' || val === 'medium' || val === 'large') return val;
@@ -33,19 +34,23 @@ export function getPublicSettings(db: DatabaseSync, actor: Actor): AppSettings {
   return {
     fontSize: parseFontSize(getSetting(db, actor.id, KEY_FONT_SIZE)),
     cardLayout: parseCardLayout(getSetting(db, actor.id, KEY_CARD_LAYOUT)),
+    singleKeyShortcuts: getSetting(db, actor.id, KEY_SINGLE_KEY_SHORTCUTS) !== 'off',
   };
 }
 
 export function updateSettings(
   db: DatabaseSync,
   actor: Actor,
-  input: { fontSize?: FontSizePreference; cardLayout?: CardLayoutPreference },
+  input: Partial<AppSettings>,
 ): AppSettings {
   if (input.fontSize !== undefined) {
     setSetting(db, actor.id, KEY_FONT_SIZE, input.fontSize);
   }
   if (input.cardLayout !== undefined) {
     setSetting(db, actor.id, KEY_CARD_LAYOUT, input.cardLayout);
+  }
+  if (input.singleKeyShortcuts !== undefined) {
+    setSetting(db, actor.id, KEY_SINGLE_KEY_SHORTCUTS, input.singleKeyShortcuts ? 'on' : 'off');
   }
   return getPublicSettings(db, actor);
 }

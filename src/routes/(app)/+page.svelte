@@ -11,4 +11,5 @@
   labels={data.labels}
   username={data.user.username}
   hasOtherUsers={data.hasOtherUsers}
+  singleKeyShortcuts={data.settings.singleKeyShortcuts}
 />

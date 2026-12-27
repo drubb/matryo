@@ -61,16 +61,26 @@ describe('link entries, settings, and previews', () => {
 
   it('persists font size and card layout settings and fetches built-in YouTube oEmbed previews', async () => {
     const { db, me } = openTestDb();
-    expect(getPublicSettings(db, me)).toEqual({ fontSize: 'large', cardLayout: 'standard' });
+    expect(getPublicSettings(db, me)).toEqual({
+      fontSize: 'large',
+      cardLayout: 'standard',
+      singleKeyShortcuts: true,
+    });
 
     expect(updateSettings(db, me, { fontSize: 'medium', cardLayout: 'detailed' })).toEqual({
       fontSize: 'medium',
       cardLayout: 'detailed',
+      singleKeyShortcuts: true,
     });
-    expect(getPublicSettings(db, me)).toEqual({ fontSize: 'medium', cardLayout: 'detailed' });
+    expect(getPublicSettings(db, me)).toMatchObject({ fontSize: 'medium', cardLayout: 'detailed' });
 
     updateSettings(db, me, { fontSize: 'small', cardLayout: 'minimal' });
-    expect(getPublicSettings(db, me)).toEqual({ fontSize: 'small', cardLayout: 'minimal' });
+    updateSettings(db, me, { singleKeyShortcuts: false });
+    expect(getPublicSettings(db, me)).toEqual({
+      fontSize: 'small',
+      cardLayout: 'minimal',
+      singleKeyShortcuts: false,
+    });
 
     const ytFetch = vi.fn().mockResolvedValue(
       new Response(

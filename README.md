@@ -29,6 +29,8 @@ docker run -d \
 - Boards, collections, Markdown cards, and links with previews, all of which can be placed in any column of any board
 - Drag-and-drop by mouse, touch, and keyboard, also between the board and the sidebar tree, with screen-reader announcements
 - Colored labels, due dates, checklists, and a filter on every board
+- Search across all boards, including comments, with filters for type, label, and due date
+- Keyboard shortcuts
 - A page with everything that is due or assigned to you, across all boards
 - Archive, a trash that keeps deleted items for 30 days, and undo
 - Board templates and favorites

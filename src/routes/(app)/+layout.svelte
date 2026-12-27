@@ -10,6 +10,7 @@
   import { transferPrompt } from '#lib/entry-api.svelte.js';
   import { applyFontSize } from '#lib/font-size.js';
   import { liveUpdates } from '#lib/live.js';
+  import { readShortcut } from '#lib/shortcuts.js';
   import { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import { filterBoardTree } from '#lib/sidebar-filter.js';
   import { toasts } from '#lib/toast.svelte.js';
@@ -18,10 +19,8 @@
     BoardTemplate,
     BoardTreeNode,
     BreadcrumbItem,
-    CardLayoutPreference,
     CurrentUser,
     FavoriteItem,
-    FontSizePreference,
     Label,
     SearchResult,
   } from '#lib/types.js';
@@ -30,6 +29,7 @@
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
   import SearchModal from '#lib/components/SearchModal.svelte';
   import SettingsModal from '#lib/components/SettingsModal.svelte';
+  import ShortcutsModal from '#lib/components/ShortcutsModal.svelte';
   import SidebarContent, { type SidebarPanel } from '#lib/components/SidebarContent.svelte';
   import TemplatesModal from '#lib/components/TemplatesModal.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
@@ -200,16 +200,29 @@
     }
   }
 
-  async function saveSettings(payload: {
-    fontSize?: FontSizePreference;
-    cardLayout?: CardLayoutPreference;
-  }) {
+  async function saveSettings(payload: Partial<AppSettings>) {
     await apiRequest<AppSettings>('/api/settings', {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
     toasts.show('Settings saved', 'success');
     await invalidateAll();
+  }
+
+  /** A dialog reports that it closed only after another one may have been opened instead. */
+  function closePanel(panel: SidebarPanel) {
+    if (openPanel === panel) openPanel = null;
+  }
+
+  function handleKeyDown(e: KeyboardEvent) {
+    if (drag.active) {
+      drag.handleKeyDown(e);
+      return;
+    }
+    const shortcut = readShortcut(e, data.settings.singleKeyShortcuts);
+    if (shortcut !== 'search' && shortcut !== 'help') return;
+    e.preventDefault();
+    openPanel = shortcut === 'search' ? 'search' : 'shortcuts';
   }
 
   async function logout() {
@@ -222,7 +235,7 @@
 </script>
 
 <svelte:window
-  onkeydown={drag.handleKeyDown}
+  onkeydown={handleKeyDown}
   onfocusin={drag.handleOutsideInteraction}
   onpointerdown={drag.handleOutsideInteraction}
 />
@@ -392,16 +405,16 @@
 <SearchModal
   open={openPanel === 'search'}
   initialQuery={searchQuery}
-  onClose={() => (openPanel = null)}
+  onClose={() => closePanel('search')}
 />
 
 <LabelsModal
   open={openPanel === 'labels'}
   labels={data.labels}
-  onClose={() => (openPanel = null)}
+  onClose={() => closePanel('labels')}
 />
 
-<TrashModal open={openPanel === 'trash'} onClose={() => (openPanel = null)} />
+<TrashModal open={openPanel === 'trash'} onClose={() => closePanel('trash')} />
 
 <TemplatesModal
   open={openPanel === 'templates'}
@@ -410,14 +423,14 @@
   isAdmin={data.user.role === 'admin'}
   onShare={shareTemplate}
   onDelete={deleteTemplate}
-  onClose={() => (openPanel = null)}
+  onClose={() => closePanel('templates')}
 />
 
 {#if data.user.role === 'admin'}
   <UsersModal
     open={openPanel === 'users'}
     currentUsername={data.user.username}
-    onClose={() => (openPanel = null)}
+    onClose={() => closePanel('users')}
   />
 {/if}
 
@@ -435,7 +448,18 @@
     await invalidateAll();
   }}
   onImported={() => invalidateAll()}
-  onClose={() => (openPanel = null)}
+  onShowShortcuts={() => (openPanel = 'shortcuts')}
+  onClose={() => closePanel('settings')}
+/>
+
+<ShortcutsModal
+  open={openPanel === 'shortcuts'}
+  singleKeys={data.settings.singleKeyShortcuts}
+  onChange={(singleKeyShortcuts) =>
+    saveSettings({ singleKeyShortcuts }).catch((err) =>
+      toasts.showError(err, 'Failed to save settings'),
+    )}
+  onClose={() => closePanel('shortcuts')}
 />
 
 <ConfirmDialog

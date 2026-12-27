@@ -232,6 +232,7 @@
     type="button"
     onclick={startOpen}
     title="Add entry"
+    data-new-entry
     class="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card)]/70 hover:text-[var(--text-primary)]"
   >
     <Plus class="h-4 w-4" />
@@ -421,6 +422,7 @@
 
     <input
       bind:this={inputEl}
+      data-new-entry
       bind:value={title}
       type="text"
       required={type !== 'link'}

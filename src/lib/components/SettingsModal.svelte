@@ -23,6 +23,7 @@
     onSave,
     onAccountUpdated,
     onImported,
+    onShowShortcuts,
     onClose,
   }: {
     open: boolean;
@@ -38,6 +39,7 @@
     }) => Promise<void>;
     onAccountUpdated?: (username: string) => Promise<void> | void;
     onImported?: () => Promise<void> | void;
+    onShowShortcuts: () => void;
     onClose: () => void;
   } = $props();
 
@@ -412,6 +414,22 @@
           </button>
         </div>
       </form>
+
+      <section class="flex items-center justify-between gap-4 border-t border-[var(--border)] pt-5">
+        <div class="min-w-0">
+          <h2 class="text-sm font-semibold text-[var(--text-primary)]">Keyboard</h2>
+          <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
+            See all shortcuts, or turn off the ones that are a single key.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick={onShowShortcuts}
+          class="shrink-0 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+        >
+          Shortcuts
+        </button>
+      </section>
 
       <!-- Account Credentials Form -->
       <form onsubmit={handleAccountSubmit} class="space-y-4 border-t border-[var(--border)] pt-5">

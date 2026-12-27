@@ -51,18 +51,29 @@ Drag cards, columns, boards, and collections by their handle, also between the b
 
 On a phone or tablet, put your finger on the handle and move it right away. Near the edge of the screen or of a column, the board scrolls along. For longer distances, it is easier to tap the pencil and choose the board and column in the dialog.
 
-### Keyboard
+### With the keyboard
 
-| Key                       | Action                                                          |
-| ------------------------- | --------------------------------------------------------------- |
-| `Enter` or `Space`        | On a drag handle: pick the item up, then drop it                |
-| Arrow keys                | Move the picked-up item, also between the board and the sidebar |
-| `Escape`                  | Cancel and return to where you started                          |
-| `Tab`                     | Cancel and move on to the next element                          |
-| `Ctrl`/`Cmd` + `]` or `[` | In the Markdown editor: indent or outdent                       |
-| `Ctrl`/`Cmd` + `Enter`    | In a comment: send it                                           |
+| Key                | Action                                                          |
+| ------------------ | --------------------------------------------------------------- |
+| `Enter` or `Space` | On a drag handle: pick the item up, then drop it                |
+| Arrow keys         | Move the picked-up item, also between the board and the sidebar |
+| `Escape`           | Cancel and return to where you started                          |
+| `Tab`              | Cancel and move on to the next element                          |
 
 Screen readers announce each step of a move.
+
+## Keyboard shortcuts
+
+| Key                       | Action                                                                    |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `Ctrl`/`Cmd` + `K` or `/` | Search on all boards                                                      |
+| `N`                       | Add an entry to the column that has the focus, otherwise to the first one |
+| `F`                       | Filter the board                                                          |
+| `?`                       | Show all shortcuts                                                        |
+| `Ctrl`/`Cmd` + `]` or `[` | In the Markdown editor: indent or outdent                                 |
+| `Ctrl`/`Cmd` + `Enter`    | In a comment: send it                                                     |
+
+Single keys do nothing while you are typing or while a dialog is open. If they get in your way, for example with speech input, turn them off under **Settings > Keyboard**.
 
 ## Templates
 

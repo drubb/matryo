@@ -9,6 +9,7 @@
   import { BoardKeyboardDrag } from '#lib/board-keyboard-dnd.svelte.js';
   import { boardHref, BoardState, isContainerType } from '#lib/board-state.svelte.js';
   import { KEYBOARD_DND_CONTEXT, type KeyboardDragController } from '#lib/dnd.js';
+  import { readShortcut } from '#lib/shortcuts.js';
   import { toasts } from '#lib/toast.svelte.js';
   import { personName } from '#lib/people.js';
   import type {
@@ -46,6 +47,7 @@
     labels: ownLabels,
     username,
     hasOtherUsers,
+    singleKeyShortcuts,
   }: {
     initialDetail: BoardDetail;
     boardTree: BoardTreeNode[];
@@ -53,6 +55,7 @@
     labels: Label[];
     username: string;
     hasOtherUsers: boolean;
+    singleKeyShortcuts: boolean;
   } = $props();
 
   const boardState = new BoardState(() => initialDetail);
@@ -310,9 +313,32 @@
     toasts.show(`Converted “${updated.board.title}” to ${payload.targetType}`, 'success');
     await invalidateAll();
   }
+
+  let viewEl = $state<HTMLElement | null>(null);
+  let filterBar = $state<ReturnType<typeof BoardFilterBar> | null>(null);
+
+  async function handleShortcut(e: KeyboardEvent) {
+    const shortcut = kbDnd.active ? null : readShortcut(e, singleKeyShortcuts);
+    if (shortcut === 'new-entry') {
+      const column = document.activeElement?.closest('section[id^="col-"]');
+      const control = (column ?? viewEl)?.querySelector<HTMLElement>('[data-new-entry]');
+      if (!control) return;
+      e.preventDefault();
+      // Either the button that opens the form, or the field of a form that is open already
+      if (control instanceof HTMLButtonElement) control.click();
+      else control.focus();
+    } else if (shortcut === 'filter') {
+      e.preventDefault();
+      filter.open = true;
+      await tick();
+      filterBar?.focusText();
+    }
+  }
 </script>
 
-<div class="flex h-full flex-col overflow-hidden">
+<svelte:window onkeydown={handleShortcut} />
+
+<div bind:this={viewEl} class="flex h-full flex-col overflow-hidden">
   {#if board.archivedAt}
     <div
       class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-muted)] px-5 py-2 text-sm text-[var(--text-primary)]"
@@ -364,6 +390,7 @@
 
   {#if filter.open}
     <BoardFilterBar
+      bind:this={filterBar}
       {filter}
       {labels}
       people={assignedPeople}

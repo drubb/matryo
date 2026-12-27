@@ -451,6 +451,12 @@ async function main() {
         await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       }
 
+      await page.keyboard.press('?');
+      await page.waitForSelector('dialog[open] kbd');
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ shortcuts (${theme})`);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+
       // 3c. Filter bar
       await page.click('button[title="Filter entries"]');
       await page.waitForSelector('[aria-label="Filter this board"]');

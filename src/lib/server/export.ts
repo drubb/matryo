@@ -84,6 +84,7 @@ export const workspaceExportSchema = z.object({
     .object({
       fontSize: z.enum(['small', 'medium', 'large']).optional(),
       cardLayout: z.enum(['minimal', 'standard', 'detailed']).optional(),
+      singleKeyShortcuts: z.boolean().optional(),
     })
     .optional(),
   entries: z.array(exportEntrySchema).min(1),

@@ -17,7 +17,8 @@
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import SidebarTree from './SidebarTree.svelte';
 
-  export type SidebarPanel = 'search' | 'labels' | 'templates' | 'trash' | 'users' | 'settings';
+  export type SidebarPanel =
+    'search' | 'shortcuts' | 'labels' | 'templates' | 'trash' | 'users' | 'settings';
 
   let {
     query = $bindable(),

@@ -12,7 +12,6 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 | 5   | Trello and bookmark import                                       | High                | M      | None            | Adds to existing boards instead of replacing them    |
 | 6   | Notifications (inbox, then push or ntfy)                         | High                | M + M  | None            | Mainly for instances with several users              |
 | 7   | Attachments                                                      | High                | L      | None            | Together with a ZIP export                           |
-| 9   | [Keyboard shortcuts](https://github.com/drubb/matryo/issues/6)   | Medium              | S      | None            | `Ctrl+K` for search, a key for a new card            |
 | 10  | [Calendar feed (iCal)](https://github.com/drubb/matryo/issues/8) | Medium              | S      | None            | Can use the same query as My work                    |
 | 11  | Extension in the Chrome Web Store, plus Firefox                  | Medium              | S to M | None            | Installing needs developer mode so far               |
 | 12  | PWA: share target and offline reading                            | Medium              | M      | None            | Share target probably not on iOS, no offline editing |

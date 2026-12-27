@@ -227,6 +227,8 @@ export type CardLayoutPreference = 'minimal' | 'standard' | 'detailed';
 export interface AppSettings {
   fontSize: FontSizePreference;
   cardLayout: CardLayoutPreference;
+  /** Whether shortcuts that are a single key are turned on. */
+  singleKeyShortcuts: boolean;
 }
 
 export interface LinkPreview {
@@ -494,6 +496,7 @@ export const httpUrlSchema = z
 export const updateSettingsSchema = z.object({
   fontSize: z.enum(['small', 'medium', 'large']).optional(),
   cardLayout: z.enum(['minimal', 'standard', 'detailed']).optional(),
+  singleKeyShortcuts: z.boolean().optional(),
 });
 
 export const previewLinkSchema = z.object({

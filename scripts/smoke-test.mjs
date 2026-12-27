@@ -1547,6 +1547,86 @@ async function runUploadAndBrowserTests() {
       await api(`/api/labels/${label.id}`, 'DELETE');
     });
 
+    await test('keyboard shortcuts work on boards, but not in fields and dialogs', async () => {
+      const press = async (key, modifier) => {
+        if (modifier) await page.keyboard.down(modifier);
+        await page.keyboard.press(key);
+        if (modifier) await page.keyboard.up(modifier);
+      };
+      const dialogTitle = () =>
+        page.evaluate(() => document.querySelector('dialog[open] h1')?.textContent.trim() ?? null);
+      const waitForDialog = (title) =>
+        page.waitForFunction(
+          (text) =>
+            (document.querySelector('dialog[open] h1')?.textContent.trim() ?? null) === text,
+          {},
+          title,
+        );
+      const activeLabel = () =>
+        page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await press('k', 'Control');
+      await waitForDialog('Search');
+      assert.equal(await activeLabel(), 'Search titles, text, links, and comments');
+      await page.keyboard.type('n?/');
+      assert.equal(await dialogTitle(), 'Search');
+      await press('Escape'); // Clears the field first
+      if (await dialogTitle()) await press('Escape');
+      await waitForDialog(null);
+
+      await press('f');
+      await page.waitForFunction(
+        () => document.activeElement.getAttribute('aria-label') === 'Filter entries by text',
+      );
+      await page.keyboard.type('n');
+      assert.equal(
+        await page.$eval('[aria-label="Filter entries by text"]', (el) => el.value),
+        'n',
+      );
+      await page.evaluate(() => document.activeElement.blur());
+
+      // In the column that has the focus, otherwise in the first one
+      const formColumn = () =>
+        page.evaluate(() =>
+          document.activeElement.closest('section[id^="col-"]')?.id.replace('col-', ''),
+        );
+      await press('n');
+      await page.waitForSelector('form input[data-new-entry]');
+      assert.equal(await formColumn(), col1Id);
+      assert.equal(await page.$eval('form input[data-new-entry]', (el) => el.value), '');
+      await page.focus(`#col-${col2Id} button`);
+      await press('n');
+      await page.waitForSelector(`#col-${col2Id} form input[data-new-entry]`);
+      assert.equal(await formColumn(), col2Id);
+
+      // The list of shortcuts, from the settings and with a key
+      await page.click('button[title="Open settings"]');
+      await waitForDialog('Settings');
+      await clickText('Shortcuts');
+      await waitForDialog('Keyboard shortcuts');
+      assert.ok(await page.evaluate(() => document.activeElement.closest('dialog[open]')));
+      const reloaded = page.waitForResponse((res) => res.url().includes('__data.json'));
+      await page.click('dialog[open] input[type="checkbox"]');
+      await (await reloaded).text();
+      await new Promise((r) => setTimeout(r, 200));
+      assert.equal((await api('/api/settings')).singleKeyShortcuts, false);
+      await press('Escape');
+      await waitForDialog(null);
+      await page.evaluate(() => document.activeElement.blur());
+      await press('?');
+      await press('k', 'Control');
+      await waitForDialog('Search');
+      await press('Escape');
+      await waitForDialog(null);
+
+      await api('/api/settings', 'PATCH', { singleKeyShortcuts: true });
+      await page.goto(`${srv.origin}/my-work`, { waitUntil: 'networkidle2' });
+      await press('?');
+      await waitForDialog('Keyboard shortcuts');
+      await collectCsp();
+    });
+
     await test('My work follows the time zone of the browser and changes made elsewhere', async () => {
       const { columns } = await api(`/api/boards/${subBoard.id}`);
       const card = await api(`/api/columns/${columns[0].id}/entries`, 'POST', {

@@ -48,20 +48,21 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
 - `scripts/create-backup.mjs` — Creates a backup, for `scripts/backup.mjs` and for the scheduled ones in `src/lib/server/scheduled-backups.ts`. The names of the backup folders are the only record of when one was made. `jobs.ts` runs recurring tasks (`startJob`).
 - `src/lib/server/my-work.ts` — Entries with a due date or assigned to the user from all boards (`listWork`). `src/lib/my-work.ts` groups them in the browser, whose time zone decides what is due today.
-- `src/lib/server/settings.ts` — Preferences per user, stored in `user_settings` (`fontSize`, `cardLayout`).
+- `src/lib/server/settings.ts` — Preferences per user, stored in `user_settings` (`fontSize`, `cardLayout`, `singleKeyShortcuts`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
 - `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, and `board-filter` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
 - `src/lib/touch-drag.ts` — Sends drag events for a finger on a drag handle (`{@attach touchDrag}`), so drop targets need no code for touch. Every new drag handle needs it.
 - `src/service-worker/` — Caches only hashed build files and `static/offline.html`. Never cache pages, API responses, or uploads. It has its own `tsconfig.json`, which `pnpm check` covers. It is registered only in builds, not by `pnpm dev`.
 - `src/lib/entry-api.svelte.ts` — `patchEntry`, for every change of an entry from the client. It asks before a move to another owner, which the server refuses with `428` until `transferOwnership` is set.
+- `src/lib/shortcuts.ts` — Keyboard shortcuts of the app (`readShortcut`). The app layout handles the ones that work everywhere and `BoardView` those for boards. New ones also belong into `ShortcutsModal.svelte` and the user guide.
 - `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
 - `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `sharing`, `templates`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `sharing`, `templates`).
 
 ## Conventions & Gotchas
 
