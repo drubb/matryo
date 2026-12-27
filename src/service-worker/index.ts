@@ -8,6 +8,8 @@ const CACHE = `${CACHE_PREFIX}${version}`;
 const OFFLINE_PAGE = '/offline.html';
 /** The names contain a hash of the content, so a page never gets such a file from another version. */
 const IMMUTABLE_FILES = '/_app/immutable/';
+/** Opened by the share menu of the device, see `share_target` in the manifest. */
+const SHARE_PAGE = '/share';
 /** Reverse proxies answer with these while Matryo is not running. */
 const UNREACHABLE = new Set([502, 503, 504]);
 
@@ -36,7 +38,10 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (request.mode === 'navigate') event.respondWith(loadPage(request));
+  if (request.mode === 'navigate' && url.pathname === SHARE_PAGE && url.search) {
+    // What comes after the `#` is not part of the request, so the text stays out of the server's logs
+    event.respondWith(Response.redirect(`${SHARE_PAGE}#${url.search.slice(1)}`, 303));
+  } else if (request.mode === 'navigate') event.respondWith(loadPage(request));
   else if (url.pathname.startsWith(IMMUTABLE_FILES)) event.respondWith(loadFile(request));
 });
 

@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { loginHref } from './next-path.js';
 
 export class ApiError extends Error {
   status: number;
@@ -43,7 +44,7 @@ export async function apiRequest<T>(url: string, options: RequestInit = {}): Pro
   });
 
   if (res.status === 401 && !url.startsWith('/api/auth/')) {
-    await goto('/login');
+    await goto(loginHref(location.pathname + location.search) + location.hash);
     throw new ApiError(401, 'Session expired');
   }
 

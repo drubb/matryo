@@ -575,6 +575,19 @@ async function main() {
       };
       await auditMyWork('/my-work');
 
+      // 5c. Saving what another app has shared
+      const auditShare = async (label) => {
+        const query = 'title=Shared&url=https://example.com/shared';
+        await page.goto(`${ORIGIN}/share?${query}`, { waitUntil: 'networkidle2' });
+        await page.evaluate((t) => {
+          document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+        }, theme);
+        await page.waitForSelector('#share-board');
+        await new Promise((r) => setTimeout(r, 250));
+        totalViolations += await runAuditOnPage(page, pourBundle, `${label} (${theme})`);
+      };
+      await auditShare('/share');
+
       // 6. Mobile viewport + drawer
       await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
       await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
@@ -585,6 +598,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/ mobile (${theme})`);
       await auditMyWork('/my-work mobile');
+      await auditShare('/share mobile');
       await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
 
       await page.click('button[aria-label="Open boards sidebar"]');

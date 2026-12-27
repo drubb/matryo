@@ -64,6 +64,8 @@ Earlier versions of an entry are visible to the owner, and to editors only as fa
 
 A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection. Boards, API responses, and images are never part of it.
 
+When you share something with the installed app from another app, your browser keeps the title and the text until you save. Only a web address goes to your Matryo server right away, to check whether you have saved it already. Matryo does not contact the website before you save or ask for a preview. If the service worker is not active, or if you use the address with `?url=` yourself, for example in an iPhone shortcut, the shared text is part of the address and can end up in the access logs of the server or a reverse proxy.
+
 ## Search engines
 
 Matryo asks search engines not to list any of its pages, including the sign-in page and invite and reset links (`X-Robots-Tag: noindex, nofollow`). This does not hide a public instance from people or scanners that look for it. If it does not need to be public, put it behind a VPN or access control in your reverse proxy. Do not block crawlers with a `robots.txt`, because they would then never see the header.

@@ -150,6 +150,20 @@ You can install Matryo on phones and computers, so that it has its own icon and 
 
 The app needs a connection to the server. Without one, it only shows a page that says so. After an update of the server, Matryo offers to reload, or loads the new version with the next page you open.
 
+### Saving pages from the phone
+
+On Android, the installed app appears in the share menu of other apps. Share a page or a text with it, choose the board and the column, and save. Matryo remembers the place for the next time. An address becomes a link with a preview, and any other text becomes a card. Images and other files cannot be shared.
+
+If Matryo is missing in the menu, open the app once. If that does not help, for example when you installed it before version 2.7.0, remove it and install it again.
+
+iPhones and iPads do not offer web apps in the share menu. The **Shortcuts** app can fill the gap:
+
+1. Create a shortcut, turn on **Show in Share Sheet** in its details, and let it receive URLs.
+2. Add the action **URL Encode** for the shortcut input.
+3. Add the action **Open URLs** with `https://matryo.example.com/share?url=` followed by the encoded text.
+
+This opens Safari, so you have to be signed in there. The page also works as a bookmark: `https://matryo.example.com/share` shows an empty form.
+
 ## Export and import
 
 Under **Settings → Data & Backup**, you can save your boards as a JSON file, including images, and import such a file.

@@ -30,7 +30,8 @@
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      await goto('/', { invalidateAll: true });
+      // Browsers keep what comes after the `#` when the server sends them here
+      await goto(data.next + location.hash, { invalidateAll: true });
     } catch (err) {
       error = err instanceof Error ? err.message : 'Authentication failed';
       if (needsSetup && error.toLowerCase().includes('already been created')) {

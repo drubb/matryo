@@ -9,6 +9,8 @@
     RefreshCw,
     X,
   } from '@lucide/svelte';
+  import { untrack } from 'svelte';
+  import type { SharedContent } from '#lib/shared-content.js';
   import type {
     BoardTemplate,
     CreateEntryPayload,
@@ -24,17 +26,24 @@
 
   let {
     templates = [],
+    shared = null,
     onCreate,
+    onCancel,
   }: {
     templates?: BoardTemplate[];
+    /** Content from another app. The form is open from the start then. */
+    shared?: SharedContent | null;
     onCreate: (payload: CreateEntryPayload) => Promise<void>;
+    onCancel?: () => void;
   } = $props();
 
-  let open = $state(false);
-  let type = $state<EntryType>('card');
-  let title = $state('');
-  let description = $state('');
-  let linkUrl = $state('');
+  // Only the first value counts, since people can change it from here on.
+  const initial = untrack(() => shared);
+  let open = $state(initial !== null);
+  let type = $state<EntryType>(initial?.type ?? 'card');
+  let title = $state(initial?.title ?? '');
+  let description = $state(initial?.description ?? '');
+  let linkUrl = $state(initial?.url ?? '');
   let removeQueryParams = $state(true);
   /** Data fetched for `linkUrl`. Dropped as soon as the URL changes. */
   let preview = $state.raw<LinkPreview | null>(null);
@@ -81,9 +90,14 @@
     previewAttemptFailed = false;
   }
 
-  function cancel() {
+  function close() {
     open = false;
     resetFields();
+  }
+
+  function cancel() {
+    close();
+    onCancel?.();
   }
 
   /** Forgets everything that was fetched for another URL, but keeps text the user typed. */
@@ -174,7 +188,7 @@
       siteName: preview?.siteName || host,
       embedUrl: preview ? preview.embedUrl : deriveEmbedUrl(url),
     });
-    cancel();
+    close();
   }
 
   async function saveLinkWithoutPreview() {
@@ -197,8 +211,11 @@
       if (!linkUrl.trim()) return;
       submitting = true;
       try {
-        // Fetch the preview first if the user has neither done so nor entered a title
-        if (!title.trim() && !previewAttemptFailed && !(await loadPreview())) return;
+        // Fetch the preview first if the user has neither done so nor entered a title. Shared
+        // links often come with a title, but nobody had the chance to fetch anything for them.
+        const needsPreview = !title.trim() || (initial !== null && !preview);
+        if (needsPreview && !previewAttemptFailed && !(await loadPreview()) && !title.trim())
+          return;
         await createLink();
       } catch {
         // onCreate has already reported the problem; the form stays open for another try.
@@ -218,7 +235,7 @@
         description,
         ...(type === 'board' ? { templateId: selectedTemplateId || null } : {}),
       });
-      cancel();
+      close();
     } catch {
       // onCreate has already reported the problem; the form stays open for another try.
     } finally {

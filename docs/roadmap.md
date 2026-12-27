@@ -6,17 +6,17 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 - **Effort** is relative. S means a few files without a schema change. M means new endpoints and UI, perhaps with a small migration. L also affects areas such as access rules, trash, export, or cleanup.
 - **Depends on** uses the numbers in the first column. "Needs" means that the other feature has to come first. "Better after" means that it does not have to, but that the other order causes extra work later.
 
-| #   | Feature                                                                            | Value               | Effort | Depends on      | Note                                                 |
-| --- | ---------------------------------------------------------------------------------- | ------------------- | ------ | --------------- | ---------------------------------------------------- |
-| 6   | Notifications (inbox, then push or ntfy)                                           | High                | M + M  | None            | Mainly for instances with several users              |
-| 7   | Attachments                                                                        | High                | L      | None            | Together with a ZIP export                           |
-| 11  | Extension in the Chrome Web Store, plus Firefox                                    | Medium              | S to M | None            | Installing needs developer mode so far               |
-| 12  | PWA: [share target](https://github.com/drubb/matryo/issues/12) and offline reading | Medium              | M      | None            | Share target probably not on iOS, no offline editing |
-| 13  | OpenAPI for a supported subset                                                     | Medium              | M      | None            | Request schemas exist already                        |
-| 14  | Duplicate and content templates                                                    | Medium              | M      | Better after 7  | Copies must include attached files                   |
-| 18  | Recurring cards                                                                    | Medium              | M      | None            | Can use the job runner of the scheduled backups      |
-| 19  | Two-factor sign-in                                                                 | Medium              | M      | None            | Design together with 21 if both are wanted           |
-| 20  | Public read-only links                                                             | Medium              | L      | Better after 7  | Must also cover access to attached files             |
-| 21  | Single sign-on (OIDC)                                                              | Low to medium       | L      | None            | Mostly for teams                                     |
-| 22  | Webhooks                                                                           | Low                 | M      | Better after 13 | Receivers usually fetch details through the API      |
-| 23  | Translations                                                                       | Depends on audience | L      | None            | Gets more expensive with every new feature           |
+| #   | Feature                                         | Value               | Effort | Depends on      | Note                                            |
+| --- | ----------------------------------------------- | ------------------- | ------ | --------------- | ----------------------------------------------- |
+| 6   | Notifications (inbox, then push or ntfy)        | High                | M + M  | None            | Mainly for instances with several users         |
+| 7   | Attachments                                     | High                | L      | None            | Together with a ZIP export                      |
+| 11  | Extension in the Chrome Web Store, plus Firefox | Medium              | S to M | None            | Installing needs developer mode so far          |
+| 12  | Offline reading in the installed app            | Medium              | M      | None            | No offline editing                              |
+| 13  | OpenAPI for a supported subset                  | Medium              | M      | None            | Request schemas exist already                   |
+| 14  | Duplicate and content templates                 | Medium              | M      | Better after 7  | Copies must include attached files              |
+| 18  | Recurring cards                                 | Medium              | M      | None            | Can use the job runner of the scheduled backups |
+| 19  | Two-factor sign-in                              | Medium              | M      | None            | Design together with 21 if both are wanted      |
+| 20  | Public read-only links                          | Medium              | L      | Better after 7  | Must also cover access to attached files        |
+| 21  | Single sign-on (OIDC)                           | Low to medium       | L      | None            | Mostly for teams                                |
+| 22  | Webhooks                                        | Low                 | M      | Better after 13 | Receivers usually fetch details through the API |
+| 23  | Translations                                    | Depends on audience | L      | None            | Gets more expensive with every new feature      |

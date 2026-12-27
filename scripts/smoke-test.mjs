@@ -2030,6 +2030,54 @@ async function runUploadAndBrowserTests() {
       assert.deepEqual(others, ['/offline.html']);
     });
 
+    await test('shared links survive signing in, and are only saved after a confirmation', async () => {
+      const { share_target: target } = await (
+        await fetch(`${srv.origin}/manifest.webmanifest`)
+      ).json();
+      const url = 'https://smoke-share.invalid/page?id=1';
+      const query = new URLSearchParams({
+        [target.params.title]: 'Shared page',
+        [target.params.text]: `“A quote” ${url}`,
+      });
+      const cookies = await browser.cookies();
+      const session = cookies.filter((c) => c.name === 'matryo_session');
+      await browser.deleteCookie(...session);
+      await page.goto(`${srv.origin}${target.action}?${query}`, { waitUntil: 'networkidle2' });
+      const login = new URL(page.url());
+      // The service worker moved it behind the `#`, so it is not part of the request
+      assert.equal(login.pathname + login.search, '/login?next=%2Fshare');
+      assert.ok(login.hash.includes('smoke-share.invalid'));
+      await page.type('#username', USER);
+      await page.type('#password', PASS);
+      await page.click('button[type="submit"]');
+
+      await page.waitForSelector('#share-board');
+      const values = await page.$$eval(
+        'main form input:not([type="checkbox"]), main form textarea',
+        (all) => all.map((el) => el.value),
+      );
+      assert.deepEqual(values, [url, 'Shared page', '“A quote”']);
+      const find = async () => (await api('/api/search?q=smoke-share')).results;
+      assert.deepEqual(await find(), []);
+      const column = await page.$eval('#share-column', (el) => el.options[1].value);
+      await page.select('#share-column', column);
+      await page.click('main form button[type="submit"]');
+      await page.waitForFunction(() => document.querySelector('main').innerText.includes('Saved'));
+      assert.equal(new URL(page.url()).hash, '');
+      const [saved] = await find();
+      assert.equal(saved.title, 'Shared page');
+
+      // The place is remembered, and the link is recognized
+      await page.goto(`${srv.origin}/share?${query}`, { waitUntil: 'networkidle2' });
+      await page.waitForSelector('#share-column');
+      assert.equal(await page.$eval('#share-column', (el) => el.value), column);
+      await page.waitForFunction(() =>
+        document.querySelector('main form').innerText.includes('You already saved this link'),
+      );
+      await api(`/api/entries/${saved.id}`, 'DELETE');
+      await collectCsp();
+    });
+
     await test('an open app loads new files after an upgrade of the server', async () => {
       await page.evaluate(() => {
         const original = window.fetch;

@@ -8,6 +8,7 @@ import {
   getUserByApiToken,
   SESSION_COOKIE_NAME,
 } from '#lib/server/auth.js';
+import { loginHref } from '#lib/next-path.js';
 import { withEventSource } from '#lib/server/events.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
 import { scheduleBackups } from '#lib/server/scheduled-backups.js';
@@ -129,7 +130,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   // Redirect unauthenticated page requests to /login
   if (!pathname.startsWith('/api/') && !PUBLIC_PAGES.test(pathname) && !event.locals.user) {
-    throw redirect(303, '/login');
+    throw redirect(303, loginHref(pathname + event.url.search));
   }
 
   const client = event.request.headers.get('x-matryo-client');
