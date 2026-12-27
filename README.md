@@ -42,6 +42,7 @@ docker run -d \
 - Installable as an app on phones and computers
 - Light and dark theme, three font sizes, and three card layouts
 - JSON export and import, including images
+- Import of Trello boards and browser bookmarks
 - Scheduled backups
 - API tokens for scripts and the browser extension, each with its own scope and expiry date
 - A built-in MCP server, so AI assistants can read your boards and, if you allow it, add to them

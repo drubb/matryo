@@ -11,6 +11,7 @@
   import { applyFontSize, FONT_SIZE_OPTIONS } from '#lib/font-size.js';
   import { applyCardLayout, CARD_LAYOUT_OPTIONS } from '#lib/card-layout.js';
   import ApiTokenSettings from './ApiTokenSettings.svelte';
+  import ContentImport from './ContentImport.svelte';
 
   let {
     open = false,
@@ -719,6 +720,10 @@
           >
             {dataSuccess}
           </p>
+        {/if}
+
+        {#if open}
+          <ContentImport onImported={() => onImported?.()} onOpenBoard={() => dialogEl?.close()} />
         {/if}
       </section>
     </div>

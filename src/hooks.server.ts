@@ -25,7 +25,7 @@ const PUBLIC_API_PATHS = new Set([
 const CALENDAR_ROUTE = '/api/calendar/[token].ics';
 const PUBLIC_PAGES = /^\/(?:login|favicon\.svg|(?:invite|reset)\/[^/]+)$/;
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const LARGE_BODY_PATHS = new Set(['/api/uploads', '/api/import']);
+const LARGE_BODY_PATHS = new Set(['/api/uploads', '/api/import', '/api/import/content']);
 const DEFAULT_MAX_API_BODY_BYTES = 1024 * 1024; // 1 MB cap for standard API endpoints
 
 if (process.env.NODE_ENV === 'production' && !process.env.ORIGIN?.trim()) {

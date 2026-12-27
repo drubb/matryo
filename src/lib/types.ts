@@ -625,6 +625,56 @@ export const updateEntrySchema = z
     { message: 'Nothing to update' },
   );
 
+const importEntrySchema = z.object({
+  type: z.enum(['card', 'link', 'collection']),
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(50000).default(''),
+  url: httpUrlSchema.optional(),
+  dueDate: dueDateSchema.nullable().optional(),
+  archived: z.boolean().optional(),
+  labels: z
+    .array(z.object({ name: labelNameSchema, color: z.enum(LABEL_COLORS) }))
+    .max(50)
+    .optional(),
+  comments: z
+    .array(
+      z.object({
+        body: z.string().trim().min(1).max(5000),
+        /** Null for comments by the person who imports them. */
+        author: z.string().trim().min(1).max(80).nullable(),
+        createdAt: z.iso.datetime().nullable(),
+      }),
+    )
+    .optional(),
+  /** What is in a collection. */
+  get entries() {
+    return z.array(importEntrySchema).optional();
+  },
+});
+
+/** Content from another app, which is added as one new board or collection. */
+export const importSchema = z.object({
+  board: z.object({
+    type: z.enum(['board', 'collection']),
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(50000).default(''),
+    /** Of a board. */
+    columns: z
+      .array(
+        z.object({
+          title: z.string().trim().min(1).max(120),
+          entries: z.array(importEntrySchema),
+        }),
+      )
+      .max(500)
+      .optional(),
+    /** Of a collection. */
+    entries: z.array(importEntrySchema).optional(),
+  }),
+  /** Leaves out links whose address is saved already on a board the user can see. */
+  skipExistingLinks: z.boolean().default(false),
+});
+
 export const MAX_BULK_ENTRIES = 500;
 
 const bulkIdsSchema = z.array(z.string().min(1)).min(1).max(MAX_BULK_ENTRIES);
@@ -672,3 +722,11 @@ export const commentSchema = z.object({
 export type CreateEntryPayload = z.input<typeof createEntrySchema>;
 export type UpdateEntryPayload = z.input<typeof updateEntrySchema>;
 export type BulkPayload = z.input<typeof bulkSchema>;
+export type ImportPayload = z.input<typeof importSchema>;
+export type ImportEntryPayload = z.input<typeof importEntrySchema>;
+
+export interface ImportResult {
+  boardId: string;
+  entries: number;
+  skippedLinks: number;
+}

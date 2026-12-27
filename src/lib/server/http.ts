@@ -30,7 +30,7 @@ export async function readTextWithLimit(
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) {
         await reader.cancel().catch(() => {});
-        throw new DomainError(413, 'Request body exceeds the 1 MB limit');
+        throw new DomainError(413, `Request body exceeds the ${maxBytes / 1024 / 1024} MB limit`);
       }
       chunks.push(value);
     }

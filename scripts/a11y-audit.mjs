@@ -442,6 +442,14 @@ async function main() {
           totalViolations += await runAuditOnPage(page, pourBundle, `/ delete account (${theme})`);
         }
         if (name === 'settings modal') {
+          await page.$eval('dialog[open] input[data-content-import]', (input) => {
+            const file =
+              '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><A HREF="https://example.com">A</A></DL>';
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([file], 'bookmarks.html'));
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          });
           await page.type('#api-token-name', theme);
           await page.select('#api-token-scope', 'calendar');
           await page.click('dialog[open] form:has(#api-token-name) button[type="submit"]');

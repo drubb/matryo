@@ -159,6 +159,23 @@ Under **Settings → Data & Backup**, you can save your boards as a JSON file, i
 - Imported comments of other people keep the name but are not linked to an account.
 - Imported templates are private, even if you had made them available to everyone.
 
+### From Trello or your browser
+
+**Settings → Data & Backup → Import from Trello or bookmarks** adds content from other apps as a new board or collection in the first column of Home. Nothing else changes, and deleting the new board takes it all back.
+
+- **Trello:** Open the menu of the board and choose **Print, export, and share → Export as JSON**. Every member of a board can do that.
+- **Bookmarks:** Export them in the bookmark manager of your browser. Chrome, Edge, Firefox, and Safari all save the same kind of HTML file.
+
+From Trello, Matryo takes over lists, cards with their descriptions, labels, due dates, comments, and archived cards. Checklists become task lists in the text of a card, and a longer description of the board becomes a card, too.
+
+- Attached files stay with Trello, so the card only gets a link to them. For cards on private boards, the link asks for a Trello account.
+- Members, votes, custom fields, stickers, and backgrounds are left out.
+- Trello only exports the last 1000 actions on a board. Older comments are missing from the file.
+- Cards from archived lists go to the archive of the new board. Cards that are marked as complete get no due date, only a note of it, since Matryo would show them as overdue.
+- Labels you have already are used if they have the same name.
+
+Folders of bookmarks become collections. Matryo leaves out links that you have saved already, unless you untick that, and bookmarks that do not lead to a web page. The links have no preview images at first. Open one and choose **Refresh** to load its image.
+
 ## Browser extension
 
 The Chrome extension saves the current tab to any board and refreshes missing link previews. See [its instructions](../extension/README.md) for installing and connecting it.

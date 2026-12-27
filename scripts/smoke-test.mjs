@@ -1810,6 +1810,63 @@ async function runUploadAndBrowserTests() {
       await collectCsp();
     });
 
+    await test('bookmarks from a browser are added without changing anything else', async () => {
+      const { columns } = await api('/api/boards/root');
+      const known = await api(`/api/columns/${columns[0].id}/entries`, 'POST', {
+        type: 'link',
+        title: 'Known',
+        url: 'https://example.com/known-bookmark',
+      });
+      const before = (await api('/api/boards/root')).columns[0].entries.length;
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('button[title="Open settings"]');
+      const choose = (name, content) =>
+        page.$eval(
+          'dialog[open] input[data-content-import]',
+          (input, name, content) => {
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([content], name));
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          },
+          name,
+          content,
+        );
+      const shows = (text) =>
+        page.waitForFunction(
+          (text) =>
+            document.querySelector('dialog[open]').textContent.replace(/\s+/g, ' ').includes(text),
+          {},
+          text,
+        );
+      await choose('notes.txt', 'hello');
+      await shows('neither a Trello board nor a bookmarks file');
+      await choose(
+        'bookmarks.html',
+        `<!DOCTYPE NETSCAPE-Bookmark-file-1><H1>Smoke bookmarks</H1><DL><p>
+          <DT><A HREF="https://example.com/known-bookmark">Known</A>
+          <DT><H3>Folder</H3><DL><p><DT><A HREF="https://example.com/new-bookmark">New</A></DL><p>
+        </DL>`,
+      );
+      await shows('Smoke bookmarks (2 links, 1 collection)');
+      await clickText('Import');
+      await shows('Added 2 entries, left out 1 link you have saved already.');
+      const { entries } = (await api('/api/boards/root')).columns[0];
+      assert.equal(entries.length, before + 1);
+      const added = entries.at(-1);
+      assert.equal(added.type, 'collection');
+
+      // The link leads to the new collection and closes the settings
+      await page.click(`dialog[open] a[href="/boards/${added.id}"]`);
+      await page.waitForFunction(
+        () =>
+          !document.querySelector('dialog[open]') &&
+          document.querySelector('main h1')?.textContent.trim() === 'Smoke bookmarks',
+      );
+      await api('/api/entries/bulk', 'POST', { action: 'delete', ids: [known.id, added.id] });
+      await collectCsp();
+    });
+
     await test('My work follows the time zone of the browser and changes made elsewhere', async () => {
       const { columns } = await api(`/api/boards/${subBoard.id}`);
       const card = await api(`/api/columns/${columns[0].id}/entries`, 'POST', {

@@ -8,7 +8,6 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 
 | #   | Feature                                                                            | Value               | Effort | Depends on      | Note                                                 |
 | --- | ---------------------------------------------------------------------------------- | ------------------- | ------ | --------------- | ---------------------------------------------------- |
-| 5   | [Trello and bookmark import](https://github.com/drubb/matryo/issues/11)            | High                | M      | None            | Adds to existing boards instead of replacing them    |
 | 6   | Notifications (inbox, then push or ntfy)                                           | High                | M + M  | None            | Mainly for instances with several users              |
 | 7   | Attachments                                                                        | High                | L      | None            | Together with a ZIP export                           |
 | 11  | Extension in the Chrome Web Store, plus Firefox                                    | Medium              | S to M | None            | Installing needs developer mode so far               |

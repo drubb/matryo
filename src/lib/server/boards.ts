@@ -1211,7 +1211,8 @@ export function convertContainer(
   });
 }
 
-function normalizeUrlForLookup(rawUrl: string): string {
+/** Makes addresses comparable that lead to the same page. */
+export function normalizeUrlForLookup(rawUrl: string): string {
   const stripped = stripQueryParams(rawUrl);
   try {
     const u = new URL(stripped);

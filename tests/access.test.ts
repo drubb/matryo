@@ -71,6 +71,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/events': { scope: 'own' },
   'GET /api/export': { scope: 'own', tokens: READERS },
   'POST /api/import': { scope: 'own' },
+  'POST /api/import/content': { scope: 'own' },
   'GET /api/search': { scope: 'own', tokens: READERS },
   'GET /api/search/labels': { scope: 'own', tokens: READERS },
   // Every tool has a test of its own in `mcp.test.ts`
