@@ -75,6 +75,8 @@
   let sortOrders = $derived(
     SORT_ORDERS.filter(({ value }) => value !== 'votes' || voting || sort.order === 'votes'),
   );
+  /** Chromium applies `:focus-visible` to selection fields after a click as well. */
+  let sortedByPointer = $state(false);
   let isCollection = $derived(board.type === 'collection');
   /** What is needed less often. */
   let moreActions = $derived.by(() => {
@@ -231,10 +233,14 @@
       filterOpen || filterActive,
     )}
     <!-- Always shows another order than the manual one, so nobody wonders why entries are not
-         where they were put. Without enough space, the manual order is only an icon. -->
+         where they were put. Without enough space, the manual order is only an icon. The frame shows
+         the focus instead of the field inside it. -->
     <label
       title="Sort entries"
-      class="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border py-1.5 pl-2.5 text-xs font-medium transition-colors focus-within:outline-2 focus-within:outline-[var(--accent)] hover:border-[var(--accent)] {sort.active
+      onpointerdown={() => (sortedByPointer = true)}
+      class="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border py-1.5 pl-2.5 text-xs font-medium transition-colors hover:border-[var(--accent)] {sortedByPointer
+        ? ''
+        : 'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--accent)]'} {sort.active
         ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
         : 'border-[var(--border)] bg-[var(--bg-surface)] pr-2.5 text-[var(--text-secondary)] @lg:pr-0'}"
     >
@@ -242,7 +248,9 @@
       <select
         bind:value={sort.order}
         aria-label="Sort entries"
-        class="cursor-pointer bg-transparent pr-1.5 focus:outline-none {sort.active
+        onkeydown={() => (sortedByPointer = false)}
+        onblur={() => (sortedByPointer = false)}
+        class="cursor-pointer bg-transparent pr-1.5 outline-none! {sort.active
           ? ''
           : 'absolute inset-0 w-full opacity-0 @lg:static @lg:w-auto @lg:opacity-100'}"
       >

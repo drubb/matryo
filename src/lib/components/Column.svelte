@@ -95,6 +95,9 @@
 
   let visibleEntries = $derived(isVisible ? column.entries.filter(isVisible) : column.entries);
 
+  /** Differ by the scrollbar, which moves the cards and their checkboxes to the left. */
+  let listWidth = $state(0);
+  let listInnerWidth = $state(0);
   let selectedCount = $derived(selection ? visibleEntries.filter(selection.has).length : 0);
 
   let editingTitle = $state(false);
@@ -282,7 +285,8 @@
           onchange={(e) => selection.set(visibleEntries, e.currentTarget.checked)}
           aria-label={`Select all in column ${column.title}`}
           title="Select all in this column"
-          class="mx-1 h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]"
+          style:margin-right={`calc(0.5rem + ${listWidth - listInnerWidth}px)`}
+          class="ml-1 h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]"
         />
       {:else if onToggleFavoriteColumn && !selection}
         <button
@@ -313,7 +317,12 @@
     </div>
 
     <!-- Entries list -->
-    <div role="list" class="kanban-scroll min-h-[2.5rem] flex-1 overflow-y-auto px-2.5 pt-1 pb-1">
+    <div
+      bind:offsetWidth={listWidth}
+      bind:clientWidth={listInnerWidth}
+      role="list"
+      class="kanban-scroll min-h-[2.5rem] flex-1 overflow-y-auto px-2.5 pt-1 pb-1"
+    >
       {#each visibleEntries as entry (entry.id)}
         <EntryCard
           {entry}
