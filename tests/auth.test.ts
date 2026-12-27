@@ -8,20 +8,21 @@ import {
   createFirstUser,
   deleteSessionByHash,
   ensureSetupCode,
-  generateApiToken,
-  getApiTokenStatus,
+  createApiToken,
   getSessionUser,
   getUserByApiToken,
   hasAnyUser,
   hashToken,
   isLoginRateLimited,
   recordFailedLogin,
+  listApiTokens,
   revokeApiToken,
   SetupAlreadyCompletedError,
   updateUserAccount,
   verifySetupCode,
 } from '../src/lib/server/auth.js';
 import { DomainError } from '../src/lib/server/errors.js';
+import { createApiTokenSchema } from '../src/lib/types.js';
 import { insertUser } from '../src/lib/server/workspace.js';
 
 describe('auth', () => {
@@ -121,9 +122,14 @@ describe('auth', () => {
     expect(getSessionUser(db, currentRaw)?.user.username).toBe('Alice2');
     expect(getSessionUser(db, otherRaw)?.user.username).toBe('Alice2');
 
-    // Updating password invalidates other sessions AND revokes API token by default
-    const apiToken = generateApiToken(db, 1);
-    expect(getUserByApiToken(db, apiToken.token)).toMatchObject({ id: 1, username: 'Alice2' });
+    // Updating password invalidates other sessions AND revokes all API tokens by default
+    const extension = { name: 'Chrome', scope: 'extension' } as const;
+    const apiToken = createApiToken(db, 1, extension);
+    createApiToken(db, 1, { name: 'Script', scope: 'read' });
+    expect(getUserByApiToken(db, apiToken.token)?.user).toMatchObject({
+      id: 1,
+      username: 'Alice2',
+    });
 
     await updateUserAccount(
       db,
@@ -140,18 +146,21 @@ describe('auth', () => {
     expect(getSessionUser(db, currentRaw)?.user.username).toBe('Alice2');
     expect(getSessionUser(db, otherRaw)).toBeNull();
     expect(getUserByApiToken(db, apiToken.token)).toBeNull();
-    expect(getApiTokenStatus(db, 1)).toEqual({ hasToken: false, createdAt: null });
+    expect(listApiTokens(db, 1)).toEqual([]);
 
-    // Caller can explicitly opt out of revoking the API token on password change
-    const keptToken = generateApiToken(db, 1);
+    // Caller can explicitly opt out of revoking the API tokens on password change
+    const keptToken = createApiToken(db, 1, extension);
     await updateUserAccount(
       db,
       user.id,
       'brand-new-secret-pass',
-      { newPassword: 'third-secret-pass-ok', revokeApiToken: false },
+      { newPassword: 'third-secret-pass-ok', revokeApiTokens: false },
       currentHash,
     );
-    expect(getUserByApiToken(db, keptToken.token)).toMatchObject({ id: 1, username: 'Alice2' });
+    expect(getUserByApiToken(db, keptToken.token)?.user).toMatchObject({
+      id: 1,
+      username: 'Alice2',
+    });
   });
 
   it('transparently upgrades legacy scrypt hashes to argon2id on login', async () => {
@@ -180,37 +189,77 @@ describe('auth', () => {
     });
   });
 
-  it('generates, verifies, rotates, and revokes hashed API bearer tokens', async () => {
+  it('creates, verifies, and revokes several API tokens, and stores only hashes', async () => {
     const db = openDatabase(':memory:');
     const user = await createFirstUser(db, 'Alice', 'super-secret-pass');
-    expect(getApiTokenStatus(db, 1)).toEqual({ hasToken: false, createdAt: null });
-
-    const first = generateApiToken(db, 1);
-    expect(first.token.startsWith('mtr_')).toBe(true);
-    expect(getApiTokenStatus(db, 1).hasToken).toBe(true);
-    expect(getApiTokenStatus(db, 1).createdAt).toBe(first.createdAt);
-
-    // Raw token must never be stored
-    const stored = db.prepare('SELECT token_hash AS value FROM api_tokens').get() as {
-      value: string;
-    };
-    expect(stored.value).toBe(hashToken(first.token));
-    expect(stored.value).not.toBe(first.token);
-
-    expect(getUserByApiToken(db, first.token)).toEqual(user);
+    const other = insertUser(db, { username: 'Bob', passwordHash: 'x', role: 'user' });
+    const chrome = createApiToken(db, 1, { name: 'Chrome', scope: 'extension' });
+    const script = createApiToken(db, 1, {
+      name: 'Script',
+      scope: 'read',
+      expiresAt: '2999-12-31T22:59:59.000Z',
+    });
+    expect(chrome.token).toMatch(/^mtr_.{40,}$/);
+    expect(getUserByApiToken(db, chrome.token)).toEqual({ user, scope: 'extension' });
+    expect(getUserByApiToken(db, script.token)).toEqual({ user, scope: 'read' });
     expect(getUserByApiToken(db, 'mtr_invalid')).toBeNull();
     expect(getUserByApiToken(db, undefined)).toBeNull();
 
-    // Rotating replaces the previous token immediately
-    const second = generateApiToken(db, 1);
-    expect(second.token).not.toBe(first.token);
-    expect(getUserByApiToken(db, first.token)).toBeNull();
-    expect(getUserByApiToken(db, second.token)).toEqual(user);
+    const list = listApiTokens(db, 1);
+    expect(list).toMatchObject([
+      { name: 'Script', scope: 'read', expiresAt: '2999-12-31 22:59:59', isExpired: false },
+      { name: 'Chrome', scope: 'extension', expiresAt: null, isExpired: false },
+    ]);
+    const stored = JSON.stringify([list, db.prepare('SELECT * FROM api_tokens').all()]);
+    expect(stored).toContain(hashToken(chrome.token));
+    expect(stored).not.toContain(chrome.token);
+    expect(JSON.stringify(list)).not.toContain(hashToken(chrome.token));
 
-    // Revoking clears access
-    revokeApiToken(db, 1);
-    expect(getApiTokenStatus(db, 1)).toEqual({ hasToken: false, createdAt: null });
-    expect(getUserByApiToken(db, second.token)).toBeNull();
+    // Revoking one leaves the others alone, and nobody can revoke those of somebody else
+    expect(() => revokeApiToken(db, other, script.id)).toThrow(/not found/);
+    revokeApiToken(db, 1, chrome.id);
+    expect(getUserByApiToken(db, chrome.token)).toBeNull();
+    expect(getUserByApiToken(db, script.token)).toEqual({ user, scope: 'read' });
+  });
+
+  it('refuses expired API tokens but keeps them in the list', () => {
+    const db = openDatabase(':memory:');
+    const id = insertUser(db, { username: 'Alice', passwordHash: 'x', role: 'admin' });
+    const { token } = createApiToken(db, id, {
+      name: 'Old',
+      scope: 'write',
+      expiresAt: new Date(Date.now() - 2000).toISOString(),
+    });
+    expect(getUserByApiToken(db, token)).toBeNull();
+    expect(listApiTokens(db, id)).toMatchObject([{ isExpired: true, lastUsedAt: null }]);
+    const parse = (expiresAt: unknown) =>
+      createApiTokenSchema.safeParse({ name: 'x', scope: 'read', expiresAt }).success;
+    expect([undefined, null, '2999-01-01T00:00:00Z'].map(parse)).toEqual([true, true, true]);
+    expect(['2020-01-01T00:00:00Z', '2999-01-01', 'soon'].map(parse)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('notes the last use of an API token at most once an hour', () => {
+    const db = openDatabase(':memory:');
+    const id = insertUser(db, { username: 'Alice', passwordHash: 'x', role: 'admin' });
+    const { token } = createApiToken(db, id, { name: 'x', scope: 'read' });
+    const lastUse = () => listApiTokens(db, id)[0].lastUsedAt;
+    const setLastUse = (offset: string) => {
+      db.prepare(`UPDATE api_tokens SET last_used_at = datetime('now', ?)`).run(offset);
+      return lastUse();
+    };
+    expect(lastUse()).toBeNull();
+    getUserByApiToken(db, token);
+    expect(lastUse()).not.toBeNull();
+    const recent = setLastUse('-59 minutes');
+    getUserByApiToken(db, token);
+    expect(lastUse()).toBe(recent);
+    const old = setLastUse('-61 minutes');
+    getUserByApiToken(db, token);
+    expect(lastUse()! > old!).toBe(true);
   });
 
   it('protects first-run setup with a hashed one-time setup code and clears it after setup', async () => {

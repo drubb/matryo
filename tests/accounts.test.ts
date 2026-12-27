@@ -7,9 +7,11 @@ import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
 import {
   authenticateUser,
   createSession,
-  generateApiToken,
+  createApiToken,
   getSessionUser,
   getUserByApiToken,
+  hashToken,
+  listApiTokens,
   startLoginAttempt,
   updateUserAccount,
 } from '../src/lib/server/auth.js';
@@ -100,7 +102,7 @@ describe('accounts', () => {
   it('resets passwords with the newest link and signs out everywhere', async () => {
     const { db, me } = openTestDb();
     const session = createSession(db, me.id);
-    const api = generateApiToken(db, me.id).token;
+    const api = createApiToken(db, me.id, { name: 'x', scope: 'write' }).token;
     const old = createResetLink(db, me.id);
     const link = createResetLink(db, me.id);
     await expect(resetPassword(db, { token: old.token, password: PASSWORD })).rejects.toThrow();
@@ -120,7 +122,7 @@ describe('accounts', () => {
     const { token } = createInvite(db, { role: 'admin', note: '' });
     const session = await acceptInvite(db, person(token, 'second'));
     const id = getSessionUser(db, session)!.user.id;
-    const api = generateApiToken(db, id).token;
+    const api = createApiToken(db, id, { name: 'x', scope: 'write' }).token;
     updateUser(db, id, { disabled: true });
     expect(getSessionUser(db, session)).toBeNull();
     expect(getUserByApiToken(db, api)).toBeNull();
@@ -201,7 +203,7 @@ describe('migration from schema v3', () => {
         VALUES ('e1', 'c1', 'card', 'Findme', '![](/api/uploads/${image})', 1, 4);
       INSERT INTO labels (id, name, color) VALUES ('l1', 'Urgent', 'red');
       INSERT INTO entry_labels VALUES ('e1', 'l1');
-      INSERT INTO app_meta VALUES ('font_size', 'small'), ('api_token_hash', '${'a'.repeat(64)}'),
+      INSERT INTO app_meta VALUES ('font_size', 'small'), ('api_token_hash', '${hashToken('mtr_old')}'),
         ('api_token_created_at', '2026-01-01T00:00:00.000Z');
     `);
     db.prepare(
@@ -222,7 +224,16 @@ describe('migration from schema v3', () => {
     expect(listFavorites(db, me).map((f) => f.id)).toEqual(['root', 'c1', 'e1']);
     expect(searchEntries(db, me, 'findme')).toHaveLength(1);
     expect(getPublicSettings(db, me).fontSize).toBe('small');
-    expect(db.prepare('SELECT user_id FROM api_tokens').get()).toEqual({ user_id: 1 });
+    // The browser extension keeps working with the token it has
+    expect(listApiTokens(db, 1)).toMatchObject([
+      {
+        name: 'Browser extension',
+        scope: 'extension',
+        createdAt: '2026-01-01 00:00:00',
+        expiresAt: null,
+      },
+    ]);
+    expect(getUserByApiToken(db, 'mtr_old')).toMatchObject({ user: { id: 1 }, scope: 'extension' });
     expect(canReadUpload(db, me, image)).toBe(true);
 
     expect(restoreFromTrash(db, me, 't1')).toMatchObject({ boardId: 'root' });

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { UserAccount, UserRole } from '#lib/types.js';
-import { createSession } from './auth.js';
+import { createSession, revokeAllApiTokens } from './auth.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { closeStreams, notifyEveryone, notifyOwnBoards } from './events.js';
@@ -109,7 +109,7 @@ export async function acceptInvite(
   return createSession(db, userId);
 }
 
-/** Sets a new password from a reset link. Signs out all sessions and revokes the API token. */
+/** Sets a new password from a reset link. Signs out all sessions and revokes all API tokens. */
 export async function resetPassword(
   db: DatabaseSync,
   input: { token: string; password: string },
@@ -122,7 +122,7 @@ export async function resetPassword(
     consumeLink(db, link.id);
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, link.userId);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(link.userId);
-    db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(link.userId);
+    revokeAllApiTokens(db, link.userId!);
   });
 }
 

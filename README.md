@@ -38,6 +38,7 @@ docker run -d \
 - Light and dark theme, three font sizes, and three card layouts
 - JSON export and import, including images
 - Scheduled backups
+- API tokens for scripts and the browser extension, each with its own scope and expiry date
 - A [Chrome extension](extension/README.md) that saves the current tab as a link
 
 ## Documentation

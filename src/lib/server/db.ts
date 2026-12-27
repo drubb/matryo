@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 7;
+export const LATEST_SCHEMA_VERSION = 8;
 
 let singleton: DatabaseSync | null = null;
 
@@ -446,6 +446,32 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
       db.exec(`
         ALTER TABLE templates ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0;
         PRAGMA user_version = 7;
+      `);
+    });
+  }
+
+  // Migration v8: several API tokens per user. The one from before was for the browser extension.
+  if (getSchemaVersion(db) < 8) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE api_tokens_new (
+          id TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          token_hash TEXT NOT NULL UNIQUE,
+          scope TEXT NOT NULL CHECK (scope IN ('extension', 'read', 'write')),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          expires_at TEXT,
+          last_used_at TEXT
+        );
+        INSERT INTO api_tokens_new (id, user_id, name, token_hash, scope, created_at)
+          SELECT lower(hex(randomblob(16))), user_id, 'Browser extension', token_hash, 'extension',
+            COALESCE(datetime(created_at), datetime('now'))
+          FROM api_tokens;
+        DROP TABLE api_tokens;
+        ALTER TABLE api_tokens_new RENAME TO api_tokens;
+        CREATE INDEX idx_api_tokens_user ON api_tokens(user_id);
+        PRAGMA user_version = 8;
       `);
     });
   }

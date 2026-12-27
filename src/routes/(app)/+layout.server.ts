@@ -9,7 +9,6 @@ import { countSharedBoards, listPeople } from '#lib/server/members.js';
 import { countTrash } from '#lib/server/trash.js';
 import { listTemplates } from '#lib/server/templates.js';
 import { getPublicSettings } from '#lib/server/settings.js';
-import { getApiTokenStatus } from '#lib/server/auth.js';
 
 export const load: LayoutServerLoad = ({ locals }) => {
   const user = locals.user;
@@ -29,7 +28,6 @@ export const load: LayoutServerLoad = ({ locals }) => {
     sharedBoardCount: countSharedBoards(db, user),
     hasOtherUsers: listPeople(db, user).length > 0,
     settings: getPublicSettings(db, user),
-    apiTokenStatus: getApiTokenStatus(db, user.id),
     version,
   };
 };

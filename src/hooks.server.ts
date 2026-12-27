@@ -1,5 +1,6 @@
 import { json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { scopeAllows } from '#lib/server/api-scopes.js';
 import { getDb } from '#lib/server/db.js';
 import {
   ensureSetupCode,
@@ -21,13 +22,6 @@ const PUBLIC_API_PATHS = new Set([
   '/api/auth/reset',
 ]);
 const PUBLIC_PAGES = /^\/(?:login|favicon\.svg|(?:invite|reset)\/[^/]+)$/;
-// API tokens live in the browser extension, so they only reach what the extension needs.
-const API_TOKEN_ROUTES: Array<[method: string, path: RegExp]> = [
-  ['GET', /^\/api\/boards\/[^/]+$/], // board details and /api/boards/tree
-  ['GET', /^\/api\/entries\/find-link$/],
-  ['POST', /^\/api\/columns\/[^/]+\/entries$/],
-  ['PATCH', /^\/api\/entries\/[^/]+$/],
-];
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LARGE_BODY_PATHS = new Set(['/api/uploads', '/api/import']);
 const DEFAULT_MAX_API_BODY_BYTES = 1024 * 1024; // 1 MB cap for standard API endpoints
@@ -77,21 +71,20 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.user = session?.user ?? null;
   event.locals.sessionTokenHash = session?.tokenHash ?? null;
 
-  // Accept Authorization: Bearer <token> on /api/* routes (e.g. browser extension)
+  // Accept Authorization: Bearer <token> on /api/* routes (browser extension, scripts)
   if (!event.locals.user && pathname.startsWith('/api/')) {
     const bearerToken = extractBearerToken(event.request.headers.get('authorization'));
-    const tokenUser = getUserByApiToken(db, bearerToken);
-    if (tokenUser) {
-      const method = event.request.method;
+    const access = getUserByApiToken(db, bearerToken);
+    if (access) {
       const allowed =
         PUBLIC_API_PATHS.has(pathname) ||
-        API_TOKEN_ROUTES.some(([m, path]) => m === method && path.test(pathname));
+        scopeAllows(access.scope, event.request.method, event.route.id);
       if (!allowed) {
         return applySecurityHeaders(
-          json({ error: 'API tokens cannot be used for this request' }, { status: 403 }),
+          json({ error: 'This API token cannot be used for this request' }, { status: 403 }),
         );
       }
-      event.locals.user = tokenUser;
+      event.locals.user = access.user;
     }
   }
 

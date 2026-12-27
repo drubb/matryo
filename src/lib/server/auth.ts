@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Cookies } from '@sveltejs/kit';
-import type { UserRole } from '#lib/types.js';
+import type { ApiToken, ApiTokenScope, UserRole } from '#lib/types.js';
 import type { Actor } from './access.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
@@ -209,7 +209,7 @@ export async function updateUserAccount(
     username?: string;
     displayName?: string;
     newPassword?: string;
-    revokeApiToken?: boolean;
+    revokeApiTokens?: boolean;
   },
   keepSessionTokenHash: string | null = null,
 ): Promise<SessionUser> {
@@ -257,8 +257,8 @@ export async function updateUserAccount(
         keepSessionTokenHash,
       );
       db.prepare('DELETE FROM account_links WHERE user_id = ?').run(userId);
-      // Revoke the API bearer token on password change unless explicitly opted out
-      if (patch.revokeApiToken !== false) revokeApiToken(db, userId);
+      // Revoke all API tokens on password change unless explicitly opted out
+      if (patch.revokeApiTokens !== false) revokeAllApiTokens(db, userId);
     }
 
     const user = getActiveUser(db, userId);
@@ -321,52 +321,93 @@ export function deleteSessionByHash(db: DatabaseSync, tokenHash: string | null):
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
 }
 
-// --- API bearer tokens (one per user, stored hashed) ---
+// --- API bearer tokens (stored hashed) ---
 const API_TOKEN_PREFIX = 'mtr_';
 
-export interface ApiTokenStatus {
-  hasToken: boolean;
-  createdAt: string | null;
+interface ApiTokenRow {
+  id: string;
+  name: string;
+  scope: ApiTokenScope;
+  created_at: string;
+  expires_at: string | null;
+  is_expired: number;
+  last_used_at: string | null;
 }
 
-export function getApiTokenStatus(db: DatabaseSync, userId: number): ApiTokenStatus {
-  const row = db.prepare('SELECT created_at FROM api_tokens WHERE user_id = ?').get(userId) as
-    { created_at: string } | undefined;
-  return { hasToken: row !== undefined, createdAt: row?.created_at ?? null };
+const TOKEN_IS_EXPIRED = `(t.expires_at IS NOT NULL AND t.expires_at <= datetime('now'))`;
+
+const API_TOKEN_SELECT = `SELECT t.id, t.name, t.scope, t.created_at, t.expires_at, t.last_used_at,
+  ${TOKEN_IS_EXPIRED} AS is_expired
+  FROM api_tokens t`;
+
+function mapApiToken(row: ApiTokenRow): ApiToken {
+  return {
+    id: row.id,
+    name: row.name,
+    scope: row.scope,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    isExpired: Boolean(row.is_expired),
+    lastUsedAt: row.last_used_at,
+  };
 }
 
-/** Creates the user's API token. An earlier one stops working. */
-export function generateApiToken(
+/** Lists a user's tokens, newest first. Expired ones stay listed, so nobody wonders about them. */
+export function listApiTokens(db: DatabaseSync, userId: number): ApiToken[] {
+  const rows = db
+    .prepare(`${API_TOKEN_SELECT} WHERE t.user_id = ? ORDER BY t.created_at DESC, t.rowid DESC`)
+    .all(userId) as unknown as ApiTokenRow[];
+  return rows.map(mapApiToken);
+}
+
+/** Creates a token. This is the only time it can be read, since just a hash is stored. */
+export function createApiToken(
   db: DatabaseSync,
   userId: number,
-): { token: string; createdAt: string } {
+  input: { name: string; scope: ApiTokenScope; expiresAt?: string | null },
+): ApiToken & { token: string } {
   const token = `${API_TOKEN_PREFIX}${crypto.randomBytes(32).toString('base64url')}`;
-  const createdAt = new Date().toISOString();
+  const id = crypto.randomUUID();
   db.prepare(
-    `INSERT INTO api_tokens (token_hash, user_id, created_at) VALUES (?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE
-       SET token_hash = excluded.token_hash, created_at = excluded.created_at`,
-  ).run(hashToken(token), userId, createdAt);
-  return { token, createdAt };
+    `INSERT INTO api_tokens (id, user_id, name, token_hash, scope, expires_at)
+     VALUES (?, ?, ?, ?, ?, datetime(?))`,
+  ).run(id, userId, input.name, hashToken(token), input.scope, input.expiresAt ?? null);
+  const row = db.prepare(`${API_TOKEN_SELECT} WHERE t.id = ?`).get(id) as unknown as ApiTokenRow;
+  return { ...mapApiToken(row), token };
 }
 
-export function revokeApiToken(db: DatabaseSync, userId: number): void {
+export function revokeApiToken(db: DatabaseSync, userId: number, id: string): void {
+  const res = db.prepare('DELETE FROM api_tokens WHERE id = ? AND user_id = ?').run(id, userId);
+  if (Number(res.changes) === 0) throw new DomainError(404, 'Token not found');
+}
+
+export function revokeAllApiTokens(db: DatabaseSync, userId: number): void {
   db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(userId);
 }
 
 export function getUserByApiToken(
   db: DatabaseSync,
   rawToken: string | undefined,
-): SessionUser | null {
+): { user: SessionUser; scope: ApiTokenScope } | null {
   if (!rawToken || !rawToken.startsWith(API_TOKEN_PREFIX)) return null;
   // Only a hash is looked up, so the time this takes says nothing about valid tokens.
   const row = db
     .prepare(
-      `SELECT ${USER_COLUMNS} FROM api_tokens t JOIN users u ON u.id = t.user_id
-       WHERE t.token_hash = ? AND u.disabled_at IS NULL`,
+      `SELECT ${USER_COLUMNS}, t.id AS token_id, t.scope,
+         (t.last_used_at IS NULL OR t.last_used_at <= datetime('now', '-1 hour')) AS is_use_due
+       FROM api_tokens t JOIN users u ON u.id = t.user_id
+       WHERE t.token_hash = ? AND NOT ${TOKEN_IS_EXPIRED} AND u.disabled_at IS NULL`,
     )
-    .get(hashToken(rawToken)) as UserRow | undefined;
-  return row ? mapSessionUser(row) : null;
+    .get(hashToken(rawToken)) as
+    (UserRow & { token_id: string; scope: ApiTokenScope; is_use_due: number }) | undefined;
+  if (!row) return null;
+  // Not on every request, since each update is a write to the database.
+  if (row.is_use_due) {
+    db.prepare(`UPDATE api_tokens SET last_used_at = datetime('now') WHERE id = ?`).run(
+      row.token_id,
+    );
+  }
+  return { user: mapSessionUser(row), scope: row.scope };
 }
 
 function shouldUseSecureCookie(): boolean {

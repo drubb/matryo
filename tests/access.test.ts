@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Actor } from '../src/lib/server/access.js';
 import type { SessionUser } from '../src/lib/server/auth.js';
+import { API_TOKEN_SCOPES, type ApiTokenScope } from '../src/lib/types.js';
 
 /**
  * Sends requests through the real hook and the real handlers. Every endpoint has to be listed
@@ -25,14 +26,15 @@ const routes = Object.entries(modules).map(([file, handlers]) => {
 });
 
 type Name = 'alice' | 'bob' | 'admin' | 'viewer' | 'editor';
-type Who = Name | 'aliceToken' | 'bobToken' | 'viewerToken' | 'nobody';
+/** `alice:read` is Alice with a token for that scope. */
+type Who = Name | `${'alice' | 'bob' | 'viewer'}:${ApiTokenScope}` | 'nobody';
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 interface Endpoint {
   /** `public`, `own` data of the caller, a single item that belongs to Alice, or `admin` only. */
   scope: 'public' | 'own' | 'item' | 'admin';
   body?: unknown;
-  /** Endpoints the browser extension may use with a token. */
-  token?: boolean;
+  /** Scopes of API tokens that can use the endpoint. Without any, it needs a browser session. */
+  tokens?: readonly ApiTokenScope[];
   /**
    * What people get for items on a board Alice shares with them, as status for viewers and
    * editors. Labels, templates, and the trash of Alice are not part of what she shares.
@@ -45,6 +47,11 @@ const WRITE: [number, number] = [403, 200];
 const CREATE: [number, number] = [403, 201];
 const PRIVATE: [number, number] = [404, 404];
 
+const ANY_TOKEN = API_TOKEN_SCOPES;
+const READERS: ApiTokenScope[] = ['read', 'write'];
+const SAVERS: ApiTokenScope[] = ['extension', 'write'];
+const WRITERS: ApiTokenScope[] = ['write'];
+
 const card = { type: 'card', title: 'x' };
 const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/auth/status': { scope: 'public' },
@@ -54,78 +61,110 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/auth/reset': { scope: 'public' },
   'POST /api/auth/logout': { scope: 'own' },
   'PATCH /api/auth/account': { scope: 'own' },
-  'GET /api/auth/token': { scope: 'own' },
-  'POST /api/auth/token': { scope: 'own' },
-  'DELETE /api/auth/token': { scope: 'own' },
+  'GET /api/auth/tokens': { scope: 'own' },
+  'POST /api/auth/tokens': { scope: 'own', body: { name: 'x', scope: 'write' } },
+  'DELETE /api/auth/tokens/[id]': { scope: 'item', shared: PRIVATE },
   'GET /api/settings': { scope: 'own' },
   'PATCH /api/settings': { scope: 'own' },
   'GET /api/events': { scope: 'own' },
-  'GET /api/export': { scope: 'own' },
+  'GET /api/export': { scope: 'own', tokens: READERS },
   'POST /api/import': { scope: 'own' },
-  'GET /api/search': { scope: 'own' },
-  'GET /api/boards/tree': { scope: 'own', token: true },
-  'GET /api/entries/find-link': { scope: 'own', token: true },
+  'GET /api/search': { scope: 'own', tokens: READERS },
+  'GET /api/boards/tree': { scope: 'own', tokens: ANY_TOKEN },
+  'GET /api/entries/find-link': { scope: 'own', tokens: ANY_TOKEN },
   'GET /api/users': { scope: 'own' },
-  'GET /api/labels': { scope: 'own' },
-  'POST /api/labels': { scope: 'own' },
-  'GET /api/templates': { scope: 'own' },
-  'GET /api/trash': { scope: 'own' },
+  'GET /api/labels': { scope: 'own', tokens: READERS },
+  'POST /api/labels': { scope: 'own', tokens: WRITERS },
+  'GET /api/templates': { scope: 'own', tokens: READERS },
+  'GET /api/trash': { scope: 'own', tokens: READERS },
   'DELETE /api/trash': { scope: 'own' },
-  'POST /api/uploads': { scope: 'own' },
-  'POST /api/links/preview': { scope: 'own' },
+  'POST /api/uploads': { scope: 'own', body: new FormData(), tokens: WRITERS },
+  'POST /api/links/preview': { scope: 'own', tokens: WRITERS },
   'GET /api/site-icon': { scope: 'own' },
-  'GET /api/boards/[id]': { scope: 'item', token: true, shared: READ },
-  'GET /api/boards/[id]/archive': { scope: 'item', shared: READ },
-  'GET /api/boards/[id]/activity': { scope: 'item', shared: READ },
-  'GET /api/boards/[id]/members': { scope: 'item', shared: READ },
+  'GET /api/boards/[id]': { scope: 'item', tokens: ANY_TOKEN, shared: READ },
+  'GET /api/boards/[id]/archive': { scope: 'item', tokens: READERS, shared: READ },
+  'GET /api/boards/[id]/activity': { scope: 'item', tokens: READERS, shared: READ },
+  'GET /api/boards/[id]/members': { scope: 'item', tokens: READERS, shared: READ },
   'PUT /api/boards/[id]/members/[userId]': {
     scope: 'item',
     body: { role: 'editor' },
     shared: [403, 403],
   },
   'DELETE /api/boards/[id]/members/[userId]': { scope: 'item', shared: [403, 403] },
-  'POST /api/boards/[boardId]/columns': { scope: 'item', body: { title: 'x' }, shared: CREATE },
-  'PATCH /api/columns/[id]': { scope: 'item', body: { title: 'x' }, shared: WRITE },
-  'DELETE /api/columns/[id]': { scope: 'item', shared: WRITE },
-  'GET /api/columns/[id]/stats': { scope: 'item', shared: READ },
+  'POST /api/boards/[boardId]/columns': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { title: 'x' },
+    shared: CREATE,
+  },
+  'PATCH /api/columns/[id]': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { title: 'x' },
+    shared: WRITE,
+  },
+  'DELETE /api/columns/[id]': { scope: 'item', tokens: WRITERS, shared: WRITE },
+  'GET /api/columns/[id]/stats': { scope: 'item', tokens: READERS, shared: READ },
   'POST /api/columns/[columnId]/entries': {
     scope: 'item',
     body: card,
-    token: true,
+    tokens: SAVERS,
     shared: CREATE,
   },
-  'GET /api/entries/[id]': { scope: 'item', shared: READ },
-  'PATCH /api/entries/[id]': { scope: 'item', body: { title: 'x' }, token: true, shared: WRITE },
-  'DELETE /api/entries/[id]': { scope: 'item', shared: WRITE },
-  'GET /api/entries/[id]/stats': { scope: 'item', shared: READ },
-  'GET /api/entries/[id]/comments': { scope: 'item', shared: READ },
-  'POST /api/entries/[id]/comments': { scope: 'item', body: { body: 'x' }, shared: CREATE },
+  'GET /api/entries/[id]': { scope: 'item', tokens: READERS, shared: READ },
+  'PATCH /api/entries/[id]': { scope: 'item', body: { title: 'x' }, tokens: SAVERS, shared: WRITE },
+  'DELETE /api/entries/[id]': { scope: 'item', tokens: WRITERS, shared: WRITE },
+  'GET /api/entries/[id]/stats': { scope: 'item', tokens: READERS, shared: READ },
+  'GET /api/entries/[id]/comments': { scope: 'item', tokens: READERS, shared: READ },
+  'POST /api/entries/[id]/comments': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { body: 'x' },
+    shared: CREATE,
+  },
   // The comment is by Alice, and only authors and owners can do this
   'PATCH /api/entries/[id]/comments/[commentId]': {
     scope: 'item',
+    tokens: WRITERS,
     body: { body: 'x' },
     shared: [403, 403],
   },
-  'DELETE /api/entries/[id]/comments/[commentId]': { scope: 'item', shared: [403, 403] },
+  'DELETE /api/entries/[id]/comments/[commentId]': {
+    scope: 'item',
+    tokens: WRITERS,
+    shared: [403, 403],
+  },
   'POST /api/entries/[id]/convert': {
     scope: 'item',
+    tokens: WRITERS,
     body: { targetType: 'collection' },
     shared: WRITE,
   },
-  'PATCH /api/labels/[id]': { scope: 'item', body: { name: 'x' }, shared: PRIVATE },
-  'DELETE /api/labels/[id]': { scope: 'item', shared: PRIVATE },
+  'PATCH /api/labels/[id]': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { color: 'blue' },
+    shared: PRIVATE,
+  },
+  'DELETE /api/labels/[id]': { scope: 'item', tokens: WRITERS, shared: PRIVATE },
   // Saves the column titles as a template of the caller, so seeing the board is enough
   'POST /api/templates': {
     scope: 'item',
+    tokens: WRITERS,
     body: { name: 'x', boardId: 'ALICE_BOARD' },
     shared: [201, 201],
   },
   // Taken back here, since a template for everyone is no secret. The test for those is further down.
-  'PATCH /api/templates/[id]': { scope: 'item', body: { isShared: false }, shared: PRIVATE },
-  'DELETE /api/templates/[id]': { scope: 'item', shared: PRIVATE },
+  'PATCH /api/templates/[id]': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { isShared: false },
+    shared: PRIVATE,
+  },
+  'DELETE /api/templates/[id]': { scope: 'item', tokens: WRITERS, shared: PRIVATE },
   'DELETE /api/trash/[id]': { scope: 'item', shared: PRIVATE },
-  'POST /api/trash/[id]/restore': { scope: 'item', shared: PRIVATE },
-  'GET /api/uploads/[filename]': { scope: 'item', shared: READ },
+  'POST /api/trash/[id]/restore': { scope: 'item', tokens: WRITERS, shared: PRIVATE },
+  'GET /api/uploads/[filename]': { scope: 'item', tokens: READERS, shared: READ },
   'GET /api/admin/users': { scope: 'admin' },
   'PATCH /api/admin/users/[id]': { scope: 'admin', body: { role: 'admin' } },
   'DELETE /api/admin/users/[id]': { scope: 'admin' },
@@ -172,6 +211,7 @@ async function request(
     }),
     cookies: { get: () => cookies.get(who), set: () => {}, delete: () => {} },
     locals: {},
+    route: { id: match.route },
     getClientAddress: () => '127.0.0.1',
   };
   const res = await handle({ event, resolve: (e) => match.handlers[method](e) });
@@ -201,6 +241,7 @@ interface Fixture {
   template: string;
   trash: string;
   upload: string;
+  token: string;
 }
 
 async function createFixture(): Promise<Fixture> {
@@ -246,6 +287,10 @@ async function createFixture(): Promise<Fixture> {
     'DELETE',
     `/api/entries/${doomed.id}`,
   );
+  const token = await json<{ id: string }>('alice', 'POST', '/api/auth/tokens', {
+    name: 'secret token',
+    scope: 'read',
+  });
   return {
     board: board.id,
     column,
@@ -255,6 +300,7 @@ async function createFixture(): Promise<Fixture> {
     template: template.id,
     trash: trashId,
     upload: upload.url.split('/').at(-1)!,
+    token: token.id,
   };
 }
 
@@ -271,6 +317,7 @@ function itemUrl(route: string, f: Fixture): string {
     [/^\/api\/templates\//, f.template],
     [/^\/api\/trash\//, f.trash],
     [/^\/api\/uploads\//, f.upload],
+    [/^\/api\/auth\/tokens\//, f.token],
     [/^\/api\/admin\/users\//, String(users.bob.id)],
     [/^\/api\/admin\/invites\//, 'none'],
   ];
@@ -281,8 +328,10 @@ function itemUrl(route: string, f: Fixture): string {
     .replace('[commentId]', f.comment);
 }
 
-const bodyFor = (endpoint: Endpoint, f: Fixture) =>
-  endpoint.body && JSON.parse(JSON.stringify(endpoint.body).replace('ALICE_BOARD', f.board));
+const bodyFor = ({ body }: Endpoint, f: Fixture): unknown =>
+  body instanceof FormData
+    ? body
+    : body && JSON.parse(JSON.stringify(body).replace('ALICE_BOARD', f.board));
 
 const list = (scope: Endpoint['scope']) =>
   Object.entries(ENDPOINTS)
@@ -325,9 +374,12 @@ beforeAll(async () => {
     cookies.set(name, session);
     users[name] = auth.getSessionUser(db, session)!.user;
   }
-  tokens.set('aliceToken', auth.generateApiToken(db, users.alice.id).token);
-  tokens.set('bobToken', auth.generateApiToken(db, users.bob.id).token);
-  tokens.set('viewerToken', auth.generateApiToken(db, users.viewer.id).token);
+  for (const name of ['alice', 'bob', 'viewer'] as const) {
+    for (const scope of API_TOKEN_SCOPES) {
+      const { token } = auth.createApiToken(db, users[name].id, { name: scope, scope });
+      tokens.set(`${name}:${scope}`, token);
+    }
+  }
   handle = (await import('../src/hooks.server.js')).handle as unknown as typeof handle;
 });
 
@@ -395,8 +447,11 @@ describe('access to every endpoint', () => {
           expect(res.status, `${key} as ${who}: ${res.text}`).toBe(endpoint.shared![index]);
           if (res.status >= 400) expect(aliceData(), `${key} as ${who}`).toBe(before);
           if (who === 'viewer') {
-            const expected = endpoint.token ? endpoint.shared![0] : 403;
-            expect((await send('viewerToken')).status, `${key} with a token`).toBe(expected);
+            for (const scope of API_TOKEN_SCOPES) {
+              const expected = endpoint.tokens?.includes(scope) ? endpoint.shared![0] : 403;
+              const { status } = await send(`viewer:${scope}`);
+              expect(status, `${key} with a token for ${scope}`).toBe(expected);
+            }
           }
 
           await json('alice', 'DELETE', `/api/boards/${f.board}/members/${users[who].id}`);
@@ -440,6 +495,7 @@ describe('access to every endpoint', () => {
       '/api/trash',
       '/api/export',
       '/api/settings',
+      '/api/auth/tokens',
     ]) {
       const own = await request('alice', 'GET', url);
       expect(own.status, url).toBe(200);
@@ -484,7 +540,7 @@ describe('access to every endpoint', () => {
       expect((await request(who, 'PATCH', url, { isShared: false })).status, who).toBe(403);
     }
     expect((await request('bob', 'DELETE', url)).status).toBe(403);
-    expect((await request('bobToken', 'GET', '/api/templates')).status).toBe(403);
+    expect((await request('bob:extension', 'GET', '/api/templates')).status).toBe(403);
     // Neither the board it came from nor an export of somebody else is part of the offer
     expect((await request('bob', 'GET', `/api/boards/${f.board}`)).status).toBe(404);
     expect((await request('bob', 'GET', '/api/export')).text).not.toContain('secret');
@@ -498,22 +554,57 @@ describe('access to every endpoint', () => {
     expect([await lists('alice'), await lists('bob')]).toEqual([false, false]);
   });
 
-  it('limits API tokens to the extension endpoints and to their user', async () => {
-    const f = await createFixture();
+  it.each(API_TOKEN_SCOPES)('limits %s tokens to their scope and their user', async (scope) => {
     for (const { key, method, route, endpoint } of [
       ...list('own'),
       ...list('item'),
       ...list('admin'),
     ]) {
+      // A new one each time, since some of the requests delete what they are about
+      const f = await createFixture();
+      const before = aliceData();
       const send = (who: Who) => request(who, method, itemUrl(route, f), bodyFor(endpoint, f));
-      if (!endpoint.token) {
-        expect((await send('aliceToken')).status, key).toBe(403);
+      if (!endpoint.tokens?.includes(scope)) {
+        expect((await send(`alice:${scope}`)).status, key).toBe(403);
+        expect(aliceData(), key).toBe(before);
         continue;
       }
-      expect((await send('aliceToken')).status, key).toBeLessThan(300);
-      const other = await send('bobToken');
+      const other = await send(`bob:${scope}`);
       if (endpoint.scope === 'item') expect(other.status, key).toBe(404);
       expect(other.text, key).not.toContain('secret');
+      expect(aliceData(), key).toBe(before);
+
+      const { status, text } = await send(`alice:${scope}`);
+      // Some of these are sent without the input they need, so they may answer with 400
+      if (endpoint.scope === 'item') expect(status, `${key}: ${text}`).toBeLessThan(300);
+      else expect([200, 201, 400], `${key}: ${text}`).toContain(status);
+    }
+  });
+
+  it('refuses tokens of admins for account management, and expired or revoked ones', async () => {
+    const { createApiToken, revokeApiToken } = await import('../src/lib/server/auth.js');
+    const admin = createApiToken(db, users.admin.id, { name: 'x', scope: 'write' });
+    tokens.set('alice:write', admin.token);
+    try {
+      for (const { key, method, route, endpoint } of list('admin')) {
+        const url = itemUrl(route, await createFixture());
+        expect((await request('alice:write', method, url, endpoint.body)).status, key).toBe(403);
+      }
+      const tree = () => request('alice:write', 'GET', '/api/boards/tree');
+      expect((await tree()).status).toBe(200);
+      const expire = db.prepare(
+        `UPDATE api_tokens SET expires_at = datetime('now', ?) WHERE id = ?`,
+      );
+      expire.run('+1 minute', admin.id);
+      expect((await tree()).status).toBe(200);
+      expire.run('-1 second', admin.id);
+      expect((await tree()).status).toBe(401);
+      expire.run('+1 minute', admin.id);
+      revokeApiToken(db, users.admin.id, admin.id);
+      expect((await tree()).status).toBe(401);
+    } finally {
+      const again = createApiToken(db, users.alice.id, { name: 'x', scope: 'write' });
+      tokens.set('alice:write', again.token);
     }
   });
 

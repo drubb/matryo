@@ -15,20 +15,28 @@ The app shows boards only to their owner and the people they are shared with, an
 - Passwords are stored as salted Argon2id hashes (`m=65536, t=3, p=1`) and compared in constant time. Older `scrypt` hashes are upgraded at the next sign-in.
 - Session tokens, API tokens, and invite and reset links are stored only as SHA-256 hashes.
 - Creating the first account requires a one-time setup code, unless `MATRYO_USERNAME` and `MATRYO_PASSWORD` are set.
-- Changing the password ends all other sessions and, by default, revokes the API token. A password reset signs the account out everywhere.
+- Changing the password ends all other sessions and, by default, revokes all API tokens. A password reset signs the account out everywhere and always revokes them.
 - Sign-in, setup, and password changes are limited to 10 failed attempts in 15 minutes. Sign-ins are counted per IP address and username, with an additional limit of 50 per IP address. The counters are kept in memory.
 
 ## API tokens
 
-Each user can have one token (`mtr_…`) for the browser extension. It is shown once and can be revoked in the settings. Tokens cannot create or revoke tokens, and work only for these endpoints:
+The browser extension and scripts use API tokens (`mtr_…`) instead of a password. Each user can create several under **Settings → API tokens**, each with a name, a scope, and an optional last day. A token is shown once and can be revoked on its own. The list shows when each one was last used, updated once an hour.
 
-- `GET /api/boards/tree`
-- `GET /api/boards/:id`
-- `GET /api/entries/find-link`
-- `POST /api/columns/:id/entries`
-- `PATCH /api/entries/:id`
+| Scope             | Allows                                                                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser extension | `GET /api/boards/tree`, `GET /api/boards/:id`, `GET /api/entries/find-link`, `POST /api/columns/:id/entries`, and `PATCH /api/entries/:id`                       |
+| Read only         | Reading boards, entries, comments, activity, members, labels, templates, images, and the trash, as well as search and the export                                 |
+| Read and write    | Also creating, changing, moving, archiving, and deleting columns, entries, comments, labels, and templates, uploading images, and restoring items from the trash |
 
-All other endpoints need a browser session.
+A token never reaches more than its user can, and it stops working while the account is disabled. Everything else needs a browser session: managing accounts and tokens, settings, imports, sharing boards, deleting items from the trash for good, and live updates. [`src/lib/server/api-scopes.ts`](../src/lib/server/api-scopes.ts) lists every endpoint that tokens can use.
+
+Send the token in the `Authorization` header:
+
+```bash
+curl -H "Authorization: Bearer mtr_…" https://matryo.example.com/api/boards/tree
+```
+
+Image uploads also need an `Origin` header with the address of your instance. The API is not documented further, and it can change with any release.
 
 ## Access checks
 

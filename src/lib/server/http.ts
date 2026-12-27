@@ -67,6 +67,13 @@ export function requireUser(locals: App.Locals): SessionUser {
   return locals.user;
 }
 
+/** For what an API token must never do, even if the hook would let it through. */
+export function requireSession(locals: App.Locals): SessionUser {
+  const user = requireUser(locals);
+  if (!locals.sessionTokenHash) throw new DomainError(403, 'Sign in with your password to do this');
+  return user;
+}
+
 /** Account management needs an admin who signed in with a password, not an API token. */
 export function requireAdmin(locals: App.Locals): SessionUser {
   const user = requireUser(locals);

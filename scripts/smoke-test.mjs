@@ -190,20 +190,36 @@ async function runHttpTests() {
       assert.equal(res.status, 413);
     });
 
-    await test('bearer token cannot mint/revoke tokens, and extension origin works with bearer', async () => {
-      const tokenRes = await fetch(`${srv1.origin}/api/auth/token`, {
-        method: 'POST',
-        headers: cookieHeaders,
-      });
-      assert.equal(tokenRes.status, 200);
-      const { token } = await tokenRes.json();
+    await test('API tokens cannot create tokens, and are limited to what the extension or a script needs', async () => {
+      const createToken = async (scope) => {
+        const res = await fetch(`${srv1.origin}/api/auth/tokens`, {
+          method: 'POST',
+          headers: cookieHeaders,
+          body: JSON.stringify({ name: scope, scope }),
+        });
+        assert.equal(res.status, 201);
+        return (await res.json()).token;
+      };
+      const token = await createToken('extension');
       assert.ok(token.startsWith('mtr_'));
 
-      const mintWithBearer = await fetch(`${srv1.origin}/api/auth/token`, {
+      // Not even with the widest scope, and without an Origin header, as scripts send most requests
+      const authorization = { Authorization: `Bearer ${await createToken('write')}` };
+      const mintWithBearer = await fetch(`${srv1.origin}/api/auth/tokens`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, Origin: srv1.origin },
+        headers: { ...authorization, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'x', scope: 'read' }),
       });
       assert.equal(mintWithBearer.status, 403);
+      const file = new FormData();
+      file.append('file', new File([Buffer.alloc(64)], 'a.png', { type: 'image/png' }));
+      const upload = await fetch(`${srv1.origin}/api/uploads`, {
+        method: 'POST',
+        // SvelteKit refuses forms from elsewhere, so this one needs the address of the server
+        headers: { ...authorization, Origin: srv1.origin },
+        body: file,
+      });
+      assert.equal(upload.status, 201, await upload.text());
 
       const asExtension = (path, method = 'GET', body = undefined) =>
         fetch(`${srv1.origin}${path}`, {
@@ -1396,6 +1412,46 @@ async function runUploadAndBrowserTests() {
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       await context.close();
+    });
+
+    await test('API tokens can be created, used, and revoked in the settings', async () => {
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('button[title="Open settings"]');
+      const create = async (name, scope) => {
+        await page.waitForSelector('dialog[open] #api-token-name');
+        await page.type('#api-token-name', name);
+        await page.select('#api-token-scope', scope);
+        await clickText('Create token');
+        await page.waitForSelector(`button[aria-label="Revoke token ${name}"]`);
+        return page.$eval('#created-api-token', (el) => el.value);
+      };
+      const status = async (token) =>
+        (
+          await fetch(`${srv.origin}/api/search?q=x`, {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        ).status;
+      const chrome = await create('Chrome', 'extension');
+      const script = await create('Script', 'read');
+      assert.deepEqual([await status(chrome), await status(script)], [403, 200]);
+
+      await page.click('button[aria-label="Revoke token Script"]');
+      await clickText('Revoke');
+      await page.waitForFunction(
+        () => !document.querySelector('button[aria-label="Revoke token Script"]'),
+      );
+      assert.equal(await page.$('#created-api-token'), null);
+      assert.deepEqual([await status(chrome), await status(script)], [403, 401]);
+
+      // Without a saved copy, a token is lost after closing
+      await create('Once', 'write');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await page.click('button[title="Open settings"]');
+      await page.waitForSelector('button[aria-label="Revoke token Once"]');
+      assert.equal(await page.$('#created-api-token'), null);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
     });
 
     await test('entries on private boards can be assigned to yourself', async () => {

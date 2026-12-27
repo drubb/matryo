@@ -47,7 +47,6 @@
     settings: AppSettings;
     sharedBoardCount: number;
     hasOtherUsers: boolean;
-    apiTokenStatus: { hasToken: boolean; createdAt: string | null };
     version: string;
   };
 
@@ -408,14 +407,13 @@
   displayName={data.user.displayName}
   sharedBoardCount={data.sharedBoardCount}
   sharedTemplateCount={data.templates.filter((t) => t.isShared && !t.owner).length}
-  apiTokenStatus={data.apiTokenStatus}
   version={data.version}
   onSave={saveSettings}
   onAccountUpdated={async () => {
     toasts.show('Account updated', 'success');
     await invalidateAll();
   }}
-  onApiTokenChanged={() => invalidateAll()}
+  onImported={() => invalidateAll()}
   onClose={() => (openPanel = null)}
 />
 

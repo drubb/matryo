@@ -9,11 +9,11 @@ import {
   updateUserAccount,
 } from '#lib/server/auth.js';
 import { DomainError } from '#lib/server/errors.js';
-import { handleError, parseBody, requireUser } from '#lib/server/http.js';
+import { handleError, parseBody, requireSession } from '#lib/server/http.js';
 
 export const PATCH: RequestHandler = async ({ request, locals }) => {
   try {
-    const user = requireUser(locals);
+    const user = requireSession(locals);
     const rateKey = `account:${user.id}`;
     if (isLoginRateLimited(rateKey)) {
       return json(
@@ -36,7 +36,7 @@ export const PATCH: RequestHandler = async ({ request, locals }) => {
           username: body.username,
           displayName: body.displayName,
           newPassword: body.newPassword,
-          revokeApiToken: body.revokeApiToken,
+          revokeApiTokens: body.revokeApiTokens,
         },
         locals.sessionTokenHash,
       );

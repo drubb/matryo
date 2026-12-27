@@ -35,14 +35,14 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 
 ## Key Paths
 
-- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints in its allowlist), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, and `/api/auth/{status,setup,login,invite,reset}` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 7), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints that `src/lib/server/api-scopes.ts` lists for their scope), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, and `/api/auth/{status,setup,login,invite,reset}` are public).
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 8), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
 - `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/events.ts` — Live updates (`/api/events`). `notifyEntry` announces a change to everyone who can see it, and `live.ts` in the browser reloads what is affected.
 - `src/lib/server/assignees.ts`, `comments.ts`, `activity.ts` — Who takes care of an entry, comments on cards and links, and the log of shared boards (90 days).
 - `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
-- `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API bearer tokens.
+- `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API tokens, several per user.
 - `src/lib/server/boards.ts` — Boards, columns, entries, search, archive. `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
 - `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background when a link is saved, after an import, and once per server start.
 - `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
@@ -85,7 +85,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - **Wording:** Use **"Board"**, never "Sub-Board".
 - **Privacy & security:**
   - Never store plaintext passwords, session tokens, or API bearer tokens.
-  - Keep `POST` / `DELETE /api/auth/token` restricted to cookie sessions (not bearer tokens).
+  - Use `requireSession` for everything API tokens must never do, such as managing tokens, accounts, and imports. A new endpoint needs a session until it is added to `api-scopes.ts`, and `tests/access.test.ts` has to list the same scopes.
   - Do not send bookmarked URLs to third-party favicon proxies (`/api/site-icon` downloads `${origin}/favicon.ico`, or else an icon named in the home page's HTML, and redirects the browser there only for private networks; `LinkFallbackPreview.svelte` keeps `referrerpolicy="no-referrer"`).
 - **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files), `uploads/`, and `site-icons/` under `/app/data`. Never commit `data/` or `.env`.
 - **Known static a11y baseline:** `pnpm a11y:static` reports two pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`). Do not introduce new findings. It misreads self-closing icons with an explicit `aria-hidden` as open elements; Lucide icons set that attribute themselves.

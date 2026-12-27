@@ -10,6 +10,16 @@ export function formatTime(value: string, now = new Date()): string {
   });
 }
 
+/** Like `formatTime`, but only the day. */
+export function formatDay(value: string, now = new Date()): string {
+  const date = parseTime(value);
+  return date.toLocaleDateString('en', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
+}
+
 /** Turns a UTC time from the database into the value of a `datetime` attribute. */
 export function isoTime(value: string): string {
   return parseTime(value).toISOString();

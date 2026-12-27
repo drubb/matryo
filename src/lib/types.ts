@@ -166,6 +166,23 @@ export interface ActivityItem {
   createdAt: string;
 }
 
+export const API_TOKEN_SCOPES = ['extension', 'read', 'write'] as const;
+/** What a token can be used for. `src/lib/server/api-scopes.ts` lists the endpoints. */
+export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  scope: ApiTokenScope;
+  /** This and the other times are in UTC, as YYYY-MM-DD HH:MM:SS. */
+  createdAt: string;
+  /** Null if the token works until it is revoked. */
+  expiresAt: string | null;
+  isExpired: boolean;
+  /** Only updated once an hour. Null if the token was never used. */
+  lastUsedAt: string | null;
+}
+
 /** Tells an open page what to reload. */
 export interface LiveEvent {
   boards: string[];
@@ -403,13 +420,24 @@ export const updateAccountSchema = z
       .min(8, 'New password must be at least 8 characters')
       .max(256)
       .optional(),
-    revokeApiToken: z.boolean().optional(),
+    revokeApiTokens: z.boolean().optional(),
   })
   .refine(
     (val) =>
       val.username !== undefined || val.displayName !== undefined || val.newPassword !== undefined,
     { message: 'Enter a new username, display name or password' },
   );
+
+export const createApiTokenSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(60),
+  scope: z.enum(API_TOKEN_SCOPES),
+  /** The moment the token stops working. The browser knows when the chosen day ends. */
+  expiresAt: z.iso
+    .datetime('Enter a valid expiry date')
+    .refine((val) => new Date(val).getTime() > Date.now(), 'The expiry date has already passed')
+    .nullable()
+    .default(null),
+});
 
 export const createColumnSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(120),

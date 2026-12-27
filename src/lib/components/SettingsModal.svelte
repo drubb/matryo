@@ -1,22 +1,16 @@
 <script lang="ts">
-  import {
-    Check,
-    Copy,
-    Download,
-    Eye,
-    EyeOff,
-    KeyRound,
-    RefreshCw,
-    Settings,
-    Trash2,
-    Upload,
-    X,
-  } from '@lucide/svelte';
-  import type { AppSettings, CardLayoutPreference, FontSizePreference } from '#lib/types.js';
+  import { Download, Eye, EyeOff, Settings, Upload, X } from '@lucide/svelte';
+  import type {
+    ApiToken,
+    AppSettings,
+    CardLayoutPreference,
+    FontSizePreference,
+  } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
   import { applyFontSize, FONT_SIZE_OPTIONS } from '#lib/font-size.js';
   import { applyCardLayout, CARD_LAYOUT_OPTIONS } from '#lib/card-layout.js';
+  import ApiTokenSettings from './ApiTokenSettings.svelte';
 
   let {
     open = false,
@@ -25,11 +19,10 @@
     displayName: currentDisplayName,
     sharedBoardCount,
     sharedTemplateCount,
-    apiTokenStatus = { hasToken: false, createdAt: null },
     version,
     onSave,
     onAccountUpdated,
-    onApiTokenChanged,
+    onImported,
     onClose,
   }: {
     open: boolean;
@@ -38,14 +31,13 @@
     displayName: string;
     sharedBoardCount: number;
     sharedTemplateCount: number;
-    apiTokenStatus?: { hasToken: boolean; createdAt: string | null };
     version: string;
     onSave: (payload: {
       fontSize?: FontSizePreference;
       cardLayout?: CardLayoutPreference;
     }) => Promise<void>;
     onAccountUpdated?: (username: string) => Promise<void> | void;
-    onApiTokenChanged?: () => Promise<void> | void;
+    onImported?: () => Promise<void> | void;
     onClose: () => void;
   } = $props();
 
@@ -62,19 +54,14 @@
   let newPassword = $state('');
   let confirmPassword = $state('');
   let currentPassword = $state('');
-  let revokeTokenOnPasswordChange = $state(true);
+  let revokeTokensOnPasswordChange = $state(true);
   let showCurrentPassword = $state(false);
   let showNewPassword = $state(false);
   let savingAccount = $state(false);
   let accountError = $state('');
   let accountSuccess = $state('');
 
-  // API Bearer token (browser extension)
-  let generatedToken = $state<string | null>(null);
-  let tokenCopied = $state(false);
-  let tokenBusy = $state(false);
-  let tokenError = $state('');
-  let copyTimer: ReturnType<typeof setTimeout> | null = null;
+  let apiTokens = $state.raw<ApiToken[]>([]);
 
   // Data export / import
   let importInputEl = $state<HTMLInputElement | null>(null);
@@ -115,16 +102,12 @@
         newPassword = '';
         confirmPassword = '';
         currentPassword = '';
-        revokeTokenOnPasswordChange = true;
+        revokeTokensOnPasswordChange = true;
         showCurrentPassword = false;
         showNewPassword = false;
         savingAccount = false;
         accountError = '';
         accountSuccess = '';
-        generatedToken = null;
-        tokenCopied = false;
-        tokenBusy = false;
-        tokenError = '';
         pendingImport = null;
         importing = false;
         dataError = '';
@@ -170,54 +153,6 @@
       error = err instanceof Error ? err.message : 'Failed to save settings';
     } finally {
       saving = false;
-    }
-  }
-
-  async function handleGenerateToken() {
-    if (tokenBusy) return;
-    tokenBusy = true;
-    tokenError = '';
-    tokenCopied = false;
-    try {
-      const res = await apiRequest<{ token: string; createdAt: string }>('/api/auth/token', {
-        method: 'POST',
-      });
-      generatedToken = res.token;
-      await onApiTokenChanged?.();
-    } catch (err) {
-      tokenError = err instanceof Error ? err.message : 'Failed to generate token';
-    } finally {
-      tokenBusy = false;
-    }
-  }
-
-  async function handleRevokeToken() {
-    if (tokenBusy) return;
-    tokenBusy = true;
-    tokenError = '';
-    tokenCopied = false;
-    try {
-      await apiRequest('/api/auth/token', { method: 'DELETE' });
-      generatedToken = null;
-      await onApiTokenChanged?.();
-    } catch (err) {
-      tokenError = err instanceof Error ? err.message : 'Failed to revoke token';
-    } finally {
-      tokenBusy = false;
-    }
-  }
-
-  async function handleCopyToken() {
-    if (!generatedToken) return;
-    try {
-      await navigator.clipboard.writeText(generatedToken);
-      tokenCopied = true;
-      if (copyTimer) clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => {
-        tokenCopied = false;
-      }, 2000);
-    } catch {
-      tokenError = 'Could not copy automatically. Select the token and copy manually.';
     }
   }
 
@@ -271,24 +206,11 @@
       });
       dataSuccess = `Imported ${res.entries} entries, ${res.columns} columns, ${res.templates} templates, and ${res.importedUploads} images.`;
       pendingImport = null;
-      await onApiTokenChanged?.();
+      await onImported?.();
     } catch (err) {
       dataError = err instanceof Error ? err.message : 'Import failed';
     } finally {
       importing = false;
-    }
-  }
-
-  function formatTokenDate(iso: string | null): string {
-    if (!iso) return '';
-    try {
-      return new Date(iso).toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
-    } catch {
-      return iso;
     }
   }
 
@@ -326,7 +248,7 @@
         username?: string;
         displayName?: string;
         newPassword?: string;
-        revokeApiToken?: boolean;
+        revokeApiTokens?: boolean;
       } = {
         currentPassword,
       };
@@ -334,7 +256,7 @@
       if (displayNameChanged) payload.displayName = displayNameInput.trim();
       if (newPassword.length > 0) {
         payload.newPassword = newPassword;
-        payload.revokeApiToken = revokeTokenOnPasswordChange;
+        payload.revokeApiTokens = revokeTokensOnPasswordChange;
       }
 
       const res = await apiRequest<{ username: string; displayName: string }>('/api/auth/account', {
@@ -348,8 +270,8 @@
       confirmPassword = '';
       currentPassword = '';
       const revokedTokenNote =
-        payload.newPassword && apiTokenStatus.hasToken && revokeTokenOnPasswordChange
-          ? ' Other sessions and the API token have been revoked.'
+        payload.newPassword && apiTokens.length > 0 && revokeTokensOnPasswordChange
+          ? ' Other sessions have been signed out, and all API tokens are revoked.'
           : payload.newPassword
             ? ' Other sessions have been signed out.'
             : '';
@@ -359,9 +281,7 @@
           : payload.newPassword
             ? `Password updated.${revokedTokenNote}`
             : 'Name updated.';
-      if (payload.newPassword && revokeTokenOnPasswordChange) {
-        generatedToken = null;
-      }
+      if (payload.newPassword && revokeTokensOnPasswordChange) apiTokens = [];
       await onAccountUpdated?.(res.username);
     } catch (err) {
       accountError = err instanceof Error ? err.message : 'Failed to update account';
@@ -596,16 +516,16 @@
               class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
             />
           </div>
-          {#if apiTokenStatus.hasToken}
+          {#if apiTokens.length > 0}
             <label
               class="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]"
             >
               <input
                 type="checkbox"
-                bind:checked={revokeTokenOnPasswordChange}
+                bind:checked={revokeTokensOnPasswordChange}
                 class="h-3.5 w-3.5 rounded border-[var(--border)]"
               />
-              Also revoke the browser extension bearer token
+              Also revoke all API tokens
             </label>
           {/if}
         {/if}
@@ -672,103 +592,10 @@
         </div>
       </form>
 
-      <!-- Browser Extension Bearer Token -->
-      <section class="space-y-3 border-t border-[var(--border)] pt-5">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <h2 class="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-              <span class="inline-flex shrink-0 text-[var(--accent)]" title="API token">
-                <KeyRound class="h-4 w-4" aria-hidden="true" />
-              </span>
-              Browser Extension Token
-            </h2>
-            <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Paste this bearer token into the Matryo Companion extension so it can read your boards
-              and save links without relying on browser cookies.
-            </p>
-          </div>
-        </div>
-
-        <p class="text-xs text-[var(--text-muted)]">
-          {#if apiTokenStatus.hasToken}
-            Status: <strong class="font-medium text-[var(--text-primary)]">Active</strong>
-            {#if apiTokenStatus.createdAt}
-              · generated {formatTokenDate(apiTokenStatus.createdAt)}
-            {/if}
-          {:else}
-            Status: No token generated yet.
-          {/if}
-        </p>
-
-        {#if generatedToken}
-          <div
-            class="space-y-2 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/40 p-3"
-          >
-            <label
-              for="generated-api-token"
-              class="block text-xs font-medium text-[var(--text-primary)]"
-            >
-              New bearer token (copy now — shown only once)
-            </label>
-            <div class="flex items-center gap-2">
-              <input
-                id="generated-api-token"
-                type="text"
-                readonly
-                value={generatedToken}
-                onfocus={(e) => e.currentTarget.select()}
-                class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]"
-              />
-              <button
-                type="button"
-                onclick={handleCopyToken}
-                title={tokenCopied ? 'Copied' : 'Copy token'}
-                class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-              >
-                {#if tokenCopied}
-                  <Check class="h-3.5 w-3.5 text-[var(--accent)]" />
-                  Copied
-                {:else}
-                  <Copy class="h-3.5 w-3.5" />
-                  Copy
-                {/if}
-              </button>
-            </div>
-          </div>
-        {/if}
-
-        {#if tokenError}
-          <p
-            role="alert"
-            class="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]"
-          >
-            {tokenError}
-          </p>
-        {/if}
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onclick={handleGenerateToken}
-            disabled={tokenBusy}
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] disabled:opacity-50"
-          >
-            <RefreshCw class="h-3.5 w-3.5" />
-            {apiTokenStatus.hasToken ? 'Regenerate token' : 'Generate token'}
-          </button>
-          {#if apiTokenStatus.hasToken}
-            <button
-              type="button"
-              onclick={handleRevokeToken}
-              disabled={tokenBusy}
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)] disabled:opacity-50"
-            >
-              <Trash2 class="h-3.5 w-3.5" />
-              Revoke
-            </button>
-          {/if}
-        </div>
-      </section>
+      <!-- Starts over each time, so a created token is gone after closing -->
+      {#if open}
+        <ApiTokenSettings bind:tokens={apiTokens} />
+      {/if}
 
       <!-- Data Export & Import -->
       <section class="space-y-3 border-t border-[var(--border)] pt-5">
@@ -819,7 +646,7 @@
             <p class="text-xs leading-relaxed text-[var(--text-primary)]">
               Replace all your boards, cards, links, labels, and templates with
               <strong>{pendingImport.filename}</strong> ({pendingImport.counts})? Your account
-              credentials and API token will not be changed.
+              credentials and API tokens will not be changed.
             </p>
             {#if sharedTemplateCount > 0}
               <p class="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">

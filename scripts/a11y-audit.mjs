@@ -246,6 +246,12 @@ async function seedSampleData() {
     await send(`/api/entries/${teamCard.id}/comments`, 'POST', author, { body: 'A comment' });
   }
 
+  await send('/api/auth/tokens', 'POST', cookie, {
+    name: 'Chrome',
+    scope: 'extension',
+    expiresAt: '2999-12-31T00:00:00Z',
+  });
+
   await send('/api/templates', 'POST', guestCookie, {
     boardId: 'root',
     name: 'For everyone',
@@ -426,6 +432,13 @@ async function main() {
         if (name === 'users modal') {
           await page.click('button[aria-label="Delete guest"]');
           totalViolations += await runAuditOnPage(page, pourBundle, `/ delete account (${theme})`);
+        }
+        if (name === 'settings modal') {
+          await page.type('#api-token-name', theme);
+          await page.click('dialog[open] form:has(#api-token-name) button[type="submit"]');
+          await page.waitForSelector('#created-api-token');
+          await page.click('button[aria-label="Revoke token Chrome"]');
+          totalViolations += await runAuditOnPage(page, pourBundle, `/ new token (${theme})`);
         }
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.querySelector('dialog[open]'));

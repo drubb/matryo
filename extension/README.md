@@ -11,9 +11,9 @@ A lightweight Manifest V3 Chrome extension for Matryo with two features:
 2. Open `chrome://extensions` in Chrome.
 3. Enable **Developer mode** (top right).
 4. Click **Load unpacked** and select that folder.
-5. Click the Matryo extension icon, click **⚙** if needed to set your Matryo server URL (default: `http://localhost:5173`), and either paste the **Auth Bearer Token** generated in **Matryo → Settings → Browser Extension Token** or make sure you are signed in to Matryo in Chrome.
+5. Click the Matryo extension icon, click **⚙** if needed to set your Matryo server URL (default: `http://localhost:5173`), and either create a token for **Browser extension** under **Matryo → Settings → API tokens** and paste it as **Auth Bearer Token**, or make sure you are signed in to Matryo in Chrome.
 
-The token can only read boards, look up saved links, and create or update entries.
+With this scope, the token can only read boards, look up saved links, and create or update entries. Use a separate token for each browser, so you can revoke one without affecting the others.
 
 ## Update
 
