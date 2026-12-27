@@ -163,7 +163,7 @@
         ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
         : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'}"
     >
-      <ArrowUpDown class="h-3.5 w-3.5" aria-hidden="true" />
+      <ArrowUpDown class="h-3.5 w-3.5" />
       <select
         bind:value={sort.order}
         aria-label="Sort entries"
