@@ -442,6 +442,7 @@ async function main() {
         }
         if (name === 'settings modal') {
           await page.type('#api-token-name', theme);
+          await page.select('#api-token-scope', 'calendar');
           await page.click('dialog[open] form:has(#api-token-name) button[type="submit"]');
           await page.waitForSelector('#created-api-token');
           await page.click('button[aria-label="Revoke token Chrome"]');

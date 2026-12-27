@@ -166,7 +166,7 @@ export interface ActivityItem {
   createdAt: string;
 }
 
-export const API_TOKEN_SCOPES = ['extension', 'read', 'write'] as const;
+export const API_TOKEN_SCOPES = ['extension', 'read', 'write', 'calendar'] as const;
 /** What a token can be used for. `src/lib/server/api-scopes.ts` lists the endpoints. */
 export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
 

@@ -19,6 +19,7 @@
     displayName: currentDisplayName,
     sharedBoardCount,
     sharedTemplateCount,
+    hasOtherUsers,
     version,
     onSave,
     onAccountUpdated,
@@ -32,6 +33,7 @@
     displayName: string;
     sharedBoardCount: number;
     sharedTemplateCount: number;
+    hasOtherUsers: boolean;
     version: string;
     onSave: (payload: {
       fontSize?: FontSizePreference;
@@ -612,7 +614,7 @@
 
       <!-- Starts over each time, so a created token is gone after closing -->
       {#if open}
-        <ApiTokenSettings bind:tokens={apiTokens} />
+        <ApiTokenSettings bind:tokens={apiTokens} {hasOtherUsers} />
       {/if}
 
       <!-- Data Export & Import -->

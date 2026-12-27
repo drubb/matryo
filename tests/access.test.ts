@@ -47,7 +47,7 @@ const WRITE: [number, number] = [403, 200];
 const CREATE: [number, number] = [403, 201];
 const PRIVATE: [number, number] = [404, 404];
 
-const ANY_TOKEN = API_TOKEN_SCOPES;
+const ANY_TOKEN: ApiTokenScope[] = ['extension', 'read', 'write'];
 const READERS: ApiTokenScope[] = ['read', 'write'];
 const SAVERS: ApiTokenScope[] = ['extension', 'write'];
 const WRITERS: ApiTokenScope[] = ['write'];
@@ -59,6 +59,8 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/auth/setup': { scope: 'public' },
   'POST /api/auth/invite': { scope: 'public' },
   'POST /api/auth/reset': { scope: 'public' },
+  // The address contains a token of its own, see the test further down
+  'GET /api/calendar/[token].ics': { scope: 'public' },
   'POST /api/auth/logout': { scope: 'own' },
   'PATCH /api/auth/account': { scope: 'own' },
   'GET /api/auth/tokens': { scope: 'own' },
@@ -611,6 +613,46 @@ describe('access to every endpoint', () => {
       const again = createApiToken(db, users.alice.id, { name: 'x', scope: 'write' });
       tokens.set('alice:write', again.token);
     }
+  });
+
+  it('shows a calendar only for its own kind of token, which opens nothing else', async () => {
+    const f = await createFixture();
+    await json('alice', 'PATCH', `/api/entries/${f.entry}`, { dueDate: '2026-03-01' });
+    const feed = (who: Who, token: string) =>
+      request(who, 'GET', `/api/calendar/${encodeURIComponent(token)}.ics`);
+    const calendar = tokens.get('alice:calendar')!;
+    for (const who of ['nobody', 'bob'] as const) {
+      const res = await feed(who, calendar);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('SUMMARY:secret link');
+    }
+    expect((await feed('nobody', tokens.get('bob:calendar')!)).text).not.toContain('secret');
+    for (const token of [tokens.get('alice:write')!, tokens.get('alice:read')!, 'mtr_x', f.token]) {
+      const res = await feed('alice', token);
+      expect(res.status).toBe(404);
+      expect(res.text).not.toContain('secret');
+    }
+
+    const { createApiToken, revokeApiToken } = await import('../src/lib/server/auth.js');
+    const { updateUser } = await import('../src/lib/server/users.js');
+    const own = createApiToken(db, users.alice.id, { name: 'x', scope: 'calendar' });
+    const status = async () => (await feed('nobody', own.token)).status;
+    updateUser(db, users.alice.id, { disabled: true });
+    expect(await status()).toBe(404);
+    updateUser(db, users.alice.id, { disabled: false });
+    cookies.set(
+      'alice',
+      (await import('../src/lib/server/auth.js')).createSession(db, users.alice.id),
+    );
+    expect(await status()).toBe(200);
+    db.prepare(`UPDATE api_tokens SET expires_at = datetime('now', '-1 second') WHERE id = ?`).run(
+      own.id,
+    );
+    expect(await status()).toBe(404);
+    db.prepare('UPDATE api_tokens SET expires_at = NULL WHERE id = ?').run(own.id);
+    expect(await status()).toBe(200);
+    revokeApiToken(db, users.alice.id, own.id);
+    expect(await status()).toBe(404);
   });
 
   it('reserves account management for admins', async () => {

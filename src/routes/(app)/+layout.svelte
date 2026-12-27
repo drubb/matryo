@@ -441,6 +441,7 @@
   displayName={data.user.displayName}
   sharedBoardCount={data.sharedBoardCount}
   sharedTemplateCount={data.templates.filter((t) => t.isShared && !t.owner).length}
+  hasOtherUsers={data.hasOtherUsers}
   version={data.version}
   onSave={saveSettings}
   onAccountUpdated={async () => {

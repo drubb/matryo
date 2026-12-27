@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 9;
+export const LATEST_SCHEMA_VERSION = 10;
 
 let singleton: DatabaseSync | null = null;
 
@@ -514,6 +514,32 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         ${syncComments('UPDATE OF body', 'new.entry_id')}
         ${syncComments('DELETE', 'old.entry_id')}
         PRAGMA user_version = 9;
+      `);
+    });
+  }
+
+  // Migration v10: API tokens for calendar feeds. SQLite cannot change a CHECK constraint.
+  if (getSchemaVersion(db) < 10) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE api_tokens_new (
+          id TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          token_hash TEXT NOT NULL UNIQUE,
+          scope TEXT NOT NULL CHECK (scope IN ('extension', 'read', 'write', 'calendar')),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          expires_at TEXT,
+          last_used_at TEXT
+        );
+        INSERT INTO api_tokens_new
+            (id, user_id, name, token_hash, scope, created_at, expires_at, last_used_at)
+          SELECT id, user_id, name, token_hash, scope, created_at, expires_at, last_used_at
+          FROM api_tokens ORDER BY rowid;
+        DROP TABLE api_tokens;
+        ALTER TABLE api_tokens_new RENAME TO api_tokens;
+        CREATE INDEX idx_api_tokens_user ON api_tokens(user_id);
+        PRAGMA user_version = 10;
       `);
     });
   }

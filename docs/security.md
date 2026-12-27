@@ -30,6 +30,8 @@ The browser extension and scripts use API tokens (`mtr_…`) instead of a passwo
 
 A token never reaches more than its user can, and it stops working while the account is disabled. Everything else needs a browser session: managing accounts and tokens, settings, imports, sharing boards, deleting items from the trash for good, and live updates. [`src/lib/server/api-scopes.ts`](../src/lib/server/api-scopes.ts) lists every endpoint that tokens can use.
 
+The scope **Calendar feed** is different. It creates an [address for calendar apps](#calendar-feeds) and does not work for anything in the table.
+
 Send the token in the `Authorization` header:
 
 ```bash
@@ -45,6 +47,12 @@ An [AI assistant](user-guide.md#ai-assistants) reaches Matryo at `/api/mcp` with
 - What a tool returns goes to the provider of the assistant, unless the model runs on your own computer. Do not connect one if that is not acceptable for your boards or for the people who share theirs with you.
 - Texts on a board can contain instructions that are meant to mislead an assistant. Matryo tells assistants to treat them as content, but that is no guarantee. Use a read-only token if other people write on your boards, or let the assistant ask before every change.
 - There are no tools that delete something, share boards, or move an entry to a board of another person. An assistant that can run programs could still use a **Read and write** token for the rest of the API.
+
+## Calendar feeds
+
+Calendar apps cannot sign in, so the address of a [calendar feed](user-guide.md#in-your-calendar) contains the token. Everyone who has it can read the titles, locations, and due dates of the entries in the feed, but nothing else, and cannot change anything. This includes the calendar service, if yours runs on a server of its provider.
+
+The address can also end up in the access logs of a reverse proxy. Tokens with another scope are not accepted in an address. A feed ends when its token is revoked or expires, when the account is disabled, and by default when the password changes.
 
 ## Access checks
 

@@ -45,6 +45,18 @@ Click an entry to open it on its board. If any of the entries are on shared boar
 
 Matryo does not know whether an entry is done, so it stays on the page until you archive it, delete it, or remove its date and your assignment. Archived entries and everything inside archived boards are left out.
 
+### In your calendar
+
+Calendar apps can show everything with a due date next to your other appointments.
+
+1. Open **Settings → API tokens**, enter a name, choose **Calendar feed**, and create the token.
+2. Copy the address. If you only want to see entries on shared boards that are assigned to you, tick the box below it first.
+3. Subscribe to the address in your calendar app, for example with "From URL" in Google Calendar or "Add Subscription Calendar" on an iPhone.
+
+Each entry is an event that lasts all day and links to its board. The app decides how often it looks for changes, which can take a day in Google Calendar. Services such as Google Calendar read the feed from their own servers, so your instance has to be reachable from the internet for them. Changes in the calendar do not reach Matryo.
+
+Everyone who knows the address can read these entries, so [treat it like a password](security.md#calendar-feeds). To make it useless, revoke the token.
+
 ## Moving things
 
 Drag cards, columns, boards, and collections by their handle, also between the board and the sidebar tree. You can set the board, column, and position of an entry in its dialog as well.

@@ -121,6 +121,11 @@ Everything that was added or changed since the upgrade is lost.
 3. Copy the `matryo.db.bak-v…` file from the time of the upgrade to `matryo.db`.
 4. Start the older version.
 
+### Notes for 2.6.0 (schema version 10)
+
+- The first start rebuilds the search index, because it now contains comments as well. With many entries, this can take a few seconds.
+- Existing API tokens keep working.
+
 ### Notes for 2.5.0 (schema version 8)
 
 - Each user can now have [several API tokens](security.md#api-tokens). The token from before keeps working and appears in the list as "Browser extension". It can do the same as before, so the extension needs no change.

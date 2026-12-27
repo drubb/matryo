@@ -7,7 +7,8 @@ const WRITE: ApiTokenScope[] = ['write'];
 
 /**
  * What API tokens can be used for. Everything that is missing here needs a browser session, such as
- * accounts, tokens, imports, sharing, and emptying the trash.
+ * accounts, tokens, imports, sharing, and emptying the trash. Tokens with the scope `calendar` are
+ * only accepted as part of the address of a feed, see `/api/calendar/[token].ics`.
  */
 const SCOPES: Record<string, ApiTokenScope[]> = {
   'GET /api/boards/tree': ALL,

@@ -21,6 +21,8 @@ const PUBLIC_API_PATHS = new Set([
   '/api/auth/invite',
   '/api/auth/reset',
 ]);
+/** Checks the token in its address itself. */
+const CALENDAR_ROUTE = '/api/calendar/[token].ics';
 const PUBLIC_PAGES = /^\/(?:login|favicon\.svg|(?:invite|reset)\/[^/]+)$/;
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LARGE_BODY_PATHS = new Set(['/api/uploads', '/api/import']);
@@ -67,6 +69,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   const session = getSessionUser(db, rawToken);
 
   const { pathname } = event.url;
+  const isPublicApi = PUBLIC_API_PATHS.has(pathname) || event.route.id === CALENDAR_ROUTE;
 
   event.locals.user = session?.user ?? null;
   event.locals.sessionTokenHash = session?.tokenHash ?? null;
@@ -78,8 +81,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     const access = getUserByApiToken(db, bearerToken);
     if (access) {
       const allowed =
-        PUBLIC_API_PATHS.has(pathname) ||
-        scopeAllows(access.scope, event.request.method, event.route.id);
+        isPublicApi || scopeAllows(access.scope, event.request.method, event.route.id);
       if (!allowed) {
         return applySecurityHeaders(
           json({ error: 'This API token cannot be used for this request' }, { status: 403 }),
@@ -112,7 +114,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   // Protect API routes
-  if (pathname.startsWith('/api/') && !PUBLIC_API_PATHS.has(pathname)) {
+  if (pathname.startsWith('/api/') && !isPublicApi) {
     if (!event.locals.user) {
       return applySecurityHeaders(json({ error: 'Authentication required' }, { status: 401 }));
     }

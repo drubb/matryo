@@ -35,8 +35,8 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 
 ## Key Paths
 
-- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints that `src/lib/server/api-scopes.ts` lists for their scope), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, and `/api/auth/{status,setup,login,invite,reset}` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 9), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints that `src/lib/server/api-scopes.ts` lists for their scope), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, `/api/auth/{status,setup,login,invite,reset}`, and `/api/calendar/*` are public).
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 10), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
 - `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/events.ts` — Live updates (`/api/events`). `notifyEntry` announces a change to everyone who can see it, and `live.ts` in the browser reloads what is affected.
@@ -49,6 +49,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `scripts/create-backup.mjs` — Creates a backup, for `scripts/backup.mjs` and for the scheduled ones in `src/lib/server/scheduled-backups.ts`. The names of the backup folders are the only record of when one was made. `jobs.ts` runs recurring tasks (`startJob`).
 - `src/lib/server/my-work.ts` — Entries with a due date or assigned to the user from all boards (`listWork`). `src/lib/my-work.ts` groups them in the browser, whose time zone decides what is due today.
 - `src/lib/server/mcp.ts`, `mcp-tools.ts` — MCP server at `/api/mcp`, for the current protocol version and for older ones that start with `initialize`. Tools call the same functions as the API, so they add no access rules. Never add tools that delete, share, or set `transferOwnership`, and keep `revision` out of results with shortened text.
+- `src/lib/server/calendar.ts` — Feed of due dates (iCalendar) at `/api/calendar/<token>.ics`. Only tokens with the scope `calendar` work there, and they work nowhere else.
 - `src/lib/server/settings.ts` — Preferences per user, stored in `user_settings` (`fontSize`, `cardLayout`, `singleKeyShortcuts`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
@@ -60,10 +61,10 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
 - `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
-- `src/routes/api/` — REST endpoints (`auth`, `boards`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
+- `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `sharing`, `templates`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `calendar`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `sharing`, `templates`).
 
 ## Conventions & Gotchas
 

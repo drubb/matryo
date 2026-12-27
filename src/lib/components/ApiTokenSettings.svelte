@@ -6,7 +6,8 @@
   import { formatDay } from '#lib/time.js';
   import type { ApiToken, ApiTokenScope } from '#lib/types.js';
 
-  let { tokens = $bindable() }: { tokens: ApiToken[] } = $props();
+  let { tokens = $bindable(), hasOtherUsers }: { tokens: ApiToken[]; hasOtherUsers: boolean } =
+    $props();
 
   const SCOPES: Array<{ value: ApiTokenScope; label: string; hint: string }> = [
     {
@@ -24,6 +25,11 @@
       label: 'Read and write',
       hint: 'Can also change and delete boards and everything on them. Cannot share boards or empty the trash.',
     },
+    {
+      value: 'calendar',
+      label: 'Calendar feed',
+      hint: 'Creates an address that shows everything with a due date in a calendar app, and nothing else.',
+    },
   ];
   const today = toIsoDate(new Date());
 
@@ -32,12 +38,21 @@
   let expiryDate = $state('');
   let busy = $state(false);
   let error = $state('');
-  let created = $state.raw<{ id: string; name: string; token: string } | null>(null);
+  let created = $state.raw<(ApiToken & { token: string }) | null>(null);
+  /** For a new calendar feed, whether shared boards only add what is assigned to the user. */
+  let onlyAssigned = $state(false);
   let copied = $state(false);
   let revoking = $state<string | null>(null);
 
   // Tokens can also be revoked by changing the password in the form above.
   let shownToken = $derived(tokens.some((t) => t.id === created?.id) ? created : null);
+  let isCalendar = $derived(shownToken?.scope === 'calendar');
+  /** What to copy, which is the address for calendars. */
+  let secret = $derived.by(() => {
+    if (!shownToken || !isCalendar) return shownToken?.token ?? '';
+    const query = onlyAssigned ? '?shared=assigned' : '';
+    return `${location.origin}/api/calendar/${shownToken.token}.ics${query}`;
+  });
   let hint = $derived(SCOPES.find((s) => s.value === scope)!.hint);
 
   onMount(() => void run(load));
@@ -72,6 +87,7 @@
         }),
       });
       copied = false;
+      onlyAssigned = false;
       name = '';
       expiryDate = '';
       await load();
@@ -88,10 +104,10 @@
   async function copy() {
     if (!shownToken) return;
     try {
-      await navigator.clipboard.writeText(shownToken.token);
+      await navigator.clipboard.writeText(secret);
       copied = true;
     } catch {
-      error = 'Could not copy automatically. Select the token and copy it manually.';
+      error = 'Could not copy automatically. Select the text and copy it manually.';
     }
   }
 
@@ -122,8 +138,8 @@
       API tokens
     </h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      The browser extension, scripts, and AI assistants use a token instead of your password. Create
-      one for each, so you can revoke it without affecting the others.
+      The browser extension, scripts, AI assistants, and calendar apps use a token instead of your
+      password. Create one for each, so you can revoke it without affecting the others.
     </p>
   </div>
 
@@ -132,14 +148,15 @@
       class="space-y-2 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)]/40 p-3"
     >
       <label for="created-api-token" class="block text-xs font-medium text-[var(--text-primary)]">
-        New token “{shownToken.name}”. Copy it now, it is not shown again.
+        {isCalendar ? 'Address of the calendar' : 'New token'} “{shownToken.name}”. Copy it now, it
+        is not shown again.
       </label>
       <div class="flex items-center gap-2">
         <input
           id="created-api-token"
           type="text"
           readonly
-          value={shownToken.token}
+          value={secret}
           onfocus={(e) => e.currentTarget.select()}
           class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]"
         />
@@ -153,6 +170,23 @@
           {/if}
         </button>
       </div>
+      {#if isCalendar}
+        {#if hasOtherUsers}
+          <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              bind:checked={onlyAssigned}
+              onchange={() => (copied = false)}
+              class="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
+            />
+            On shared boards, only include what is assigned to me
+          </label>
+        {/if}
+        <p class="text-xs text-[var(--text-secondary)]">
+          Subscribe to this address in your calendar app. Everyone who knows it can see your due
+          dates, so keep it to yourself.
+        </p>
+      {/if}
     </div>
   {/if}
 

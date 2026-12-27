@@ -1471,6 +1471,46 @@ async function runUploadAndBrowserTests() {
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
     });
 
+    await test('calendar apps can subscribe to due dates', async () => {
+      const card = await api(`/api/columns/${col1Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Dentist, 9:30',
+      });
+      await api(`/api/entries/${card.id}`, 'PATCH', { dueDate: '2030-05-31' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('button[title="Open settings"]');
+      await page.waitForSelector('#api-token-name');
+      await page.type('#api-token-name', 'Phone');
+      await page.select('#api-token-scope', 'calendar');
+      await page.click('form:has(#api-token-name) button[type="submit"]');
+      await page.waitForSelector('#created-api-token');
+      const address = () => page.$eval('#created-api-token', (el) => el.value);
+      const url = await address();
+      const res = await fetch(url);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('content-type'), 'text/calendar; charset=utf-8');
+      const text = await res.text();
+      assert.match(text, /DTSTART;VALUE=DATE:20300531\r\nDTEND;VALUE=DATE:20300601\r\n/);
+      assert.ok(text.includes('SUMMARY:Dentist\\, 9:30\r\n'), text);
+      assert.ok(text.includes(`${srv.origin}/#entry-${card.id}`.slice(0, 40)));
+
+      // The choice is part of the address, and only offered if there is anyone to share with
+      await page.click(
+        '::-p-xpath(//dialog[@open]//label[contains(., "only include what")]/input)',
+      );
+      assert.equal(await address(), `${url}?shared=assigned`);
+      assert.equal((await fetch(await address())).status, 200);
+
+      await page.click('button[aria-label="Revoke token Phone"]');
+      await clickText('Revoke');
+      await page.waitForFunction(() => !document.querySelector('#created-api-token'));
+      assert.equal((await fetch(url)).status, 404);
+      await collectCsp();
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await api(`/api/entries/${card.id}`, 'DELETE');
+    });
+
     await test('assistants connect to the MCP server with a token', async () => {
       const { id, token } = await api('/api/auth/tokens', 'POST', { name: 'MCP', scope: 'read' });
       const send = (method, params) =>
