@@ -200,8 +200,14 @@ describe('auth', () => {
       expiresAt: '2999-12-31T22:59:59.000Z',
     });
     expect(chrome.token).toMatch(/^mtr_.{40,}$/);
-    expect(getUserByApiToken(db, chrome.token)).toEqual({ user, scope: 'extension' });
-    expect(getUserByApiToken(db, script.token)).toEqual({ user, scope: 'read' });
+    expect(getUserByApiToken(db, chrome.token)).toEqual({
+      user: { ...user, tokenName: 'Chrome' },
+      scope: 'extension',
+    });
+    expect(getUserByApiToken(db, script.token)).toEqual({
+      user: { ...user, tokenName: 'Script' },
+      scope: 'read',
+    });
     expect(getUserByApiToken(db, 'mtr_invalid')).toBeNull();
     expect(getUserByApiToken(db, undefined)).toBeNull();
 
@@ -219,7 +225,10 @@ describe('auth', () => {
     expect(() => revokeApiToken(db, other, script.id)).toThrow(/not found/);
     revokeApiToken(db, 1, chrome.id);
     expect(getUserByApiToken(db, chrome.token)).toBeNull();
-    expect(getUserByApiToken(db, script.token)).toEqual({ user, scope: 'read' });
+    expect(getUserByApiToken(db, script.token)).toEqual({
+      user: { ...user, tokenName: 'Script' },
+      scope: 'read',
+    });
   });
 
   it('refuses expired API tokens but keeps them in the list', () => {

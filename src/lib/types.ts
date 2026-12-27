@@ -150,6 +150,19 @@ export interface ActivityDetail {
   from?: string;
 }
 
+/** The text of an entry from before a change. */
+export interface EntryVersion {
+  id: number;
+  title: string;
+  description: string;
+  url: string | null;
+  /** When and by whom this text was replaced. */
+  replacedAt: string;
+  replacedBy: string;
+  /** Name of the API token that was used for that. */
+  tokenName: string | null;
+}
+
 export interface ActivityItem {
   id: number;
   person: string;

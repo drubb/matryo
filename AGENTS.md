@@ -36,11 +36,12 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 ## Key Paths
 
 - `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints that `src/lib/server/api-scopes.ts` lists for their scope), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, `/api/auth/{status,setup,login,invite,reset}`, and `/api/calendar/*` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 10), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 11), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
 - `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/events.ts` — Live updates (`/api/events`). `notifyEntry` announces a change to everyone who can see it, and `live.ts` in the browser reloads what is affected.
 - `src/lib/server/assignees.ts`, `comments.ts`, `activity.ts` — Who takes care of an entry, comments on cards and links, and the log of shared boards (90 days).
+- `src/lib/server/versions.ts` — Texts of entries from before a change (`keepVersion`, 50 per entry). `actor.tokenName` tells changes with an API token apart. `text-diff.ts` compares versions in the browser.
 - `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
 - `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API tokens, several per user.
 - `src/lib/server/boards.ts` — Boards, columns, entries, archive. `search.ts`, `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
@@ -64,7 +65,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `calendar`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `sharing`, `templates`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `calendar`, `collaboration`, `extension`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `sharing`, `templates`, `versions`).
 
 ## Conventions & Gotchas
 
@@ -75,6 +76,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - **Activity log:** `logActivity` records nothing on boards that only the owner can see. Never write names of boards or columns into it that readers of that board might not see.
 - **Home board:** Clients call it `root`, but every user's Home has its own ID in the database. Convert with `toDbId`/`toApiId`, and recognize Home by `column_id IS NULL`.
 - **IDs in paths:** Wrap IDs of boards, columns, entries, labels, and templates in `encodeURIComponent` when building API paths and links. Imports keep only UUIDs from the file, but older databases may hold other IDs, and one like `../admin/users/1` would lead to a different endpoint.
+- **Earlier versions:** Everything that changes a title, text, or address has to go through `updateEntry`, or call `keepVersion` itself. When new people get to see an entry, call `hideVersions`, since versions were written before that.
 - **Images:** Register files with `registerUpload` and call `syncEntryUploads` whenever entry text changes. A file's address alone must never give access to it.
 - **Board data is shortened:** Board pages load entries with cut or empty `description` and a `summary`. Fetch `GET /api/entries/:id` before editing one. Send only changed fields plus `expectedRevision` (`409` if the entry changed elsewhere).
 - **Deleting:** Entries and columns go through `moveToTrash`, and the UI offers undo. Do not add hard deletes outside the trash.

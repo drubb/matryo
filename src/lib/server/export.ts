@@ -415,6 +415,7 @@ export function applyWorkspaceImport(
     db.prepare('DELETE FROM labels WHERE user_id = ?').run(actor.id);
     db.prepare('DELETE FROM templates WHERE user_id = ?').run(actor.id);
     db.prepare('DELETE FROM favorite_entries WHERE entry_id = ?').run(actor.rootBoardId);
+    db.prepare('DELETE FROM entry_versions WHERE entry_id = ?').run(actor.rootBoardId);
     // Takes everything inside the columns along.
     db.prepare('DELETE FROM columns WHERE board_id = ?').run(actor.rootBoardId);
 

@@ -393,13 +393,19 @@ export function getUserByApiToken(
   // Only a hash is looked up, so the time this takes says nothing about valid tokens.
   const row = db
     .prepare(
-      `SELECT ${USER_COLUMNS}, t.id AS token_id, t.scope,
+      `SELECT ${USER_COLUMNS}, t.id AS token_id, t.name AS token_name, t.scope,
          (t.last_used_at IS NULL OR t.last_used_at <= datetime('now', '-1 hour')) AS is_use_due
        FROM api_tokens t JOIN users u ON u.id = t.user_id
        WHERE t.token_hash = ? AND NOT ${TOKEN_IS_EXPIRED} AND u.disabled_at IS NULL`,
     )
     .get(hashToken(rawToken)) as
-    (UserRow & { token_id: string; scope: ApiTokenScope; is_use_due: number }) | undefined;
+    | (UserRow & {
+        token_id: string;
+        token_name: string;
+        scope: ApiTokenScope;
+        is_use_due: number;
+      })
+    | undefined;
   if (!row) return null;
   // Not on every request, since each update is a write to the database.
   if (row.is_use_due) {
@@ -407,7 +413,7 @@ export function getUserByApiToken(
       row.token_id,
     );
   }
-  return { user: mapSessionUser(row), scope: row.scope };
+  return { user: { ...mapSessionUser(row), tokenName: row.token_name }, scope: row.scope };
 }
 
 function shouldUseSecureCookie(): boolean {

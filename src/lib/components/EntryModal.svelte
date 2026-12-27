@@ -15,6 +15,7 @@
   import type {
     BoardTreeNode,
     EntrySummary,
+    EntryVersion,
     Label,
     LinkPreview,
     Person,
@@ -30,6 +31,7 @@
   import LabelPicker from './LabelPicker.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
   import MarkdownEditor from './MarkdownEditor.svelte';
+  import VersionList from './VersionList.svelte';
 
   let {
     open = false,
@@ -364,6 +366,17 @@
     if (pendingPreviewText.title) title = pendingPreviewText.title;
     description = pendingPreviewText.description;
     pendingPreviewText = null;
+  }
+
+  /** Puts an earlier version into the form. It is stored like any other change. */
+  function applyVersion(version: EntryVersion) {
+    title = version.title;
+    description = version.description;
+    if (version.url && version.url !== linkUrl.trim()) {
+      linkUrl = version.url;
+      handleLinkUrlInput();
+      void refreshPreview();
+    }
   }
 
   /** Only fields that differ, so a save never writes back values that changed elsewhere. */
@@ -770,6 +783,17 @@
             canWrite
             onCountChanged={(count) => entry && onCommentCountChanged?.(entry.id, count)}
           />
+        {/if}
+
+        {#if open && base}
+          {#key base.revision}
+            <VersionList
+              entryId={entry.id}
+              current={base}
+              canDelete={owner === null}
+              onUse={applyVersion}
+            />
+          {/key}
         {/if}
 
         {#if error}

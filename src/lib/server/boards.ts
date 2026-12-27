@@ -45,6 +45,7 @@ import { listSharedLabels, setEntryLabels } from './labels.js';
 import { describeTransfer, getPerson, transferToOwner } from './members.js';
 import { moveToTrash } from './trash.js';
 import { syncEntryUploads } from './upload-access.js';
+import { hideVersions, keepVersion } from './versions.js';
 import { DEFAULT_COLUMNS } from './workspace.js';
 
 export { DomainError };
@@ -778,6 +779,9 @@ const FIELD_NAMES: Partial<Record<keyof RawEntryRow, string>> = {
   due_date: 'due date',
 };
 
+/** Earlier values of these are kept. */
+const VERSIONED_FIELDS: Array<keyof RawEntryRow> = ['title', 'description', 'url'];
+
 /** Returns the database ID of the board an entry is on, or null for Home. */
 function boardAround(db: DatabaseSync, entryId: string): string | null {
   const row = db
@@ -872,6 +876,10 @@ export function updateEntry(
          WHERE id = ?`,
       ).run(...changes.map(([, value]) => value), entryId);
 
+      if (changes.some(([column]) => VERSIONED_FIELDS.includes(column))) {
+        keepVersion(db, actor, entryId, entry);
+      }
+
       const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
       // Boards have a log of their own, which people can see who do not see the board around it.
       const logBoardId = isContainerType(entry.type) ? entryId : boardAround(db, entryId)!;
@@ -886,9 +894,7 @@ export function updateEntry(
       }
       notifyEntry(db, entryId);
     }
-    if (changes.some(([column]) => column === 'description' || column === 'preview_image')) {
-      syncEntryUploads(db, actor, entryId);
-    }
+    if (changes.length > 0) syncEntryUploads(db, actor, entryId);
 
     // Favorites and the archive are organization, not content, so they leave the revision alone.
     if (isFavorite !== undefined) {
@@ -1010,8 +1016,11 @@ export function updateEntry(
       if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
       if (changesBoard) {
         removeStaleAssignees(db, entryId);
-        // Its log was written for the people who could see it until now.
-        if (audienceOf(db, entryId).some((id) => !oldAudience.has(id))) clearActivity(db, entryId);
+        // Its log and its versions were written for the people who could see it until now.
+        if (audienceOf(db, entryId).some((id) => !oldAudience.has(id))) {
+          clearActivity(db, entryId);
+          hideVersions(db, entryId);
+        }
         // Neither side learns the name of the other board.
         logActivity(db, actor, oldBoardId, 'moved_out', subject);
         logActivity(db, actor, destBoardId, 'moved_in', subject, columnDetail(db, destColumnId));

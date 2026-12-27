@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 10;
+export const LATEST_SCHEMA_VERSION = 11;
 
 let singleton: DatabaseSync | null = null;
 
@@ -540,6 +540,28 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         ALTER TABLE api_tokens_new RENAME TO api_tokens;
         CREATE INDEX idx_api_tokens_user ON api_tokens(user_id);
         PRAGMA user_version = 10;
+      `);
+    });
+  }
+
+  // Migration v11: earlier versions of the texts of entries
+  if (getSchemaVersion(db) < 11) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE entry_versions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          token_name TEXT NOT NULL DEFAULT '',
+          title TEXT NOT NULL,
+          description TEXT NOT NULL,
+          url TEXT,
+          owner_only INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX idx_entry_versions_entry ON entry_versions(entry_id, id);
+        CREATE INDEX idx_entry_versions_user ON entry_versions(user_id);
+        PRAGMA user_version = 11;
       `);
     });
   }

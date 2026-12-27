@@ -40,7 +40,7 @@ export async function saveUpload(
   return filename;
 }
 
-/** Lists uploads used by entries of all users, including items in their trash. */
+/** Lists uploads used by entries of all users, including earlier versions and items in the trash. */
 export function collectReferencedUploads(db: DatabaseSync): Set<string> {
   const rows = db
     .prepare(
@@ -49,11 +49,18 @@ export function collectReferencedUploads(db: DatabaseSync): Set<string> {
     )
     .all() as Array<{ description: string; preview_image: string | null }>;
 
+  const versions = db
+    .prepare(
+      `SELECT description, NULL AS preview_image FROM entry_versions
+       WHERE description LIKE '%/api/uploads/%'`,
+    )
+    .all() as typeof rows;
+
   const trashed = db
     .prepare(`SELECT payload_json FROM trash WHERE payload_json LIKE '%/api/uploads/%'`)
     .all() as Array<{ payload_json: string }>;
   const referenced = new Set<string>();
-  for (const row of rows) {
+  for (const row of [...rows, ...versions]) {
     for (const name of uploadNamesIn(row.description, row.preview_image)) referenced.add(name);
   }
   for (const row of trashed) {

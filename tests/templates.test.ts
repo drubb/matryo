@@ -119,6 +119,7 @@ describe('schema v7', () => {
       const old = openTestDb(file).db;
       old.exec(`
         ALTER TABLE templates DROP COLUMN is_shared;
+        DROP TABLE entry_versions;
         DROP TRIGGER comments_fts_insert;
         DROP TRIGGER comments_fts_update;
         DROP TRIGGER comments_fts_delete;

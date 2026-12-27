@@ -58,6 +58,8 @@ The address can also end up in the access logs of a reverse proxy. Tokens with a
 
 The server checks access on every request. Boards, images, and other items of another account look the same as ones that do not exist (`404`).
 
+Earlier versions of an entry are visible to the owner, and to editors only as far as they had access to the entry at that time. Removing something from a text does not remove it from the earlier versions, which only the owner can delete.
+
 ## Files on the device
 
 A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection. Boards, API responses, and images are never part of it.

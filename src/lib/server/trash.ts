@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { EntryType, TrashItem } from '#lib/types.js';
 import { personName } from '#lib/people.js';
-import { canAccess, toApiId, type Actor } from './access.js';
+import { audienceOf, canAccess, toApiId, type Actor } from './access.js';
 import { logActivity } from './activity.js';
 import { restoreAssignee } from './assignees.js';
 import { withTransaction } from './db.js';
@@ -10,6 +10,7 @@ import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
 import { syncEntryUploads } from './upload-access.js';
 import { uploadNamesIn } from './upload-refs.js';
+import { restoreVersions } from './versions.js';
 
 export const TRASH_RETENTION_DAYS = 30;
 
@@ -30,6 +31,9 @@ interface TrashPayload {
   /** Absent in items from before schema v6, like the comments. */
   assignees?: Array<{ entry_id: string; user_id: number }>;
   comments?: Row[];
+  /** Absent in items from before schema v11, like the people who could see the item. */
+  versions?: Row[];
+  audience?: number[];
 }
 
 interface RawTrashRow {
@@ -47,7 +51,12 @@ interface RawTrashRow {
   user_id: number;
 }
 
-function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string): TrashPayload {
+function collectSubtree(
+  db: DatabaseSync,
+  kind: 'entry' | 'column',
+  id: string,
+  boardId: string,
+): TrashPayload {
   const seed = kind === 'entry' ? 'id = ?' : 'column_id = ?';
   const subtree = `WITH RECURSIVE subtree(id) AS (
     SELECT id FROM entries WHERE ${seed}
@@ -103,6 +112,11 @@ function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string):
       `${subtree} SELECT c.* FROM comments c JOIN subtree s ON s.id = c.entry_id ORDER BY c.rowid`,
     )
     .all(id) as Row[];
+  const versions = db
+    .prepare(
+      `${subtree} SELECT v.* FROM entry_versions v JOIN subtree s ON s.id = v.entry_id ORDER BY v.id`,
+    )
+    .all(id) as Row[];
   return {
     rootId: id,
     entries,
@@ -114,6 +128,8 @@ function collectSubtree(db: DatabaseSync, kind: 'entry' | 'column', id: string):
     boardMembers,
     assignees,
     comments,
+    versions,
+    audience: audienceOf(db, boardId),
   };
 }
 
@@ -136,7 +152,7 @@ export function moveToTrash(
     position: number;
   },
 ): string {
-  const payload = collectSubtree(db, item.kind, item.id);
+  const payload = collectSubtree(db, item.kind, item.id, item.boardId);
   const trashId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO trash (id, user_id, deleted_by, kind, type, title, location, origin_board_id, origin_column_id,
@@ -342,12 +358,16 @@ export function restoreFromTrash(
       );
     }
 
+    // The board may have been shared with more people in the meantime.
+    const audience = new Set(payload.audience);
+    const hasNewPeople = audienceOf(db, boardId).some((id) => !audience.has(id));
+    restoreVersions(db, payload.versions ?? [], hasNewPeople);
+
     const uploads = Map.groupBy(payload.entryUploads ?? [], (u) => u.entry_id);
     for (const row of payload.entries) {
-      if (uploadNamesIn(row.description as string, row.preview_image as string | null).size === 0) {
-        continue;
-      }
       const id = row.id as string;
+      const names = uploadNamesIn(row.description as string, row.preview_image as string | null);
+      if (names.size === 0 && !uploads.has(id)) continue;
       const trusted = new Set((uploads.get(id) ?? []).map((u) => u.filename));
       syncEntryUploads(db, owner, id, trusted);
     }

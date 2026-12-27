@@ -34,6 +34,15 @@ You can write comments on cards and links, on private boards as well, for exampl
 
 If an entry was changed elsewhere while you were editing it, Matryo asks before anything is overwritten.
 
+## Earlier versions
+
+When the title, text, or address of an entry is changed, Matryo keeps the version from before, also on private boards. **Earlier versions** at the bottom of the entry's dialog lists them with the time, the person, and the name of the API token if one was used, such as that of an [AI assistant](#ai-assistants). Open a version to see what has changed since then. **Use this version** puts it into the form, and saving stores it like any other change.
+
+- Changes by the same person within 10 minutes count as one. Matryo keeps up to 50 versions of each entry.
+- Labels, due dates, and comments are not part of a version.
+- On shared boards, editors only see versions from the time since they got access. An entry that moves to the board of another person arrives there without its versions.
+- Owners can delete the earlier versions of an entry, for example after pasting a password by accident. Older backups still contain them.
+
 ## My work
 
 **My work** at the top of the sidebar collects entries from all boards you can see, including those shared with you:
@@ -138,7 +147,7 @@ The app needs a connection to the server. Without one, it only shows a page that
 
 Under **Settings → Data & Backup**, you can save your boards as a JSON file, including images, and import such a file.
 
-- An export covers only your own boards, including comments with the names of their authors.
+- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries.
 - An import replaces your boards, so other people lose access to boards you shared.
 - Imported comments of other people keep the name but are not linked to an account.
 - Imported templates are private, even if you had made them available to everyone.
@@ -149,7 +158,7 @@ The Chrome extension saves the current tab to any board and refreshes missing li
 
 ## AI assistants
 
-Assistants that support the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) can work with your boards. They can list and open boards, read entries with their comments, search, and see what is due. If you let them, they can also create entries, change or move them, and write comments. They cannot delete anything, share boards, or manage accounts.
+Assistants that support the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) can work with your boards. They can list and open boards, read entries with their comments, search, and see what is due. If you let them, they can also create entries, change or move them, and write comments. They cannot delete anything, share boards, or manage accounts. If an assistant changes a text in a way you do not want, you can go back to an [earlier version](#earlier-versions).
 
 1. Create a token under **Settings → API tokens**. Choose **Read only** unless the assistant should change something, and **Read and write** otherwise.
 2. Add a server of the type "HTTP" (also called "Streamable HTTP") with the address `https://matryo.example.com/api/mcp`, and send the token in the `Authorization` header.

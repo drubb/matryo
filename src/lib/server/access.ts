@@ -7,6 +7,8 @@ export interface Actor {
   id: number;
   /** ID of the user's own Home board. Clients know it as `root`. */
   rootBoardId: string;
+  /** Name of the API token, if the request was made with one. */
+  tokenName?: string;
 }
 
 export type AccessLevel = BoardAccess;

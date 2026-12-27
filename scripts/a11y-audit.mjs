@@ -220,10 +220,11 @@ async function seedSampleData() {
     `/api/columns/${team.columns[0].id}/entries`,
     'POST',
     cookie,
-    { type: 'card', title: 'Team Card' },
+    { type: 'card', title: 'Team Card', description: 'Same\nBefore' },
   );
   await send(`/api/entries/${teamCard.id}`, 'PATCH', cookie, {
     assigneeIds: [ownPeople.people[0].id],
+    description: 'Same\nAfter',
   });
   // One entry for each group of My work, together with the overdue card above
   const day = (offset) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv');
@@ -506,6 +507,10 @@ async function main() {
       await page.waitForFunction(() =>
         document.activeElement?.matches('button[aria-label="Edit comment"]'),
       );
+      await page.click('dialog[open] button[aria-controls$="-list"]');
+      await page.waitForSelector('dialog[open] ol li button');
+      await page.click('dialog[open] ol li button');
+      totalViolations += await runAuditOnPage(page, pourBundle, `earlier versions (${theme})`);
       await closeDialog();
       await page.click('button[title="Filter entries"]');
       await page.waitForSelector('select[aria-label="Filter by person"]');

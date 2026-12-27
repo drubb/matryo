@@ -141,6 +141,8 @@ const ENDPOINTS: Record<string, Endpoint> = {
     tokens: WRITERS,
     shared: [403, 403],
   },
+  'GET /api/entries/[id]/versions': { scope: 'item', shared: WRITE },
+  'DELETE /api/entries/[id]/versions': { scope: 'item', shared: [403, 403] },
   'POST /api/entries/[id]/convert': {
     scope: 'item',
     tokens: WRITERS,

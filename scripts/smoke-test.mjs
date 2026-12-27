@@ -981,6 +981,39 @@ async function runUploadAndBrowserTests() {
       );
     });
 
+    await test('an earlier version of a card can be compared and used again', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Versioned',
+        description: 'Kept line\nFirst line',
+      });
+      await api(`/api/entries/${card.id}`, 'PATCH', { description: 'Kept line\nSecond line' });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('button[aria-label="Edit card Versioned"]');
+      const toggle = 'dialog[open] button[aria-controls$="-list"]';
+      await page.waitForSelector(toggle);
+      await page.click(toggle);
+      await page.waitForSelector('dialog[open] ol li button');
+      await page.click('dialog[open] ol li button');
+      const changes = await page.$$eval('dialog[open] ol li p', (all) =>
+        all.map((p) => p.textContent.trim().replace(/\s+/g, ' ')),
+      );
+      assert.deepEqual(changes, [
+        'Description',
+        'Kept line',
+        '−Earlier: First line',
+        '+Now: Second line',
+      ]);
+      await clickText('Use this version');
+      await page.waitForFunction((s) => document.activeElement?.matches(s), {}, toggle);
+      await clickText('Save');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      const saved = await api(`/api/entries/${card.id}`);
+      assert.equal(saved.description, 'Kept line\nFirst line');
+      await api(`/api/entries/${card.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
+    });
+
     await test('a preview image that fails to load survives opening and saving the link', async () => {
       const previewImage = `${srv.origin}/api/uploads/missing.png`;
       const link = await api(`/api/columns/${col2Id}/entries`, 'POST', {

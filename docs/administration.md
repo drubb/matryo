@@ -121,6 +121,10 @@ Everything that was added or changed since the upgrade is lost.
 3. Copy the `matryo.db.bak-v…` file from the time of the upgrade to `matryo.db`.
 4. Start the older version.
 
+### Notes for 2.7.0 (schema version 11)
+
+- Matryo now keeps [earlier versions](user-guide.md#earlier-versions) of texts, starting with the first change after the upgrade. Images that only occur in an earlier version stay in the uploads folder.
+
 ### Notes for 2.6.0 (schema version 10)
 
 - The first start rebuilds the search index, because it now contains comments as well. With many entries, this can take a few seconds.

@@ -187,6 +187,10 @@ export function describeTransfer(db: DatabaseSync, entryId: string, newOwnerId: 
  * the new owner did not agree to them. Must run inside a transaction.
  */
 export function transferToOwner(db: DatabaseSync, entryId: string, newOwnerId: number): void {
+  // The new owner gets the entry as it is now.
+  db.prepare(
+    `${SUBTREE} DELETE FROM entry_versions WHERE entry_id IN (SELECT id FROM subtree)`,
+  ).run(entryId);
   db.prepare(`${SUBTREE} DELETE FROM board_members WHERE board_id IN (SELECT id FROM subtree)`).run(
     entryId,
   );
