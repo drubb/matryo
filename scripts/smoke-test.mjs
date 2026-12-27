@@ -2510,6 +2510,20 @@ async function runUploadAndBrowserTests() {
         });
         void cdp.send('ServiceWorker.enable');
       });
+      await cdp.send('ServiceWorker.startWorker', { scopeURL: `${srv.origin}/` });
+      const target = await browser.waitForTarget((t) => t.type() === 'service_worker');
+      const worker = await target.worker();
+      // Asking for the messages again and again can make Chrome lose one that is not on screen yet
+      await worker.evaluate(() => {
+        const show = self.registration.showNotification.bind(self.registration);
+        self.shown = new Promise((resolve, reject) => {
+          self.registration.showNotification = (...args) => {
+            const result = show(...args);
+            result.then(resolve, reject);
+            return result;
+          };
+        });
+      });
       const url = `/boards/${board.id}`;
       await cdp.send('ServiceWorker.deliverPushMessage', {
         origin: srv.origin,
@@ -2522,26 +2536,23 @@ async function runUploadAndBrowserTests() {
           ids: [Number(lastInsertRowid)],
         }),
       });
-      const shown = await page.waitForFunction(async () => {
-        const registration = await navigator.serviceWorker.ready;
-        const [message] = await registration.getNotifications();
-        return message && [message.title, message.body, message.data.url];
+      const shown = await worker.evaluate(async () => {
+        const timeout = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('No push message was shown')), 10_000);
+        });
+        await Promise.race([self.shown, timeout]);
+        const [message] = await self.registration.getNotifications();
+        return [message?.title, message?.body, message?.data.url];
       });
-      assert.deepEqual(await shown.jsonValue(), [
-        'Push Board',
-        'Somebody shared this board with you',
-        url,
-      ]);
+      assert.deepEqual(shown, ['Push Board', 'Somebody shared this board with you', url]);
 
       // A click opens the board and marks the item as read
-      const target = await browser.waitForTarget((t) => t.type() === 'service_worker');
-      const worker = await target.worker();
       const opened = await worker.evaluate(async () => {
-        let address = '';
-        self.clients.openWindow = async (href) => void (address = href);
+        const address = new Promise((resolve) => {
+          self.clients.openWindow = async (href) => resolve(href);
+        });
         const [notification] = await self.registration.getNotifications();
         self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification }));
-        await new Promise((resolve) => setTimeout(resolve, 300));
         return address;
       });
       assert.equal(opened, srv.origin + url);
