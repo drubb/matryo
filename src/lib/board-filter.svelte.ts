@@ -1,17 +1,27 @@
 import { getDueState, type DueFilter } from './due-date.js';
 import type { EntrySummary } from './types.js';
 
+/** Whether a card or link has votes, from anyone. */
+export type VoteFilter = 'any' | 'voted' | 'unvoted';
+
+export const VOTE_FILTERS: ReadonlyArray<{ value: VoteFilter; label: string }> = [
+  { value: 'any', label: 'All votes' },
+  { value: 'voted', label: 'With votes' },
+  { value: 'unvoted', label: 'Without votes' },
+];
+
 export interface BoardFilterCriteria {
   text: string;
   labelIds: string[];
   due: DueFilter;
   /** ID of an assigned person, `none` for entries without one, or `any`. */
   person: string;
+  votes: VoteFilter;
 }
 
 export function matchesFilter(
   entry: EntrySummary,
-  { text, labelIds, due, person }: BoardFilterCriteria,
+  { text, labelIds, due, person, votes }: BoardFilterCriteria,
   now = new Date(),
 ): boolean {
   const query = text.trim().toLowerCase();
@@ -29,6 +39,10 @@ export function matchesFilter(
   if (person !== 'any' && person !== 'none') {
     if (!entry.assignees.some((p) => String(p.id) === person)) return false;
   }
+  if (votes !== 'any') {
+    if (entry.type !== 'card' && entry.type !== 'link') return false;
+    if (entry.voteCount > 0 !== (votes === 'voted')) return false;
+  }
   if (due === 'any') return true;
   if (!entry.dueDate) return due === 'none';
   if (due === 'none') return false;
@@ -42,11 +56,13 @@ export class BoardFilter implements BoardFilterCriteria {
   labelIds = $state<string[]>([]);
   due = $state<DueFilter>('any');
   person = $state('any');
+  votes = $state<VoteFilter>('any');
   active = $derived(
     this.text.trim() !== '' ||
       this.labelIds.length > 0 ||
       this.due !== 'any' ||
-      this.person !== 'any',
+      this.person !== 'any' ||
+      this.votes !== 'any',
   );
 
   matches = (entry: EntrySummary): boolean => !this.active || matchesFilter(entry, this);
@@ -62,5 +78,6 @@ export class BoardFilter implements BoardFilterCriteria {
     this.labelIds = [];
     this.due = 'any';
     this.person = 'any';
+    this.votes = 'any';
   }
 }

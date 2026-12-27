@@ -11,11 +11,13 @@
     ListFilter,
     Pencil,
     Star,
+    ThumbsUp,
     Users,
   } from '@lucide/svelte';
   import { SORT_ORDERS, type BoardSort } from '#lib/board-sort.svelte.js';
   import { personName } from '#lib/people.js';
   import type { BoardAccess, BoardDetail, Label, Person } from '#lib/types.js';
+  import { describeVotesLeft, type VotingState } from '#lib/voting.js';
   import Dropdown from './Dropdown.svelte';
   import EntryMeta from './EntryMeta.svelte';
 
@@ -26,6 +28,7 @@
     labels,
     archivedCount,
     isShared,
+    voting,
     hasPath,
     filterOpen,
     filterActive,
@@ -39,6 +42,7 @@
     onShare,
     onShowActivity,
     onConvert,
+    onSetUpVoting,
     onSaveTemplate,
   }: {
     board: BoardDetail['board'];
@@ -48,6 +52,8 @@
     labels: Label[];
     archivedCount: number;
     isShared: boolean;
+    /** Absent where voting is turned off. */
+    voting?: VotingState;
     /** Whether the breadcrumb is shown above. */
     hasPath: boolean;
     filterOpen: boolean;
@@ -62,11 +68,12 @@
     onShare: () => void;
     onShowActivity: () => void;
     onConvert: () => void;
+    onSetUpVoting: () => void;
     onSaveTemplate: () => void;
   } = $props();
 
   let sortOrders = $derived(
-    SORT_ORDERS.filter(({ value }) => value !== 'votes' || isShared || sort.order === 'votes'),
+    SORT_ORDERS.filter(({ value }) => value !== 'votes' || voting || sort.order === 'votes'),
   );
   let isCollection = $derived(board.type === 'collection');
   /** What is needed less often. */
@@ -91,6 +98,14 @@
         text: 'Activity',
         label: 'Show what happened on this board',
         run: onShowActivity,
+      });
+    }
+    if (access !== 'viewer') {
+      actions.push({
+        icon: ThumbsUp,
+        text: 'Voting',
+        label: 'Set up votes for the entries on this board',
+        run: onSetUpVoting,
       });
     }
     if (board.id !== 'root' && access !== 'viewer') {
@@ -192,6 +207,16 @@
     {#if board.description}
       <p class="mt-0.5 whitespace-pre-wrap text-sm text-[var(--text-secondary)]">
         {board.description}
+      </p>
+    {/if}
+    {#if voting && voting.limit !== null}
+      <p
+        role="status"
+        title="Your votes for entries on this board"
+        class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]"
+      >
+        <ThumbsUp class="h-3.5 w-3.5" aria-hidden="true" />
+        {describeVotesLeft(voting)}
       </p>
     {/if}
     <EntryMeta entry={board} {labels} />

@@ -10,6 +10,7 @@
   import type { BoardSelection } from '#lib/board-selection.svelte.js';
   import type { ColumnDropTarget, EntryDropMode, EntryDropTarget } from '#lib/dnd.js';
   import { touchDrag } from '#lib/touch-drag.js';
+  import type { VotingState } from '#lib/voting.js';
   import EntryCard from './EntryCard.svelte';
   import CreateEntryForm from './CreateEntryForm.svelte';
 
@@ -45,7 +46,8 @@
     onDeleteColumn,
     onCreateEntry,
     onToggleFavoriteEntry,
-    onToggleVote,
+    voting,
+    onVote,
     onEditEntry,
     onDeleteEntry,
     onOpenBoard,
@@ -84,7 +86,8 @@
     onDeleteColumn: (column: ColumnWithEntries) => void;
     onCreateEntry: (columnId: string, payload: CreateEntryPayload) => Promise<void>;
     onToggleFavoriteEntry?: (entry: EntrySummary) => void;
-    onToggleVote?: (entry: EntrySummary) => void;
+    voting?: VotingState;
+    onVote?: (entry: EntrySummary, count: number) => void;
     onEditEntry: (entry: EntrySummary) => void;
     onDeleteEntry: (entry: EntrySummary) => void;
     onOpenBoard: (boardId: string) => void;
@@ -331,7 +334,8 @@
           onDrop={onEntryDrop}
           onToggleKeyboardDrag={onToggleEntryKeyboardDrag}
           onToggleFavorite={onToggleFavoriteEntry}
-          {onToggleVote}
+          {voting}
+          {onVote}
           onEdit={onEditEntry}
           onDelete={onDeleteEntry}
           {onOpenBoard}

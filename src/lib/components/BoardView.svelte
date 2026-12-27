@@ -19,6 +19,7 @@
     BoardDetail,
     BoardTemplate,
     BoardTreeNode,
+    BoardVoting,
     CascadeStats,
     ColumnWithEntries,
     EntryCounts,
@@ -28,6 +29,7 @@
     Person,
     UpdateEntryPayload,
   } from '#lib/types.js';
+  import { canAddVotes, NO_VOTES_LEFT, type VotingState } from '#lib/voting.js';
   import ActivityModal from './ActivityModal.svelte';
   import AddColumn from './AddColumn.svelte';
   import ArchiveModal from './ArchiveModal.svelte';
@@ -45,6 +47,7 @@
   import SaveTemplateModal from './SaveTemplateModal.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import ShareModal from './ShareModal.svelte';
+  import VotingModal from './VotingModal.svelte';
 
   let {
     initialDetail,
@@ -88,6 +91,12 @@
     ).values(),
   ]);
   let owner = $derived(initialDetail.owner);
+  let voting = $derived.by((): VotingState | undefined => {
+    const { enabled, limit, stackable } = initialDetail.voting;
+    if (!enabled) return undefined;
+    const used = allEntries.reduce((sum, e) => sum + e.myVotes, 0);
+    return { stackable, limit, left: limit === null ? null : limit - used };
+  });
   let readOnly = $derived(initialDetail.access === 'viewer');
   /** While entries are selected, nothing else on the board can be changed. */
   let isLocked = $derived(readOnly || selection.active);
@@ -99,6 +108,7 @@
   let saveTemplateOpen = $state(false);
   let archiveOpen = $state(false);
   let shareOpen = $state(false);
+  let votingOpen = $state(false);
   let activityOpen = $state(false);
   let convertTarget = $state.raw<{
     id: string;
@@ -380,9 +390,43 @@
     await invalidateAll();
   }
 
-  async function toggleVote(entry: EntrySummary) {
+  async function saveVoting(changed: BoardVoting) {
+    await apiRequest(`/api/boards/${encodeURIComponent(board.id)}/voting`, {
+      method: 'PUT',
+      body: JSON.stringify(changed),
+    });
+    toasts.show('Settings for votes saved', 'success');
+    await boardState.refresh('board');
+  }
+
+  function confirmRemovingVotes() {
+    votingOpen = false;
+    pendingConfirm = {
+      title: 'Remove all votes?',
+      message: `Remove all votes from the cards and links on “${board.title}”, also from archived ones${initialDetail.isShared ? ' and those of other people' : ''}? This cannot be undone.`,
+      confirmLabel: 'Remove votes',
+      action: async () => {
+        try {
+          await apiRequest(`/api/boards/${encodeURIComponent(board.id)}/votes`, {
+            method: 'DELETE',
+          });
+          toasts.show('Removed all votes', 'success');
+        } catch (err) {
+          toasts.showError(err, 'Failed to remove the votes');
+        }
+        await boardState.refresh('board');
+      },
+    };
+  }
+
+  async function vote(entry: EntrySummary, count: number) {
+    const added = count - entry.myVotes;
+    if (voting && added > 0 && !canAddVotes(voting, added)) {
+      toasts.show(NO_VOTES_LEFT, 'info');
+      return;
+    }
     const button = document.activeElement as HTMLElement | null;
-    const isSaved = boardState.toggleVote(entry);
+    const isSaved = boardState.setVotes(entry, count);
     // Sorted by votes, the card can change its place, which takes the focus away.
     await tick();
     if (document.activeElement === document.body) button?.focus();
@@ -481,6 +525,7 @@
     {labels}
     archivedCount={initialDetail.archivedCount}
     isShared={initialDetail.isShared}
+    {voting}
     hasPath={initialDetail.breadcrumbs.length > 1}
     filterOpen={filter.open}
     filterActive={filter.active}
@@ -504,6 +549,7 @@
         entryCount: allEntries.length,
         columnCount: columns.length,
       })}
+    onSetUpVoting={() => (votingOpen = true)}
     onSaveTemplate={() => (saveTemplateOpen = true)}
   />
 
@@ -513,6 +559,7 @@
       {filter}
       {labels}
       people={assignedPeople}
+      hasVoting={voting !== undefined}
       visibleCount={allEntries.filter(filter.matches).length}
       totalCount={allEntries.length}
     />
@@ -572,7 +619,8 @@
               keyboardDrag.startEntry(e);
             }}
             onToggleFavorite={(e) => boardState.toggleFavoriteEntry(e)}
-            onToggleVote={initialDetail.isShared ? toggleVote : undefined}
+            {voting}
+            onVote={vote}
             onEdit={openEntry}
             onDelete={deleteEntry}
             onOpenBoard={(boardId) => goto(boardHref(boardId))}
@@ -633,7 +681,8 @@
           onDeleteColumn={deleteColumn}
           onCreateEntry={(id, payload) => boardState.createEntry(id, payload)}
           onToggleFavoriteEntry={(entry) => boardState.toggleFavoriteEntry(entry)}
-          onToggleVote={initialDetail.isShared ? toggleVote : undefined}
+          {voting}
+          onVote={vote}
           onEditEntry={openEntry}
           onDeleteEntry={deleteEntry}
           onOpenBoard={(boardId) => goto(boardHref(boardId))}
@@ -653,7 +702,7 @@
   currentColumnId={editingLocation?.column.id ?? null}
   currentIndex={editingLocation?.index ?? 0}
   isSorted={sort.active}
-  isShared={initialDetail.isShared}
+  {voting}
   localColumns={boardState.isCollection
     ? []
     : columns.map((c) => ({ id: c.id, title: c.title, itemCount: c.entries.length }))}
@@ -682,7 +731,7 @@
 
 <EntryDetailsModal
   entry={readOnly ? editingEntry : null}
-  isShared={initialDetail.isShared}
+  {voting}
   {labels}
   onCountsChanged={setCounts}
   onClose={() => (editingEntry = null)}
@@ -695,6 +744,14 @@
   isOwner={initialDetail.access === 'owner'}
   currentUsername={username}
   onClose={() => (shareOpen = false)}
+/>
+
+<VotingModal
+  open={votingOpen}
+  voting={initialDetail.voting}
+  onSave={saveVoting}
+  onReset={confirmRemovingVotes}
+  onClose={() => (votingOpen = false)}
 />
 
 <ActivityModal open={activityOpen} boardId={board.id} onClose={() => (activityOpen = false)} />

@@ -10,7 +10,7 @@ export const SORT_ORDERS: ReadonlyArray<{ value: SortOrder; label: string }> = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'changed', label: 'Recently changed' },
-  // Only offered on shared boards
+  // Only offered where voting is turned on
   { value: 'votes', label: 'Most votes' },
 ];
 

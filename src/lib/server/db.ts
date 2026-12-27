@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 15;
+export const LATEST_SCHEMA_VERSION = 16;
 
 let singleton: DatabaseSync | null = null;
 
@@ -655,6 +655,29 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         );
         CREATE INDEX idx_push_devices_user ON push_devices(user_id);
         PRAGMA user_version = 15;
+      `);
+    });
+  }
+
+  // Migration v16: rules for votes on each board, and several votes of one person for an entry.
+  // Votes were possible on all shared boards so far, so they stay turned on there.
+  if (getSchemaVersion(db) < 16) {
+    withTransaction(db, () => {
+      db.exec(`
+        ALTER TABLE entry_votes ADD COLUMN count INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE entries ADD COLUMN votes_on INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE entries ADD COLUMN vote_limit INTEGER;
+        ALTER TABLE entries ADD COLUMN votes_stack INTEGER NOT NULL DEFAULT 0;
+        WITH RECURSIVE shared(id) AS (
+          SELECT board_id FROM board_members
+          UNION
+          SELECT e.id FROM shared s
+          JOIN columns c ON c.board_id = s.id
+          JOIN entries e ON e.column_id = c.id
+          WHERE e.type IN ('board', 'collection')
+        )
+        UPDATE entries SET votes_on = 1 WHERE id IN (SELECT id FROM shared);
+        PRAGMA user_version = 16;
       `);
     });
   }

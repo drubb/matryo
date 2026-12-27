@@ -39,7 +39,12 @@ interface TrashPayload {
   /** Absent in items from before schema v12. */
   attachments?: Row[];
   /** Absent in items from before schema v14. */
-  votes?: Array<{ entry_id: string; user_id: number }>;
+  votes?: Array<{
+    entry_id: string;
+    user_id: number;
+    /** Absent in items from before schema v16. */
+    count?: number;
+  }>;
   /** Absent in items from before schema v15. */
   inboxItems?: Row[];
 }
@@ -133,7 +138,7 @@ function collectSubtree(
     .all(id) as Row[];
   const votes = db
     .prepare(
-      `${subtree} SELECT v.entry_id, v.user_id FROM entry_votes v JOIN subtree s ON s.id = v.entry_id`,
+      `${subtree} SELECT v.entry_id, v.user_id, v.count FROM entry_votes v JOIN subtree s ON s.id = v.entry_id`,
     )
     .all(id) as unknown as TrashPayload['votes'];
   const inboxItems = db
@@ -386,7 +391,9 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
   for (const a of payload.assignees ?? []) {
     restorePerson(db, 'entry_assignees', a.entry_id, a.user_id);
   }
-  for (const v of payload.votes ?? []) restorePerson(db, 'entry_votes', v.entry_id, v.user_id);
+  for (const v of payload.votes ?? []) {
+    restorePerson(db, 'entry_votes', v.entry_id, v.user_id, v.count);
+  }
   const insertComment = db.prepare(
     `INSERT INTO comments (id, entry_id, user_id, author_name, body, created_at, updated_at)
      VALUES (?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?)`,

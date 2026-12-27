@@ -30,7 +30,22 @@ describe('matchesFilter', () => {
     assignees: [{ id: 7, username: 'ada', displayName: '' }],
   } as unknown as EntrySummary;
   const matches = (criteria: Partial<BoardFilterCriteria>, target = entry) =>
-    matchesFilter(target, { text: '', labelIds: [], due: 'any', person: 'any', ...criteria }, NOW);
+    matchesFilter(
+      target,
+      { text: '', labelIds: [], due: 'any', person: 'any', votes: 'any', ...criteria },
+      NOW,
+    );
+
+  it('finds cards and links with and without votes', () => {
+    const card = { ...entry, type: 'card', voteCount: 0 } as EntrySummary;
+    const voted = { ...card, type: 'link', voteCount: 2 } as EntrySummary;
+    const board = { ...card, type: 'board' } as EntrySummary;
+    const found = (votes: BoardFilterCriteria['votes']) =>
+      [card, voted, board].map((target) => matches({ votes }, target));
+    expect(found('voted')).toEqual([false, true, false]);
+    expect(found('unvoted')).toEqual([true, false, false]);
+    expect(found('any')).toEqual([true, true, true]);
+  });
 
   it('searches title, text and URL', () => {
     expect(matches({ text: ' RELEASE ' })).toBe(true);

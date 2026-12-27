@@ -22,13 +22,13 @@ The app shows boards only to their owner and the people they are shared with, an
 
 The browser extension and scripts use API tokens (`mtr_…`) instead of a password. Each user can create several under **Settings → API tokens**, each with a name, a scope, and an optional last day. A token is shown once and can be revoked on its own. The list shows when each one was last used, updated once an hour.
 
-| Scope             | Allows                                                                                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Browser extension | `GET /api/boards/tree`, `GET /api/boards/:id`, `GET /api/entries/find-link`, `POST /api/columns/:id/entries`, and `PATCH /api/entries/:id`                                                             |
-| Read only         | Reading boards, entries, comments, attached files, votes, activity, members, labels, templates, images, and the trash, as well as search and the export. For AI assistants, only the tools for reading |
-| Read and write    | Also creating, changing, moving, archiving, and deleting columns, entries, comments, labels, and templates, uploading images, attaching files, voting, and restoring items from the trash              |
+| Scope             | Allows                                                                                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser extension | `GET /api/boards/tree`, `GET /api/boards/:id`, `GET /api/entries/find-link`, `POST /api/columns/:id/entries`, and `PATCH /api/entries/:id`                                                                              |
+| Read only         | Reading boards, entries, comments, attached files, votes, activity, members, labels, templates, images, and the trash, as well as search and the export. For AI assistants, only the tools for reading                  |
+| Read and write    | Also creating, changing, moving, archiving, and deleting columns, entries, comments, labels, and templates, uploading images, attaching files, voting, changing the rules for votes, and restoring items from the trash |
 
-A token never reaches more than its user can, and it stops working while the account is disabled. Everything else needs a browser session: managing accounts and tokens, settings, imports, sharing boards, deleting items from the trash for good, and live updates. [`src/lib/server/api-scopes.ts`](../src/lib/server/api-scopes.ts) lists every endpoint that tokens can use.
+A token never reaches more than its user can, and it stops working while the account is disabled. Everything else needs a browser session: managing accounts and tokens, settings, imports, sharing boards, removing all votes from a board, deleting items from the trash for good, and live updates. [`src/lib/server/api-scopes.ts`](../src/lib/server/api-scopes.ts) lists every endpoint that tokens can use.
 
 The scope **Calendar feed** is different. It creates an [address for calendar apps](#calendar-feeds) and does not work for anything in the table.
 

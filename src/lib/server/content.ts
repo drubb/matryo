@@ -6,6 +6,8 @@ import {
   isAllowedEmbedUrl,
   LABEL_COLORS,
   previewImageSchema,
+  votingSchema,
+  type BoardVoting,
   type EntryType,
   type LabelColor,
 } from '#lib/types.js';
@@ -14,9 +16,10 @@ import { DomainError } from './errors.js';
 import { listLabels, listSharedLabels } from './labels.js';
 import { syncEntryUploads } from './upload-access.js';
 import { uploadNamesIn } from './upload-refs.js';
+import { toVoting, type VotingRow } from './votes.js';
 
 /**
- * Copies of entries with everything inside them, for duplicates and templates. Comments, earlier
+ * Copies of entries with everything inside them, for duplicates and templates. Comments, votes, earlier
  * versions, assigned people, favorites, archived entries, and members of boards stay out.
  */
 export interface ContentEntry {
@@ -33,6 +36,8 @@ export interface ContentEntry {
   attachments?: Array<{ file: string; name: string; size: number }>;
   /** Images that the original could show, so that a copy can show them to other people as well. */
   uploads?: string[];
+  /** Rules of a board where voting is turned on. */
+  voting?: BoardVoting;
   columns?: ContentColumn[];
 }
 
@@ -57,7 +62,7 @@ export function* entriesIn<T extends { columns?: Array<{ entries: T[] }> }>(
   }
 }
 
-interface EntryRow {
+interface EntryRow extends VotingRow {
   id: string;
   type: EntryType;
   title: string;
@@ -123,7 +128,10 @@ function contentReader(db: DatabaseSync) {
       const linked = uploadsOf.all(row.id) as Array<{ filename: string }>;
       entry.uploads = linked.map((u) => u.filename).filter((name) => used.has(name));
     }
-    if (isContainerType(row.type)) entry.columns = readColumns(row.id);
+    if (isContainerType(row.type)) {
+      if (row.votes_on) entry.voting = toVoting(row);
+      entry.columns = readColumns(row.id);
+    }
     return entry;
   }
 
@@ -176,8 +184,8 @@ export function contentWriter(db: DatabaseSync, actor: Actor, ownerId: number) {
   );
   const insertEntry = db.prepare(
     `INSERT INTO entries (id, column_id, type, title, description, position, url, preview_image,
-       site_name, embed_url, due_date, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       site_name, embed_url, due_date, created_by, votes_on, vote_limit, votes_stack)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertLabel = db.prepare(
     'INSERT OR IGNORE INTO entry_labels (entry_id, label_id) VALUES (?, ?)',
@@ -209,6 +217,9 @@ export function contentWriter(db: DatabaseSync, actor: Actor, ownerId: number) {
       entry.embedUrl ?? null,
       entry.dueDate ?? null,
       actor.id,
+      Number(entry.voting?.enabled ?? false),
+      entry.voting?.limit ?? null,
+      Number(entry.voting?.stackable ?? false),
     );
     for (const { name, color } of entry.labels ?? []) {
       const labelId = findLabel(name, color);
@@ -241,11 +252,13 @@ const exportedEntrySchema = z
     attachments: z
       .array(z.object({ path: z.string().min(1).max(1000), name: z.string().min(1).max(500) }))
       .optional(),
+    voting: votingSchema.optional(),
     get columns() {
       return exportedColumnsSchema.optional();
     },
   })
   .refine((e) => (e.type === 'link') === (e.url !== undefined), 'link without an address')
+  .refine((e) => !e.voting || isContainerType(e.type), 'voting outside of a board')
   .refine((e) => !e.attachments || !isContainerType(e.type), 'files on a board')
   .refine(
     (e) =>

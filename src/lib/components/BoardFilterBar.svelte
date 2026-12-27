@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChevronDown, Tag, X } from '@lucide/svelte';
-  import type { BoardFilter } from '#lib/board-filter.svelte.js';
+  import { VOTE_FILTERS, type BoardFilter } from '#lib/board-filter.svelte.js';
   import { DUE_FILTERS } from '#lib/due-date.js';
   import { personName } from '#lib/people.js';
   import type { Label, Person } from '#lib/types.js';
@@ -11,6 +11,7 @@
     filter,
     labels,
     people,
+    hasVoting,
     visibleCount,
     totalCount,
   }: {
@@ -18,6 +19,7 @@
     labels: Label[];
     /** Everyone who is assigned to something on this board. */
     people: Person[];
+    hasVoting: boolean;
     visibleCount: number;
     totalCount: number;
   } = $props();
@@ -64,6 +66,17 @@
       <option value="none">Nobody assigned</option>
       {#each people as person (person.id)}
         <option value={String(person.id)}>{personName(person)}</option>
+      {/each}
+    </select>
+  {/if}
+  {#if hasVoting || filter.votes !== 'any'}
+    <select
+      bind:value={filter.votes}
+      aria-label="Filter by votes"
+      class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32"
+    >
+      {#each VOTE_FILTERS as option (option.value)}
+        <option value={option.value}>{option.label}</option>
       {/each}
     </select>
   {/if}

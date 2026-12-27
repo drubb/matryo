@@ -23,8 +23,10 @@
   import type { EntryDropMode } from '#lib/dnd.js';
   import { summarizeMarkdown } from '#lib/markdown-summary.js';
   import { touchDrag } from '#lib/touch-drag.js';
+  import { canAddVotes, type VotingState } from '#lib/voting.js';
   import EntryMeta from './EntryMeta.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
+  import VoteStepper from './VoteStepper.svelte';
 
   let {
     entry,
@@ -42,7 +44,8 @@
     onDrop,
     onToggleKeyboardDrag,
     onToggleFavorite,
-    onToggleVote,
+    voting,
+    onVote,
     onEdit,
     onDelete,
     onOpenBoard,
@@ -66,7 +69,9 @@
     onToggleKeyboardDrag?: (entry: EntrySummary) => void;
     onToggleFavorite?: (entry: EntrySummary) => void;
     /** Set on shared boards. */
-    onToggleVote?: (entry: EntrySummary) => void;
+    /** Absent where voting is turned off. */
+    voting?: VotingState;
+    onVote?: (entry: EntrySummary, count: number) => void;
     onEdit: (entry: EntrySummary) => void;
     onDelete: (entry: EntrySummary) => void;
     onOpenBoard: (boardId: string) => void;
@@ -460,7 +465,7 @@
         <EntryMeta
           {entry}
           {labels}
-          votes={onToggleVote ? entry.voteCount : 0}
+          votes={voting ? entry.voteCount : 0}
           tasks={mdSummary && mdSummary.tasksTotal > 0
             ? { done: mdSummary.tasksDone, total: mdSummary.tasksTotal }
             : null}
@@ -489,21 +494,29 @@
                 <Star class="h-3.5 w-3.5 {entry.isFavorite ? 'fill-current' : ''}" />
               </button>
             {/if}
-            {#if onToggleVote && !isContainer}
+            {#if voting?.stackable && !isContainer}
+              <VoteStepper
+                count={entry.myVotes}
+                title={entry.title}
+                canAdd={canAddVotes(voting)}
+                onChange={(count) => onVote?.(entry, count)}
+              />
+            {:else if voting && !isContainer}
               <button
                 type="button"
                 onclick={(e) => {
                   e.stopPropagation();
-                  onToggleVote(entry);
+                  onVote?.(entry, entry.myVotes > 0 ? 0 : 1);
                 }}
                 aria-label={`Vote for ${entry.title}`}
-                aria-pressed={entry.hasVoted}
-                title={entry.hasVoted ? 'Take back your vote' : 'Vote'}
-                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.hasVoted
+                aria-pressed={entry.myVotes > 0}
+                title={entry.myVotes > 0 ? 'Take back your vote' : 'Vote'}
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.myVotes >
+                0
                   ? 'text-[var(--accent)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
               >
-                <ThumbsUp class="h-3.5 w-3.5 {entry.hasVoted ? 'fill-current' : ''}" />
+                <ThumbsUp class="h-3.5 w-3.5 {entry.myVotes > 0 ? 'fill-current' : ''}" />
               </button>
             {/if}
             {#if readOnly && isLink}

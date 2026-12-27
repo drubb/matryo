@@ -29,7 +29,7 @@
     >;
     labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
     tasks?: { done: number; total: number } | null;
-    /** Number of votes, on shared boards. */
+    /** Number of votes, where voting is turned on. */
     votes?: number;
     now?: Date;
     /** Lists every label and the full name of everyone, for places with enough space. */

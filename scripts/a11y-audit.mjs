@@ -247,6 +247,15 @@ async function seedSampleData() {
     await send(`/api/entries/${teamCard.id}/comments`, 'POST', author, { body: 'A comment' });
   }
 
+  // Several votes for an entry are only possible on one board, so both kinds of buttons are shown
+  for (const [board, owner, limit] of [
+    [subBoard, cookie, 3],
+    [sharedBoard, guestCookie, null],
+  ]) {
+    const rules = { enabled: true, limit, stackable: limit !== null };
+    await send(`/api/boards/${board.id}/voting`, 'PUT', owner, rules);
+  }
+
   for (const [entry, owner] of [
     [teamCard, cookie],
     [sharedCard, guestCookie],
@@ -532,6 +541,11 @@ async function main() {
       await page.waitForSelector('dialog[open] ol');
       totalViolations += await runAuditOnPage(page, pourBundle, `activity modal (${theme})`);
       await closeDialog();
+      await openMore();
+      await page.click('button[title="Set up votes for the entries on this board"]');
+      await page.waitForSelector('dialog[open] input[type="number"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `voting modal (${theme})`);
+      await closeDialog();
       await page.click('button[aria-label="Edit card Team Card"]');
       await page.waitForSelector('dialog[open] button[aria-label="Edit comment"]');
       await page.click('dialog[open] button[aria-label^="Remove file"]');
@@ -553,6 +567,7 @@ async function main() {
       await closeDialog();
       await page.click('button[title="Filter entries"]');
       await page.waitForSelector('select[aria-label="Filter by person"]');
+      await page.waitForSelector('select[aria-label="Filter by votes"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `person filter (${theme})`);
 
       // 4c. Settings

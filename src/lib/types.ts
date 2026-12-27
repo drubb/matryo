@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LABEL_COLORS, type LabelColor } from './label-colors.js';
+import { MAX_VOTES } from './voting.js';
 
 export { LABEL_COLORS, type LabelColor };
 
@@ -85,9 +86,10 @@ export interface EntrySummary {
   assignees: Person[];
   commentCount: number;
   attachmentCount: number;
-  /** Only shown on shared boards. */
+  /** Votes from all people. Only shown where voting is turned on. */
   voteCount: number;
-  hasVoted: boolean;
+  /** Votes from the user. */
+  myVotes: number;
   /** Increases with every content change; used to detect conflicting edits. */
   revision: number;
   createdAt: string;
@@ -102,7 +104,7 @@ export interface EntrySummary {
 
 /** Numbers on a card that change without a change of the entry itself. */
 export type EntryCounts = Partial<
-  Pick<EntrySummary, 'commentCount' | 'attachmentCount' | 'voteCount' | 'hasVoted'>
+  Pick<EntrySummary, 'commentCount' | 'attachmentCount' | 'voteCount' | 'myVotes'>
 >;
 
 export interface MarkdownSummary {
@@ -332,6 +334,20 @@ export interface BreadcrumbItem {
   boardId?: string;
 }
 
+/** Rules for votes on the cards and links directly on a board. */
+export interface BoardVoting {
+  enabled: boolean;
+  /** Votes for each person, or null without a limit. */
+  limit: number | null;
+  /** Whether an entry can get several votes from the same person. */
+  stackable: boolean;
+}
+
+/** Somebody who voted for an entry. */
+export interface Voter extends Person {
+  count: number;
+}
+
 export interface BoardDetail {
   board: EntrySummary & { type: 'board' | 'collection' };
   breadcrumbs: BreadcrumbItem[];
@@ -344,6 +360,7 @@ export interface BoardDetail {
   owner: Person | null;
   /** Whether anyone besides the owner can open the board. */
   isShared: boolean;
+  voting: BoardVoting;
   /** Labels of the owner that are used on boards the user can see. Null on their own boards. */
   labels: Label[] | null;
 }
@@ -685,6 +702,18 @@ export const updateLabelSchema = z
   .refine((val) => val.name !== undefined || val.color !== undefined, {
     message: 'Nothing to update',
   });
+
+export const votingSchema = z
+  .object({
+    enabled: z.boolean(),
+    limit: z.number().int().min(1).max(MAX_VOTES).nullable(),
+    stackable: z.boolean(),
+  })
+  .refine((v) => !v.stackable || v.limit !== null, {
+    message: 'Several votes for one entry need a limit',
+  });
+
+export const setVotesSchema = z.object({ count: z.number().int().min(0).max(MAX_VOTES) });
 
 export const createEntrySchema = z.object({
   type: z.enum(['card', 'board', 'link', 'collection']),

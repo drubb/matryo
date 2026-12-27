@@ -44,10 +44,7 @@ interface Endpoint {
 }
 
 /** These only work on a board that is shared with somebody. */
-const NEEDS_MEMBER = new Set([
-  'DELETE /api/boards/[id]/members/[userId]',
-  'PUT /api/entries/[id]/votes',
-]);
+const NEEDS_MEMBER = new Set(['DELETE /api/boards/[id]/members/[userId]']);
 
 const READ: [number, number] = [200, 200];
 const WRITE: [number, number] = [403, 200];
@@ -106,6 +103,13 @@ const ENDPOINTS: Record<string, Endpoint> = {
     shared: [403, 403],
   },
   'DELETE /api/boards/[id]/members/[userId]': { scope: 'item', shared: [403, 403] },
+  'PUT /api/boards/[id]/voting': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { enabled: false, limit: null, stackable: false },
+    shared: WRITE,
+  },
+  'DELETE /api/boards/[id]/votes': { scope: 'item', shared: WRITE },
   'POST /api/boards/[boardId]/columns': {
     scope: 'item',
     tokens: WRITERS,
@@ -297,6 +301,8 @@ interface Fixture {
   device: string;
 }
 
+const VOTING = { enabled: true, limit: 3, stackable: false };
+
 async function createFixture(): Promise<Fixture> {
   const home = await json<{ columns: Array<{ id: string }> }>('alice', 'GET', '/api/boards/root');
   const homeColumn = `/api/columns/${home.columns[0].id}/entries`;
@@ -309,6 +315,7 @@ async function createFixture(): Promise<Fixture> {
     'GET',
     `/api/boards/${board.id}`,
   );
+  await json('alice', 'PUT', `/api/boards/${board.id}/voting`, VOTING);
   const column = detail.columns[0].id;
   const form = new FormData();
   form.append('file', new File([PNG], 'a.png', { type: 'image/png' }));

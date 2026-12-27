@@ -7,6 +7,7 @@ import type {
   BoardDetail,
   ColumnWithEntries,
   CreateEntryPayload,
+  EntryCounts,
   EntrySummary,
   EntryType,
   UpdateEntryPayload,
@@ -189,20 +190,59 @@ export class BoardState {
     );
   }
 
-  toggleVote(entry: EntrySummary): Promise<boolean> {
-    const hasVoted = !entry.hasVoted;
-    return this.optimistic(
-      () =>
-        this.replaceEntry(entry.id, {
-          hasVoted,
-          voteCount: entry.voteCount + (hasVoted ? 1 : -1),
-        }),
-      () =>
-        apiRequest(`/api/entries/${encodeURIComponent(entry.id)}/votes`, {
-          method: hasVoted ? 'PUT' : 'DELETE',
-        }),
-      { failure: 'Failed to change your vote', scope: 'board' },
-    );
+  /** Votes that are not saved yet, with the numbers to go back to if that fails. */
+  #votes = new Map<string, { count: number; before: EntryCounts }>();
+  #savingVotes: Promise<void> | null = null;
+
+  /**
+   * Sets the user's votes for an entry. Several clicks in a row are saved one after the other, and
+   * the board is only loaded again after the last one, so its numbers do not jump back and forth.
+   */
+  setVotes(entry: EntrySummary, count: number): Promise<void> {
+    const { voteCount, myVotes } = entry;
+    this.#votes.set(entry.id, {
+      count,
+      before: this.#votes.get(entry.id)?.before ?? { voteCount, myVotes },
+    });
+    this.replaceEntry(entry.id, { voteCount: voteCount + count - myVotes, myVotes: count });
+    this.#savingVotes ??= this.#saveVotes().finally(() => (this.#savingVotes = null));
+    return this.#savingVotes;
+  }
+
+  async #saveVotes(): Promise<void> {
+    while (this.#votes.size > 0) {
+      await this.#sendVotes();
+      await this.refresh('board');
+      // Clicks from the meantime are not part of what was loaded
+      for (const [id, votes] of this.#votes) {
+        const entry = this.findEntry(id)?.entry;
+        if (!entry) continue;
+        const { voteCount, myVotes } = entry;
+        votes.before = { voteCount, myVotes };
+        this.replaceEntry(id, {
+          voteCount: voteCount + votes.count - myVotes,
+          myVotes: votes.count,
+        });
+      }
+    }
+  }
+
+  /** New clicks while this runs are added to the end of the list. */
+  async #sendVotes(): Promise<void> {
+    for (const [id, { count, before }] of this.#votes) {
+      this.#votes.delete(id);
+      try {
+        await apiRequest(`/api/entries/${encodeURIComponent(id)}/votes`, {
+          method: 'PUT',
+          body: JSON.stringify({ count }),
+        });
+      } catch (err) {
+        for (const [other, votes] of this.#votes) this.replaceEntry(other, votes.before);
+        this.#votes.clear();
+        this.replaceEntry(id, before);
+        toasts.showError(err, 'Failed to change your vote');
+      }
+    }
   }
 
   async createEntry(columnId: string, payload: CreateEntryPayload): Promise<void> {

@@ -1,8 +1,9 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
-import { handleError, requireUser } from '#lib/server/http.js';
-import { listVoters, setVote } from '#lib/server/votes.js';
+import { handleError, parseBody, requireUser } from '#lib/server/http.js';
+import { listVoters, setVotes } from '#lib/server/votes.js';
+import { setVotesSchema } from '#lib/types.js';
 
 export const GET: RequestHandler = ({ params, locals }) => {
   try {
@@ -12,10 +13,12 @@ export const GET: RequestHandler = ({ params, locals }) => {
   }
 };
 
-/** Votes for the entry. Everyone has one vote, so sending this twice changes nothing. */
-export const PUT: RequestHandler = ({ params, locals }) => {
+/** Sets the number of votes from the user, which is one without a body. */
+export const PUT: RequestHandler = async ({ params, request, locals }) => {
   try {
-    return json({ voters: setVote(getDb(), requireUser(locals), params.id, true) });
+    const user = requireUser(locals);
+    const { count } = request.body ? await parseBody(request, setVotesSchema) : { count: 1 };
+    return json({ voters: setVotes(getDb(), user, params.id, count) });
   } catch (err) {
     return handleError(err);
   }
@@ -23,7 +26,7 @@ export const PUT: RequestHandler = ({ params, locals }) => {
 
 export const DELETE: RequestHandler = ({ params, locals }) => {
   try {
-    return json({ voters: setVote(getDb(), requireUser(locals), params.id, false) });
+    return json({ voters: setVotes(getDb(), requireUser(locals), params.id, 0) });
   } catch (err) {
     return handleError(err);
   }

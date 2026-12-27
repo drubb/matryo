@@ -60,7 +60,7 @@
     commentCount: 2,
     attachmentCount: 0,
     voteCount: 0,
-    hasVoted: false,
+    myVotes: 0,
     revision: 1,
     createdAt: '',
     updatedAt: '',

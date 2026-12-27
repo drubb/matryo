@@ -39,7 +39,8 @@ docker run -d \
 - Comments on cards and links
 - Earlier versions of every text, with a comparison
 - An inbox with reminders for due dates, and with assignments, comments, and boards that people share with you
-- Live updates, assigned people, votes, and an activity log on shared boards
+- Votes for cards and links, with a limit for each person if you like, and sorting and filtering by them
+- Live updates, assigned people, and an activity log on shared boards
 - Push messages about new items in the inbox, on phones and computers
 - Installable as an app on phones and computers, and in the share menu of Android
 - Light and dark theme, three font sizes, and three card layouts

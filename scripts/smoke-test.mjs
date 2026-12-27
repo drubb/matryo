@@ -878,6 +878,13 @@ async function runUploadAndBrowserTests() {
       await page.waitForSelector('[popover]:popover-open[style*="top"]');
       await page.click(`button[title="${title}"]`);
     };
+    const openVoting = async (p) => {
+      await p.click('button[title="More actions"]');
+      await p.waitForSelector('[popover]:popover-open[style*="top"]');
+      await p.click('button[title="Set up votes for the entries on this board"]');
+      await p.waitForSelector('dialog[open] input[type="checkbox"]');
+    };
+
     // Not with clicks on the links: one that is still opening a page can undo what follows
     const openSettings = (section) =>
       page.goto(`${srv.origin}/settings/${section}`, { waitUntil: 'networkidle2' });
@@ -1674,7 +1681,8 @@ async function runUploadAndBrowserTests() {
       await guest.click('header a[href="/inbox"]');
       const items = (count) =>
         guest.waitForFunction(
-          (count) => document.querySelectorAll('main li').length >= count,
+          (count) =>
+            location.pathname === '/inbox' && document.querySelectorAll('main li').length >= count,
           {},
           count,
         );
@@ -1708,7 +1716,7 @@ async function runUploadAndBrowserTests() {
       await api('/api/trash', 'DELETE');
     });
 
-    await test('everyone on a shared board can vote, and boards can be sorted by votes', async () => {
+    await test('everyone on a shared board can vote once voting is on, and boards can be sorted by votes', async () => {
       const login = await fetch(`${srv.origin}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: srv.origin },
@@ -1750,6 +1758,11 @@ async function runUploadAndBrowserTests() {
 
       // The card moves to the top, and the button keeps the focus
       await page.reload({ waitUntil: 'networkidle2' });
+      assert.equal(await page.$(button), null);
+      await openVoting(page);
+      await page.click('dialog[open] input[type="checkbox"]');
+      await page.click('dialog[open] button[type="submit"]');
+      await page.waitForSelector(button);
       await page.select('select[aria-label="Sort entries"]', 'votes');
       await page.focus(button);
       await page.keyboard.press('Enter');
@@ -1783,6 +1796,81 @@ async function runUploadAndBrowserTests() {
       await api(member, 'DELETE');
       assert.equal((await api(`/api/entries/${second.id}`)).voteCount, 0);
       await context.close();
+      await api(`/api/entries/${board.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
+    });
+
+    await test('votes work on private boards, with a limit and several for one entry', async () => {
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Priorities',
+      });
+      const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      const [first, second] = [
+        await api(`/api/columns/${columnId}/entries`, 'POST', { type: 'card', title: 'First' }),
+        await api(`/api/columns/${columnId}/entries`, 'POST', { type: 'card', title: 'Second' }),
+      ];
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      await openVoting(page);
+      const boxes = () => page.$$('dialog[open] input[type="checkbox"]');
+      await (await boxes())[0].click();
+      await page.waitForFunction(
+        () => document.querySelectorAll('dialog[open] input').length === 2,
+      );
+      await (await boxes())[1].click();
+      await page.waitForSelector('dialog[open] input[type="number"]');
+      await (await boxes())[2].click();
+      await page.$eval('dialog[open] input[type="number"]', (el) => el.select());
+      await page.keyboard.type('3');
+      await page.keyboard.press('Enter');
+      const counter = (text) =>
+        page.waitForFunction(
+          (text) =>
+            !document.querySelector('dialog[open]') &&
+            document.querySelector('main [role="status"]')?.textContent.trim() === text,
+          {},
+          text,
+        );
+      await counter('3 of 3 votes left');
+
+      // Quick clicks are all counted, and the one too many is explained
+      const add = 'button[aria-label="Add a vote to Second"]';
+      await page.focus(add);
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+      await counter('0 of 3 votes left');
+      await page.waitForFunction(() =>
+        document.body.textContent.includes('You have no votes left on this board'),
+      );
+      assert.equal(await page.$eval(add, (el) => el.getAttribute('aria-disabled')), 'true');
+      const votes = async (id) => (await api(`/api/entries/${id}`)).myVotes;
+      const waitForVotes = async (id, count) => {
+        for (let i = 0; (await votes(id)) !== count && i < 50; i++) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        assert.equal(await votes(id), count);
+      };
+      await waitForVotes(second.id, 3);
+      await page.focus('button[aria-label="Take back a vote from Second"]');
+      await page.keyboard.press('Enter');
+      await counter('1 of 3 votes left');
+      await waitForVotes(second.id, 2);
+
+      const shown = () => page.$$eval('[id^="entry-"]', (all) => all.map((el) => el.id.slice(6)));
+      await page.select('select[aria-label="Sort entries"]', 'votes');
+      assert.deepEqual(await shown(), [second.id, first.id]);
+      await page.click('button[aria-label="Filter entries"]');
+      await page.waitForSelector('select[aria-label="Filter by votes"]');
+      await page.select('select[aria-label="Filter by votes"]', 'unvoted');
+      assert.deepEqual(await shown(), [first.id]);
+      await page.select('select[aria-label="Filter by votes"]', 'voted');
+      assert.deepEqual(await shown(), [second.id]);
+
+      await openVoting(page);
+      await clickText('Remove all votes');
+      await page.waitForSelector('dialog[open] button[value="confirm"]');
+      await page.click('dialog[open] button[value="confirm"]');
+      await waitForVotes(second.id, 0);
+      await counter('3 of 3 votes left');
       await api(`/api/entries/${board.id}`, 'DELETE');
       await api('/api/trash', 'DELETE');
     });

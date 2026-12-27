@@ -12,6 +12,7 @@ import {
   previewImageSchema,
   updateSettingsSchema,
 } from '#lib/types.js';
+import { MAX_VOTES } from '#lib/voting.js';
 import { cleanFileName, getFilesDir, maxAttachmentBytes } from './attachments.js';
 import {
   entriesIn,
@@ -61,6 +62,12 @@ const exportEntrySchema = z.object({
   revision: z.number().int().min(1).optional(),
   is_favorite: z.number().int().min(0).max(1).default(0),
   is_assigned: z.number().int().min(0).max(1).default(0),
+  /** Rules of a board for votes. Absent in older exports, like the votes themselves. */
+  votes_on: z.number().int().min(0).max(1).default(0),
+  vote_limit: z.number().int().min(1).max(MAX_VOTES).nullable().default(null),
+  votes_stack: z.number().int().min(0).max(1).default(0),
+  /** Votes from the person who exported it. */
+  own_votes: z.number().int().min(0).max(MAX_VOTES).default(0),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -141,11 +148,13 @@ export function exportWorkspace(
        SELECT e.*, EXISTS (
          SELECT 1 FROM favorite_entries f WHERE f.user_id = ? AND f.entry_id = e.id) AS is_favorite,
        EXISTS (
-         SELECT 1 FROM entry_assignees a WHERE a.user_id = ? AND a.entry_id = e.id) AS is_assigned
+         SELECT 1 FROM entry_assignees a WHERE a.user_id = ? AND a.entry_id = e.id) AS is_assigned,
+       COALESCE((SELECT v.count FROM entry_votes v WHERE v.user_id = ? AND v.entry_id = e.id), 0)
+         AS own_votes
        FROM entries e WHERE e.id IN (${OWN_ENTRIES})
        ORDER BY e.created_at ASC, e.id ASC`,
     )
-    .all(...own, actor.id, actor.id) as unknown as WorkspaceExport['entries'];
+    .all(...own, actor.id, actor.id, actor.id) as unknown as WorkspaceExport['entries'];
   const columns = db
     .prepare(
       `${VISIBLE_BOARDS}
@@ -187,7 +196,8 @@ export function exportWorkspace(
     )
     .all(...own, actor.id) as unknown as WorkspaceExport['comments'];
 
-  // Without votes, creators, and the inbox. Imported boards are private, so nobody else is involved.
+  // Without votes of others, creators, and the inbox. Imported boards are private, so nobody else is
+  // involved.
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -222,6 +232,7 @@ const exportContent = (
       siteName: entry.siteName,
       embedUrl: entry.embedUrl,
       labels: entry.labels,
+      voting: entry.voting,
       attachments: files.length > 0 ? files : undefined,
     };
   });
@@ -675,13 +686,17 @@ export function applyWorkspaceImport(
     const home = data.entries.find((e) => e.id === ROOT_BOARD_ID)!;
     db.prepare(
       `UPDATE entries SET title = ?, description = ?, due_date = ?, revision = revision + 1,
-         created_at = ?, updated_at = ? WHERE id = ?`,
+         created_at = ?, updated_at = ?, votes_on = ?, vote_limit = ?, votes_stack = ?
+       WHERE id = ?`,
     ).run(
       home.title,
       renameUploadRefs(home.description, uploadNames),
       home.due_date ?? null,
       home.created_at,
       home.updated_at,
+      home.votes_on,
+      home.vote_limit,
+      home.votes_stack,
       actor.rootBoardId,
     );
 
@@ -689,8 +704,9 @@ export function applyWorkspaceImport(
       `INSERT INTO entries (
          id, column_id, type, title, description, position,
          url, preview_image, site_name, embed_url,
-         due_date, archived_at, revision, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         due_date, archived_at, revision, created_at, updated_at,
+         votes_on, vote_limit, votes_stack
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const e of nested) {
       const isLink = e.type === 'link';
@@ -710,6 +726,9 @@ export function applyWorkspaceImport(
         e.revision ?? 1,
         e.created_at,
         e.updated_at,
+        e.votes_on,
+        e.vote_limit,
+        e.votes_stack,
       );
     }
 
@@ -734,6 +753,13 @@ export function applyWorkspaceImport(
     for (const e of data.entries) if (e.is_favorite) favoriteEntry.run(actor.id, entryId(e.id));
     const assignEntry = db.prepare('INSERT INTO entry_assignees (user_id, entry_id) VALUES (?, ?)');
     for (const e of nested) if (e.is_assigned) assignEntry.run(actor.id, entryId(e.id));
+    const addVotes = db.prepare(
+      'INSERT INTO entry_votes (entry_id, user_id, count) VALUES (?, ?, ?)',
+    );
+    for (const e of nested) {
+      const canHaveVotes = e.type === 'card' || e.type === 'link';
+      if (e.own_votes > 0 && canHaveVotes) addVotes.run(entryId(e.id), actor.id, e.own_votes);
+    }
     // Names from a file prove nothing, so comments of others are not linked to an account.
     const insertComment = db.prepare(
       `INSERT INTO comments (id, entry_id, user_id, author_name, body, created_at, updated_at)

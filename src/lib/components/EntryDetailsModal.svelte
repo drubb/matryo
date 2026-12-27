@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ExternalLink } from '@lucide/svelte';
   import type { EntryCounts, EntrySummary, Label } from '#lib/types.js';
+  import type { VotingState } from '#lib/voting.js';
   import AttachmentList from './AttachmentList.svelte';
   import CommentList from './CommentList.svelte';
   import EntryMeta from './EntryMeta.svelte';
@@ -12,14 +13,14 @@
   /** Shows a card or link to people who cannot edit it. */
   let {
     entry,
-    isShared,
+    voting,
     labels,
     onCountsChanged,
     onClose,
   }: {
     entry: EntrySummary | null;
-    /** Whether other people can see the board, which is what votes are for. */
-    isShared: boolean;
+    /** Absent where voting is turned off. */
+    voting?: VotingState;
     labels: Label[];
     onCountsChanged: (entryId: string, counts: EntryCounts) => void;
     onClose: () => void;
@@ -54,12 +55,8 @@
           {entry.description}
         </p>
       {/if}
-      {#if isShared}
-        <VoteList
-          entryId={entry.id}
-          hasVoted={entry.hasVoted}
-          onChanged={(counts) => onCountsChanged(entry.id, counts)}
-        />
+      {#if voting}
+        <VoteList {entry} {voting} onChanged={(counts) => onCountsChanged(entry.id, counts)} />
       {/if}
       <AttachmentList
         entryId={entry.id}

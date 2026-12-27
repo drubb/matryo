@@ -17,7 +17,7 @@ Matryo tells you when you save a link that already exists, and can remove tracki
 
 - Tag entries with colored labels, set a due date, and tick tasks directly in the preview. Cards show overdue dates and the progress of their tasks. If an entry has more than three labels or assigned people, its card shows the first three and how many there are in addition. Its dialog lists all of them.
 - Assign entries to yourself to find them under **My work**, also without a due date. On shared boards, you can [assign other people](#working-together) as well.
-- Filter a board by text, label, due date, or assigned person.
+- Filter a board by text, label, due date, assigned person, or [votes](#votes).
 - The path above a board leads back to the boards around it. If it is long, the **…** button shows the part in the middle.
 - Mark boards, collections, columns, cards, or links as favorites to reach them from the sidebar.
 - Archive finished entries to clear a board without losing them. **More → Archive** above the board lists them.
@@ -117,7 +117,7 @@ On a phone or tablet, put your finger on the handle and move it right away. Near
 
 ### Sorting
 
-The list with the arrows above a board sorts the entries in every column by due date, title, or the time they were added or changed, and shared boards also by [votes](#working-together). This only changes what you see. The order set by hand stays as it is and comes back with **Manual order**. Your browser remembers the choice for each board.
+The list with the arrows above a board sorts the entries in every column by due date, title, or the time they were added or changed and, where voting is turned on, by [votes](#votes). This only changes what you see. The order set by hand stays as it is and comes back with **Manual order**. Your browser remembers the choice for each board.
 
 While a board is sorted, you can still move entries to another column, where they go to the end of the manual order. Moving them up or down inside a column only works in the manual order.
 
@@ -164,6 +164,20 @@ If you tick **Include the entries on this board**, new boards also start with it
 
 Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can take it back, and only you or an admin can delete it. Boards that were made from it stay as they are. If the template contains entries, all users can read them and download their files, even if they cannot see the board it was made from. The option appears as soon as there is a second account.
 
+## Votes
+
+Votes help to choose from a list, for example of ideas or tasks, alone or together with others. Voting is off at first. Everyone who can edit a board can turn it on with **More → Voting** above the board:
+
+- **Limit the votes of each person** gives everyone the same number of votes for the whole board, up to 100. The number of votes you have left is shown above the board. Without a limit, everyone can give one vote to each entry.
+- **Allow several votes for one entry** lets people use their votes as they like, for example two for one card and one for each of three others. This needs a limit.
+
+Cards and links can get votes, boards and collections cannot. Click the thumb on a card or in its dialog to vote, and again to take the vote back. If several votes are allowed, use **−** and **+** instead. In the minimal card layout on a touch screen, vote in the dialog. Cards show the votes of all people together, and the dialog shows who they are from. The board can be [sorted](#sorting) by votes and filtered for entries with or without them.
+
+- Boards and collections inside a board have their own settings and their own votes.
+- Votes on archived and deleted entries do not count, so you can use them again. If you restore such an entry, its votes come back as well.
+- If you lower the limit or turn voting off, existing votes stay. People with too many votes have to take some back before they can vote again.
+- **Remove all votes** starts a new round. It affects everyone, includes archived entries, and cannot be undone.
+
 ## Sharing boards
 
 Open a board and click **Share** to give other users access to it and everything inside it. Home itself cannot be shared.
@@ -188,7 +202,7 @@ This is how people work together on a shared board:
 - Changes by others appear on their own. While you drag something or have a dialog open, they wait until you are done.
 - Everyone with access to a board can be assigned to the cards, links, and boards in it. An assignment ends when the person loses access.
 - Editors and the owner can comment on cards and links, and viewers can read along. Authors can change and delete their comments, and the owner of the board can delete all of them.
-- Everyone with access, including viewers, can vote for cards and links with the thumb on a card or in its dialog, for example to choose from a list of ideas. Each person has one vote for each entry and can take it back. Cards show how many votes they have, the dialog shows who they are from, and the board can be [sorted](#sorting) by them. A vote ends when the person loses access.
+- Everyone with access, including viewers, can [vote](#votes) for cards and links once voting is turned on. The votes of a person end when they lose access.
 - **More → Activity** above the board lists who added, changed, moved, archived, deleted, or commented on something, for 90 days. It starts when a board is shared, and new members only see what happened since they joined.
 
 The [inbox](#inbox) tells you what concerns you.
@@ -235,7 +249,7 @@ This opens Safari, so you have to be signed in there. The page also works as a b
 Under **Settings → Data & backup**, you can save your boards as a ZIP file, including images and [attached files](#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
 
 - The ZIP file contains the data in `matryo.json`, and images and files in folders, so you can also open them without Matryo.
-- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes.
+- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes of other people.
 - An import replaces your boards, so other people lose access to boards you shared.
 - Imported comments of other people keep the name but are not linked to an account.
 - Imported templates are private, even if you had made them available to everyone.

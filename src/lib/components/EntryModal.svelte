@@ -28,6 +28,7 @@
   import { onImageError } from '#lib/image-error.js';
   import { personName } from '#lib/people.js';
   import { deriveEmbedUrl } from '#lib/url.js';
+  import type { VotingState } from '#lib/voting.js';
   import AssigneePicker from './AssigneePicker.svelte';
   import AttachmentList from './AttachmentList.svelte';
   import CommentList from './CommentList.svelte';
@@ -45,7 +46,7 @@
     currentIndex = 0,
     localColumns = [],
     isSorted = false,
-    isShared = false,
+    voting,
     boardTree = [],
     owner = null,
     labels,
@@ -65,8 +66,8 @@
     boardTree: BoardTreeNode[];
     /** Whether the board is shown in another order than the one set by hand. */
     isSorted?: boolean;
-    /** Whether other people can see the board, which is what votes are for. */
-    isShared?: boolean;
+    /** Absent where voting is turned off. */
+    voting?: VotingState;
     /** Owner of the board, if it belongs to somebody else. */
     owner?: Person | null;
     labels: Label[];
@@ -866,10 +867,10 @@
             </div>
           {/if}
 
-          {#if showComments && open && isShared}
+          {#if showComments && open && voting}
             <VoteList
-              entryId={entry.id}
-              hasVoted={entry.hasVoted}
+              {entry}
+              {voting}
               onChanged={(counts) => entry && onCountsChanged?.(entry.id, counts)}
             />
           {/if}

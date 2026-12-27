@@ -19,14 +19,17 @@ export function restorePerson(
   table: Exclude<Table, 'inbox_items'>,
   entryId: string,
   userId: number,
+  /** Number of votes. */
+  count = 1,
 ): void {
   const user = db.prepare('SELECT id, root_board_id FROM users WHERE id = ?').get(userId) as
     UserRow | undefined;
   if (!user || !canSee(db, user, entryId)) return;
-  db.prepare(`INSERT OR IGNORE INTO ${table} (entry_id, user_id) VALUES (?, ?)`).run(
-    entryId,
-    userId,
-  );
+  const sql =
+    table === 'entry_votes'
+      ? 'INSERT OR IGNORE INTO entry_votes (entry_id, user_id, count) VALUES (?, ?, ?)'
+      : 'INSERT OR IGNORE INTO entry_assignees (entry_id, user_id) VALUES (?, ?)';
+  db.prepare(sql).run(entryId, userId, ...(table === 'entry_votes' ? [count] : []));
 }
 
 /**
