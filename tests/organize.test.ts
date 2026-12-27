@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  convertContainer,
   createColumn,
   createEntry,
   deleteColumn,
@@ -13,6 +14,7 @@ import {
   getEntry,
   listArchivedEntries,
   listFavorites,
+  updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
 import { searchEntries } from '../src/lib/server/search.js';
@@ -104,6 +106,23 @@ describe('trash', () => {
     expect(restoreFromTrash(db, me, columnTrash).boardId).toBe(ROOT_BOARD_ID);
     expect(titles()).toEqual(['Orphan']);
     expect(getBoardDetail(db, me, ROOT_BOARD_ID).columns.map((c) => c.title)).toContain('Extra');
+  });
+
+  it('gives back only the entries of a column when Home is a collection', () => {
+    card('Inside');
+    const second = card('Archived');
+    updateEntry(db, me, second.id, { archived: true });
+    updateColumn(db, me, columnId, { isFavorite: true });
+    const other = getBoardDetail(db, me, ROOT_BOARD_ID).columns[1].id;
+    card('Stays', other);
+    const trashId = deleteColumn(db, me, columnId);
+    convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' });
+
+    expect(restoreFromTrash(db, me, trashId).boardId).toBe(ROOT_BOARD_ID);
+    const { columns } = getBoardDetail(db, me, ROOT_BOARD_ID);
+    expect(columns.map((c) => c.entries.map((e) => e.title))).toEqual([['Stays', 'Inside']]);
+    expect(listArchivedEntries(db, me, ROOT_BOARD_ID).map((e) => e.title)).toEqual(['Archived']);
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
   it('empties and expires items', () => {
@@ -264,6 +283,25 @@ describe('export, import, and migration', () => {
     expect(() =>
       parseWorkspaceExport({ ...data, entry_labels: [{ entry_id: entry.id, label_id: 'x' }] }),
     ).toThrow(/missing entry/);
+  });
+
+  it('keeps Home as a collection, in both directions', () => {
+    card('Tile');
+    const asBoard = JSON.parse(JSON.stringify(exportWorkspace(db, me)));
+    convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' });
+    const asCollection = JSON.parse(JSON.stringify(exportWorkspace(db, me)));
+
+    const { db: other, me: otherMe } = openTestDb();
+    const home = () => getBoardDetail(other, otherMe, ROOT_BOARD_ID);
+    importWorkspace(other, otherMe, asCollection);
+    expect(home().board.type).toBe('collection');
+    expect(home().columns.map((c) => c.entries.map((e) => e.title))).toEqual([['Tile']]);
+    importWorkspace(other, otherMe, asBoard);
+    expect(home().board.type).toBe('board');
+    expect(home().columns.length).toBeGreaterThan(1);
+
+    asCollection.columns.push({ ...asCollection.columns[0], id: 'second' });
+    expect(() => parseWorkspaceExport(asCollection)).toThrow(/exactly 1 internal column/);
   });
 
   it('imports exports made before labels existed', () => {

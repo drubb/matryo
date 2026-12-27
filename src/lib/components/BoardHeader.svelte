@@ -110,7 +110,7 @@
         run: onSetUpVoting,
       });
     }
-    if (board.id !== 'root' && access !== 'viewer') {
+    if (access !== 'viewer') {
       actions.push({
         icon: isCollection ? Columns3 : LayoutGrid,
         text: isCollection ? 'Convert to board' : 'Convert to collection',

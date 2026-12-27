@@ -253,6 +253,23 @@ function firstColumnOf(db: DatabaseSync, boardId: string): string | null {
   return row?.id ?? null;
 }
 
+/** Moves the entries of a deleted column into a collection, which cannot have more columns. */
+function dissolveColumn(db: DatabaseSync, payload: TrashPayload, collectionId: string): void {
+  const columnId = firstColumnOf(db, collectionId)!;
+  const { next } = db
+    .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM entries WHERE column_id = ?')
+    .get(columnId) as { next: number };
+  payload.entries
+    .filter((e) => e.column_id === payload.rootId)
+    .sort((a, b) => Number(a.position) - Number(b.position))
+    .forEach((e, idx) => {
+      e.column_id = columnId;
+      e.position = next + idx;
+    });
+  payload.columns = payload.columns.filter((c) => c.id !== payload.rootId);
+  payload.favoriteColumns = payload.favoriteColumns?.filter((f) => f.column_id !== payload.rootId);
+}
+
 function restoreFavorites(db: DatabaseSync, owner: Actor, payload: TrashPayload): void {
   // Older items store favorites on the rows themselves. They all belong to the first account.
   const marked = (rows: Row[]) => rows.filter((r) => r.is_favorite).map((r) => r.id as string);
@@ -277,7 +294,8 @@ function restoreFavorites(db: DatabaseSync, owner: Actor, payload: TrashPayload)
 
 /**
  * Restores a trashed item to its original place, falling back to the original board's
- * first column and then to Home when the original location no longer exists. People who deleted
+ * first column and then to Home when the original location no longer exists. If neither can have
+ * columns, a deleted column only gives back its entries. People who deleted
  * something from a shared board can undo that, but only into the board it came from.
  */
 export function restoreFromTrash(db: DatabaseSync, actor: Actor, trashId: string): RestoredItem {
@@ -333,16 +351,19 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
       : owner.rootBoardId;
   let boardId: string;
   if (item.kind === 'column') {
-    const originIsBoard = db
-      .prepare(`SELECT 1 AS hit FROM entries WHERE id = ? AND type = 'board'`)
-      .get(originBoardId);
-    boardId = originIsBoard ? originBoardId : owner.rootBoardId;
-    const column = payload.columns.find((c) => c.id === payload.rootId)!;
-    column.board_id = boardId;
-    db.prepare(
-      'UPDATE columns SET position = position + 1 WHERE board_id = ? AND position >= ?',
-    ).run(boardId, item.origin_position);
-    column.position = item.origin_position;
+    const isBoard = db.prepare(`SELECT 1 AS hit FROM entries WHERE id = ? AND type = 'board'`);
+    const target = [originBoardId, owner.rootBoardId].find((id) => isBoard.get(id));
+    boardId = target ?? originBoardId;
+    if (target) {
+      const column = payload.columns.find((c) => c.id === payload.rootId)!;
+      column.board_id = boardId;
+      db.prepare(
+        'UPDATE columns SET position = position + 1 WHERE board_id = ? AND position >= ?',
+      ).run(boardId, item.origin_position);
+      column.position = item.origin_position;
+    } else {
+      dissolveColumn(db, payload, boardId);
+    }
   } else {
     const originColumn = db
       .prepare('SELECT id FROM columns WHERE id = ? AND board_id = ?')

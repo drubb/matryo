@@ -1875,6 +1875,74 @@ async function runUploadAndBrowserTests() {
       await api('/api/trash', 'DELETE');
     });
 
+    await test('Home can be turned into a collection and back', async () => {
+      // With an account of its own, since the columns of Home are gone afterwards
+      const { path: invitePath } = await api('/api/admin/invites', 'POST', { note: 'Tiles' });
+      const joined = await fetch(`${srv.origin}/api/auth/invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({
+          token: invitePath.split('/').at(-1),
+          username: 'tiles',
+          password: PASS,
+        }),
+      });
+      const [name, value] = joined.headers.getSetCookie()[0].split(';')[0].split('=');
+      const context = await browser.createBrowserContext();
+      const tiles = await context.newPage();
+      tiles.setDefaultTimeout(10_000);
+      tiles.on('pageerror', (err) => pageErrors.push(err.message));
+      await tiles.setViewport({ width: 1280, height: 800 });
+      await tiles.setCookie({ name, value, url: srv.origin });
+      const own = async (url, method = 'GET', body = undefined) => {
+        const res = await fetch(`${srv.origin}${url}`, {
+          method,
+          headers: { ...headers, Cookie: `${name}=${value}` },
+          body: body && JSON.stringify(body),
+        });
+        assert.ok(res.ok, `${method} ${url}: ${res.status}`);
+        return res.json();
+      };
+      const { columns } = await own('/api/boards/root');
+      const add = (column, type, title) =>
+        own(`/api/columns/${column.id}/entries`, 'POST', { type, title });
+      const project = await add(columns[0], 'board', 'Project');
+      await add(columns[1], 'card', 'Note');
+
+      const convert = async (label) => {
+        await tiles.click('button[title="More actions"]');
+        await tiles.waitForSelector('[popover]:popover-open[style*="top"]');
+        await tiles.click(`button[title="${label}"]`);
+        await tiles.waitForSelector('dialog[open] button[type="submit"]');
+        await tiles.click('dialog[open] button[type="submit"]');
+        await tiles.waitForFunction(() => !document.querySelector('dialog[open]'));
+      };
+      const titles = (selector) =>
+        tiles.$$eval(`${selector} [id^="entry-"]`, (all) =>
+          all.map((el) => el.textContent.match(/Project|Note/)?.[0]),
+        );
+      await tiles.goto(srv.origin, { waitUntil: 'networkidle2' });
+      await convert('Convert board to collection');
+      await tiles.waitForSelector('[role="list"][aria-label="Home entries"]');
+      assert.deepEqual(await titles('[aria-label="Home entries"]'), ['Project', 'Note']);
+      assert.equal(await tiles.$('section[id^="col-"]'), null);
+
+      // The board stays in the sidebar and leads back to Home
+      await Promise.all([
+        tiles.waitForFunction((id) => location.pathname === `/boards/${id}`, {}, project.id),
+        tiles.click(`a[href="/boards/${project.id}"]`),
+      ]);
+      await Promise.all([
+        tiles.waitForFunction(() => location.pathname === '/'),
+        tiles.click('nav[aria-label="Breadcrumb"] a[href="/"]'),
+      ]);
+      await tiles.waitForSelector('[role="list"][aria-label="Home entries"]');
+      await convert('Convert collection to board');
+      await tiles.waitForSelector('section[id^="col-"]');
+      assert.deepEqual(await titles('section[id^="col-"]'), ['Project', 'Note']);
+      await context.close();
+    });
+
     await test('templates can be made available to everyone and taken back', async () => {
       const login = await fetch(`${srv.origin}/api/auth/login`, {
         method: 'POST',

@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 16;
+export const LATEST_SCHEMA_VERSION = 17;
 
 let singleton: DatabaseSync | null = null;
 
@@ -680,6 +680,59 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         PRAGMA user_version = 16;
       `);
     });
+  }
+
+  // Migration v17: Home can be a collection. SQLite cannot change the check for that, so the table
+  // is created again, together with its indexes and triggers.
+  if (getSchemaVersion(db) < 17) {
+    // Has no effect inside a transaction, so it is set around it.
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      withTransaction(db, () => {
+        const dependents = db
+          .prepare(
+            `SELECT sql FROM sqlite_master
+             WHERE tbl_name = 'entries' AND type IN ('index', 'trigger') AND sql IS NOT NULL`,
+          )
+          .all() as Array<{ sql: string }>;
+        const columns = `id, column_id, type, title, description, position, url, preview_image,
+          site_name, embed_url, due_date, archived_at, revision, created_at, updated_at, created_by,
+          votes_on, vote_limit, votes_stack`;
+        db.exec(`
+          CREATE TABLE entries_new (
+            id TEXT PRIMARY KEY,
+            column_id TEXT REFERENCES columns(id) ON DELETE CASCADE,
+            type TEXT NOT NULL CHECK (type IN ('card', 'board', 'link', 'collection')),
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            position INTEGER NOT NULL DEFAULT 0,
+            url TEXT,
+            preview_image TEXT,
+            site_name TEXT,
+            embed_url TEXT,
+            due_date TEXT,
+            archived_at TEXT,
+            revision INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            -- Not a foreign key. IDs of deleted accounts are never used again.
+            created_by INTEGER,
+            votes_on INTEGER NOT NULL DEFAULT 0,
+            vote_limit INTEGER,
+            votes_stack INTEGER NOT NULL DEFAULT 0,
+            -- Only a user's Home has no column around it
+            CHECK (column_id IS NOT NULL OR type IN ('board', 'collection'))
+          );
+          INSERT INTO entries_new (${columns}) SELECT ${columns} FROM entries ORDER BY rowid;
+          DROP TABLE entries;
+          ALTER TABLE entries_new RENAME TO entries;
+        `);
+        for (const { sql } of dependents) db.exec(sql);
+        db.exec('PRAGMA user_version = 17;');
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
   }
 
   withTransaction(db, () => {

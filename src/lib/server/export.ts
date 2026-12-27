@@ -459,7 +459,11 @@ export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
 
   // Integrity checks before modifying database
   const rootEntry = data.entries.find((e) => e.id === ROOT_BOARD_ID);
-  if (!rootEntry || rootEntry.type !== 'board' || rootEntry.column_id !== null) {
+  if (
+    !rootEntry ||
+    (rootEntry.type !== 'board' && rootEntry.type !== 'collection') ||
+    rootEntry.column_id !== null
+  ) {
     throw new DomainError(400, 'Invalid export file: missing valid root board');
   }
 
@@ -685,10 +689,11 @@ export function applyWorkspaceImport(
 
     const home = data.entries.find((e) => e.id === ROOT_BOARD_ID)!;
     db.prepare(
-      `UPDATE entries SET title = ?, description = ?, due_date = ?, revision = revision + 1,
+      `UPDATE entries SET type = ?, title = ?, description = ?, due_date = ?, revision = revision + 1,
          created_at = ?, updated_at = ?, votes_on = ?, vote_limit = ?, votes_stack = ?
        WHERE id = ?`,
     ).run(
+      home.type,
       home.title,
       renameUploadRefs(home.description, uploadNames),
       home.due_date ?? null,

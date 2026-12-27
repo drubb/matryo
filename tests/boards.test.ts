@@ -323,11 +323,6 @@ describe('nested kanban boards', () => {
     const card2 = createEntry(db, me, bDetail.columns[1].id, { type: 'card', title: 'Second' });
     const card3 = createEntry(db, me, bDetail.columns[2].id, { type: 'card', title: 'Third' });
 
-    // Root cannot be converted
-    expect(() => convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' })).toThrow(
-      DomainError,
-    );
-
     // Plain card cannot be converted
     expect(() => convertContainer(db, me, card1.id, { targetType: 'collection' })).toThrow(
       DomainError,
@@ -369,6 +364,31 @@ describe('nested kanban boards', () => {
     expect(backToBoard.columns[0].entries.map((e) => e.id)).toEqual([card1.id, card2.id, card3.id]);
     expect(backToBoard.columns[1].entries).toEqual([]);
     expect(backToBoard.columns[2].entries).toEqual([]);
+  });
+
+  it('converts Home to a collection and back', () => {
+    const { db, me } = openTestDb();
+    const columns = getBoardDetail(db, me, ROOT_BOARD_ID).columns;
+    const second = createEntry(db, me, columns[1].id, { type: 'card', title: 'Second' });
+    const board = createEntry(db, me, columns[0].id, { type: 'board', title: 'First' });
+
+    const home = convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' });
+    expect(home.board).toMatchObject({ id: ROOT_BOARD_ID, type: 'collection', title: 'Home' });
+    expect(home.columns.map((c) => c.entries.map((e) => e.id))).toEqual([[board.id, second.id]]);
+    expect(() => createColumn(db, me, ROOT_BOARD_ID, 'More')).toThrow(/do not have columns/);
+
+    const [tree] = getBoardTree(db, me);
+    expect(tree).toMatchObject({ id: ROOT_BOARD_ID, type: 'collection', columns: [] });
+    expect(tree.children.map((b) => [b.id, b.canManage])).toEqual([[board.id, true]]);
+
+    const template = createTemplateFromBoard(db, me, board.id, { name: 'Flow' });
+    const back = convertContainer(db, me, ROOT_BOARD_ID, {
+      targetType: 'board',
+      templateId: template.id,
+    });
+    expect(back.board.type).toBe('board');
+    expect(back.columns[0].entries.map((e) => e.id)).toEqual([board.id, second.id]);
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
   it('favorites boards, columns, collections, cards, and links', () => {
@@ -454,6 +474,54 @@ describe('nested kanban boards', () => {
     };
     expect(bRow.updated_at).toBe('2020-01-01 00:00:00');
     expect(cRow.updated_at).toBe('2020-01-01 00:00:00');
+  });
+
+  it('rebuilds the entries of older databases, so that Home can be a collection', () => {
+    const { db, me } = openTestDb();
+    const columnId = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
+    const card = createEntry(db, me, columnId, { type: 'card', title: 'Marmalade' });
+    const objects = () =>
+      db
+        .prepare(`SELECT type, name FROM sqlite_master WHERE tbl_name = 'entries' ORDER BY name`)
+        .all();
+    const before = { entries: db.prepare('SELECT * FROM entries').all(), objects: objects() };
+
+    // The table of v16 differs only in its check
+    const sqlOf = (where: string) =>
+      (
+        db
+          .prepare(`SELECT sql FROM sqlite_master WHERE tbl_name = 'entries' AND ${where}`)
+          .all() as Array<{ sql: string }>
+      ).map((row) => row.sql);
+    const [table] = sqlOf(`type = 'table'`);
+    const dependents = sqlOf(`type != 'table' AND sql IS NOT NULL`);
+    const oldTable = table
+      .replace('"entries"', 'entries_old')
+      .replace(`type IN ('board', 'collection'))`, `type = 'board')`);
+    expect(oldTable).toMatch(/CREATE TABLE entries_old[^]*type = 'board'\)/);
+    db.exec(`
+      PRAGMA foreign_keys = OFF;
+      ${oldTable};
+      INSERT INTO entries_old SELECT * FROM entries;
+      DROP TABLE entries;
+      ALTER TABLE entries_old RENAME TO entries;
+      ${dependents.join(';')};
+      PRAGMA foreign_keys = ON;
+      PRAGMA user_version = 16;`);
+    const toCollection = () =>
+      convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' });
+    expect(toCollection).toThrow(/CHECK constraint failed/);
+
+    migrateAndSeed(db);
+    expect({ entries: db.prepare('SELECT * FROM entries').all(), objects: objects() }).toEqual(
+      before,
+    );
+    expect(db.prepare('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+    expect(toCollection().board.type).toBe('collection');
+    updateEntry(db, me, card.id, { title: 'Clementine' });
+    expect(searchEntries(db, me, 'marmalade')).toEqual([]);
+    expect(searchEntries(db, me, 'clementine').map((e) => e.id)).toEqual([card.id]);
   });
 
   it('sets PRAGMA user_version and indexes entries via FTS5 triggers for search', () => {

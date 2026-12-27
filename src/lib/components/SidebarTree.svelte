@@ -300,7 +300,7 @@
             class="flex min-w-0 flex-1 items-center gap-2 py-0.5"
           >
             {#if node.id === 'root'}
-              <span class="inline-flex shrink-0" title="Home board">
+              <span class="inline-flex shrink-0" title="Home">
                 <Home class="h-3.5 w-3.5 opacity-80" />
               </span>
             {:else if node.type === 'collection'}

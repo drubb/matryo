@@ -22,7 +22,7 @@
   }
 
   function itemIcon(item: BreadcrumbItem) {
-    if (item.id === 'root') return { Icon: Home, name: 'Home board' };
+    if (item.id === 'root') return { Icon: Home, name: 'Home' };
     if (item.kind === 'column') return { Icon: Layers, name: 'Column' };
     if (item.kind === 'collection') return { Icon: LayoutGrid, name: 'Collection' };
     return { Icon: Columns3, name: 'Board' };

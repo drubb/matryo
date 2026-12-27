@@ -2,16 +2,18 @@
 
 ## What boards are made of
 
-Every account has a **Home**, the board at the top. Everything else is nested inside it.
+Every account has a **Home** at the top. Everything else is nested inside it. Home starts as a board, and you can turn it into a collection as well.
 
 | Item       | Purpose                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Board      | Columns next to each other, for work that moves through stages. It can be placed in any column of another board.                     |
-| Collection | A grid without columns, for things that have no workflow. You can turn a board into a collection and back at any time.               |
+| Collection | A grid without columns, for things that have no workflow. **More** above a board or collection turns one into the other.             |
 | Card       | A title and Markdown text with highlighted code, Mermaid diagrams, tables, checklists, and images that you paste or upload.          |
 | Link       | A bookmark that gets its title, description, and preview image from the page. YouTube and Vimeo videos can be played in the preview. |
 
 Matryo tells you when you save a link that already exists, and can remove tracking parameters such as `utm_source` from its address. Preview images and site icons are stored on your server.
+
+If a board becomes a collection, all entries stay, but its columns are gone. On the way back, you choose a template, and all entries go into its first column.
 
 ## Organizing
 
@@ -256,7 +258,7 @@ Under **Settings → Data & backup**, you can save your boards as a ZIP file, in
 
 ### From Trello or your browser
 
-**Settings → Data & backup → Import from Trello or bookmarks** adds content from other apps as a new board or collection in the first column of Home. Nothing else changes, and deleting the new board takes it all back.
+**Settings → Data & backup → Import from Trello or bookmarks** adds content from other apps as a new board or collection in the first column of Home, or at its end if Home is a collection. Nothing else changes, and deleting the new board takes it all back.
 
 - **Trello:** Open the menu of the board and choose **Print, export, and share → Export as JSON**. Every member of a board can do that.
 - **Bookmarks:** Export them in the bookmark manager of your browser. Chrome, Edge, Firefox, and Safari all save the same kind of HTML file.

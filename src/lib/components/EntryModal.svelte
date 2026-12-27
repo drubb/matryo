@@ -598,7 +598,7 @@
           {/if}
           <h1 id={headingId} class="text-base font-semibold text-[var(--text-primary)]">
             {isRoot
-              ? 'Edit Workspace Board'
+              ? 'Edit Home'
               : entry.type === 'collection'
                 ? 'Edit Collection'
                 : entry.type === 'board'

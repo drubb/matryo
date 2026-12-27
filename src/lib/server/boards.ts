@@ -1183,13 +1183,9 @@ export function convertContainer(
 ): BoardDetail {
   return withTransaction(db, () => {
     const entryId = requireEntry(db, actor, apiEntryId, 'editor', 'Board or collection not found');
-    const entry = db.prepare('SELECT type, column_id FROM entries WHERE id = ?').get(entryId) as {
+    const entry = db.prepare('SELECT type FROM entries WHERE id = ?').get(entryId) as {
       type: EntryType;
-      column_id: string | null;
     };
-    if (!entry.column_id) {
-      throw new DomainError(400, 'The root workspace board cannot be converted');
-    }
     if (!isContainerType(entry.type)) {
       throw new DomainError(400, 'Only boards and collections can be converted');
     }
