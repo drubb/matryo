@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 8;
+export const LATEST_SCHEMA_VERSION = 9;
 
 let singleton: DatabaseSync | null = null;
 
@@ -472,6 +472,48 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         ALTER TABLE api_tokens_new RENAME TO api_tokens;
         CREATE INDEX idx_api_tokens_user ON api_tokens(user_id);
         PRAGMA user_version = 8;
+      `);
+    });
+  }
+
+  // Migration v9: comments in the search index. FTS5 tables cannot get another column later.
+  if (getSchemaVersion(db) < 9) {
+    const commentsOf = (entryId: string) =>
+      `COALESCE((SELECT group_concat(body, char(10)) FROM comments WHERE entry_id = ${entryId}), '')`;
+    const syncComments = (event: string, entryId: string) => `
+      CREATE TRIGGER comments_fts_${event.slice(0, 6).toLowerCase()} AFTER ${event} ON comments BEGIN
+        UPDATE entries_fts SET comments = ${commentsOf(entryId)}
+          WHERE rowid = (SELECT docid FROM entry_search_docs WHERE entry_id = ${entryId});
+      END;`;
+    withTransaction(db, () => {
+      db.exec(`
+        DROP TRIGGER entries_fts_ai;
+        DROP TABLE entries_fts;
+        CREATE VIRTUAL TABLE entries_fts USING fts5(
+          title,
+          description,
+          url,
+          site_name,
+          comments,
+          tokenize = 'unicode61 remove_diacritics 2'
+        );
+        INSERT INTO entries_fts (rowid, title, description, url, site_name, comments)
+          SELECT d.docid, e.title, e.description, COALESCE(e.url, ''), COALESCE(e.site_name, ''),
+            ${commentsOf('e.id')}
+          FROM entries e JOIN entry_search_docs d ON d.entry_id = e.id;
+
+        -- The triggers for changed and deleted entries work as before
+        CREATE TRIGGER entries_fts_ai AFTER INSERT ON entries BEGIN
+          INSERT INTO entry_search_docs (entry_id) VALUES (new.id);
+          INSERT INTO entries_fts (rowid, title, description, url, site_name, comments)
+            SELECT docid, new.title, new.description, COALESCE(new.url, ''),
+              COALESCE(new.site_name, ''), ''
+            FROM entry_search_docs WHERE entry_id = new.id;
+        END;
+        ${syncComments('INSERT', 'new.entry_id')}
+        ${syncComments('UPDATE OF body', 'new.entry_id')}
+        ${syncComments('DELETE', 'old.entry_id')}
+        PRAGMA user_version = 9;
       `);
     });
   }

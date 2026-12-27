@@ -1,7 +1,5 @@
-import { getDueState } from './due-date.js';
+import { getDueState, type DueFilter } from './due-date.js';
 import type { EntrySummary } from './types.js';
-
-export type DueFilter = 'any' | 'overdue' | 'week' | 'none';
 
 export interface BoardFilterCriteria {
   text: string;

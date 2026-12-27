@@ -70,6 +70,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/export': { scope: 'own', tokens: READERS },
   'POST /api/import': { scope: 'own' },
   'GET /api/search': { scope: 'own', tokens: READERS },
+  'GET /api/search/labels': { scope: 'own', tokens: READERS },
   'GET /api/boards/tree': { scope: 'own', tokens: ANY_TOKEN },
   'GET /api/entries/find-link': { scope: 'own', tokens: ANY_TOKEN },
   'GET /api/users': { scope: 'own' },

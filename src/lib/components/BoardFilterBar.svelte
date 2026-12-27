@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { BoardFilter, DueFilter } from '#lib/board-filter.svelte.js';
+  import type { BoardFilter } from '#lib/board-filter.svelte.js';
+  import { DUE_FILTERS } from '#lib/due-date.js';
   import { personName } from '#lib/people.js';
   import type { Label, Person } from '#lib/types.js';
   import LabelChip from './LabelChip.svelte';
@@ -19,12 +20,6 @@
     totalCount: number;
   } = $props();
 
-  const DUE_OPTIONS: Array<{ value: DueFilter; label: string }> = [
-    { value: 'any', label: 'Any due date' },
-    { value: 'overdue', label: 'Overdue' },
-    { value: 'week', label: 'Due within 7 days' },
-    { value: 'none', label: 'No due date' },
-  ];
   const fieldClass =
     'rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]';
 </script>
@@ -42,7 +37,7 @@
     class="{fieldClass} w-44"
   />
   <select bind:value={filter.due} aria-label="Filter by due date" class={fieldClass}>
-    {#each DUE_OPTIONS as option (option.value)}
+    {#each DUE_FILTERS as option (option.value)}
       <option value={option.value}>{option.label}</option>
     {/each}
   </select>

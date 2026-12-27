@@ -1486,6 +1486,67 @@ async function runUploadAndBrowserTests() {
       await page.waitForSelector(`[aria-labelledby="work-undated"] a[href="/#entry-${card.id}"]`);
     });
 
+    await test('the search dialog finds comments and combines filters', async () => {
+      const { columns } = await api(`/api/boards/${subBoard.id}`);
+      const add = (title) =>
+        api(`/api/columns/${columns[0].id}/entries`, 'POST', { type: 'card', title });
+      const [commented, labeled] = [await add('Commented card'), await add('Labeled card')];
+      const comment = await api(`/api/entries/${commented.id}/comments`, 'POST', {
+        body: 'Mentions a zeppelin',
+      });
+      const label = await api('/api/labels', 'POST', { name: 'Airships', color: 'blue' });
+      await api(`/api/entries/${labeled.id}`, 'PATCH', {
+        labelIds: [label.id],
+        dueDate: '2020-01-31',
+      });
+
+      const shows = (...titles) =>
+        page.waitForFunction(
+          (expected) => {
+            const hits = [...document.querySelectorAll('dialog[open] ul[aria-label="Results"] a')];
+            return (
+              hits.length === expected.length &&
+              hits.every((el, i) => el.textContent.includes(expected[i]))
+            );
+          },
+          {},
+          titles,
+        );
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      // Carries over what is in the field of the sidebar
+      await page.type('aside input[type="search"]', 'zeppelin');
+      await page.click('aside button[aria-label="Search with filters"]');
+      await shows('Commented card');
+      const text = await page.$eval('dialog[open] ul[aria-label="Results"]', (el) => el.innerText);
+      assert.match(text, /Comment: Mentions a zeppelin/);
+
+      // Filters work without a term
+      await page.click('dialog[open] input[type="search"]', { count: 3 });
+      await page.keyboard.press('Backspace');
+      await page.click('dialog[open] button[title="Filter by label Airships"]');
+      await shows('Labeled card');
+      await page.select('dialog[open] select[aria-label="Due date"]', 'none');
+      await page.waitForFunction(() =>
+        document.querySelector('dialog[open] [role="status"]').textContent.includes('Nothing'),
+      );
+      await page.select('dialog[open] select[aria-label="Due date"]', 'overdue');
+      await shows('Labeled card');
+
+      // Down to the first result and back, then open it
+      await page.focus('dialog[open] input[type="search"]');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector(`#entry-${labeled.id}`);
+      assert.equal(await page.$('dialog[open]'), null);
+      assert.equal(new URL(page.url()).pathname, `/boards/${subBoard.id}`);
+      await collectCsp();
+      await api(`/api/entries/${commented.id}/comments/${comment.id}`, 'DELETE');
+      assert.deepEqual((await api('/api/search?q=zeppelin')).results, []);
+      await api(`/api/labels/${label.id}`, 'DELETE');
+    });
+
     await test('My work follows the time zone of the browser and changes made elsewhere', async () => {
       const { columns } = await api(`/api/boards/${subBoard.id}`);
       const card = await api(`/api/columns/${columns[0].id}/entries`, 'POST', {

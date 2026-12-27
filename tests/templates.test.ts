@@ -117,7 +117,13 @@ describe('schema v7', () => {
     try {
       const file = path.join(dir, 'matryo.db');
       const old = openTestDb(file).db;
-      old.exec('ALTER TABLE templates DROP COLUMN is_shared; PRAGMA user_version = 6;');
+      old.exec(`
+        ALTER TABLE templates DROP COLUMN is_shared;
+        DROP TRIGGER comments_fts_insert;
+        DROP TRIGGER comments_fts_update;
+        DROP TRIGGER comments_fts_delete;
+        PRAGMA user_version = 6;
+      `);
       old.close();
       const migrated = openDatabase(file);
       expect(migrated.prepare('PRAGMA user_version').get()).toEqual({

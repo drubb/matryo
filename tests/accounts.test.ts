@@ -15,13 +15,8 @@ import {
   startLoginAttempt,
   updateUserAccount,
 } from '../src/lib/server/auth.js';
-import {
-  createEntry,
-  getBoardDetail,
-  getEntry,
-  listFavorites,
-  searchEntries,
-} from '../src/lib/server/boards.js';
+import { createEntry, getBoardDetail, getEntry, listFavorites } from '../src/lib/server/boards.js';
+import { searchEntries } from '../src/lib/server/search.js';
 import { LATEST_SCHEMA_VERSION, openDatabase } from '../src/lib/server/db.js';
 import { listLabels } from '../src/lib/server/labels.js';
 import {

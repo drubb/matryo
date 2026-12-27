@@ -343,14 +343,29 @@ export interface CascadeStats {
   boards: number;
 }
 
+/** Narrows a search down. Entries have to match all filters, but only one of the labels. */
+export interface SearchFilters {
+  type?: EntryType;
+  /** Names of labels. */
+  labels?: string[];
+  /** Calendar dates as YYYY-MM-DD, both included. */
+  dueFrom?: string;
+  dueTo?: string;
+  /** Only entries without a due date. */
+  due?: 'none';
+}
+
 export interface SearchResult {
   id: string;
   type: EntryType;
   title: string;
   snippet: string;
+  /** Whether the snippet is from a comment. */
+  isComment: boolean;
   boardId: string;
   url?: string | null;
   location: string;
+  dueDate: string | null;
   archived: boolean;
 }
 
@@ -530,6 +545,16 @@ export function isValidDueDate(val: string): boolean {
 }
 
 export const dueDateSchema = z.string().refine(isValidDueDate, 'Enter a valid due date');
+
+export const searchSchema = z.object({
+  q: z.string().default(''),
+  type: z.enum(['card', 'board', 'link', 'collection']).optional(),
+  labels: z.array(z.string().trim().min(1)).max(50).optional(),
+  due: z.literal('none').optional(),
+  dueFrom: dueDateSchema.optional(),
+  dueTo: dueDateSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
 
 const labelNameSchema = z.string().trim().min(1, 'Label name is required').max(40);
 

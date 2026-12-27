@@ -9,12 +9,36 @@ export function toIsoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** The last day that counts as soon. */
+function soonLimit(now: Date): string {
+  return toIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + SOON_DAYS));
+}
+
 export function getDueState(dueDate: string, now = new Date()): DueState {
   const today = toIsoDate(now);
   if (dueDate < today) return 'overdue';
   if (dueDate === today) return 'today';
-  const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + SOON_DAYS);
-  return dueDate <= toIsoDate(limit) ? 'soon' : 'later';
+  return dueDate <= soonLimit(now) ? 'soon' : 'later';
+}
+
+export type DueFilter = 'any' | 'overdue' | 'week' | 'none';
+
+export const DUE_FILTERS: Array<{ value: DueFilter; label: string }> = [
+  { value: 'any', label: 'Any due date' },
+  { value: 'overdue', label: 'Overdue' },
+  { value: 'week', label: 'Due within 7 days' },
+  { value: 'none', label: 'No due date' },
+];
+
+/** Turns a filter into calendar dates for the server, which does not know the local time zone. */
+export function dueFilterRange(
+  filter: DueFilter,
+  now = new Date(),
+): { due?: 'none'; dueTo?: string } {
+  if (filter === 'none') return { due: 'none' };
+  if (filter === 'week') return { dueTo: soonLimit(now) };
+  if (filter === 'any') return {};
+  return { dueTo: toIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) };
 }
 
 export function formatDueDate(dueDate: string, now = new Date()): string {

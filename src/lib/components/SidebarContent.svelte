@@ -4,6 +4,7 @@
     LayoutTemplate,
     Search,
     Settings,
+    SlidersHorizontal,
     Star,
     Tag,
     Trash2,
@@ -16,7 +17,7 @@
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import SidebarTree from './SidebarTree.svelte';
 
-  export type SidebarPanel = 'labels' | 'templates' | 'trash' | 'users' | 'settings';
+  export type SidebarPanel = 'search' | 'labels' | 'templates' | 'trash' | 'users' | 'settings';
 
   let {
     query = $bindable(),
@@ -83,8 +84,8 @@
   }
 </script>
 
-<div class="border-b border-[var(--border)] px-3 py-2.5">
-  <div class="relative">
+<div class="flex items-center gap-1.5 border-b border-[var(--border)] px-3 py-2.5">
+  <div class="relative min-w-0 flex-1">
     <Search
       class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
     />
@@ -114,6 +115,18 @@
       </button>
     {/if}
   </div>
+  <button
+    type="button"
+    onclick={() => {
+      onNavigate();
+      onOpenPanel('search');
+    }}
+    aria-label="Search with filters"
+    title="Search with filters"
+    class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+  >
+    <SlidersHorizontal class="h-4 w-4" aria-hidden="true" />
+  </button>
 </div>
 
 <div class="kanban-scroll flex-1 overflow-y-auto p-3">
@@ -198,7 +211,7 @@
                 </div>
                 {#if hit.snippet}
                   <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-secondary)]">
-                    {hit.snippet}
+                    {hit.isComment ? 'Comment: ' : ''}{hit.snippet}
                   </p>
                 {/if}
                 <p class="mt-0.5 truncate pl-5 text-xs text-[var(--text-muted)]">

@@ -418,6 +418,7 @@ async function main() {
       // 3b. Dialogs opened from the sidebar and the board header
       for (const [name, title] of [
         ['settings modal', 'Open settings'],
+        ['search', 'Search with filters'],
         ['labels modal', 'Manage labels'],
         ['templates modal', 'Manage board templates'],
         ['save template modal', 'Save board as template'],
@@ -429,6 +430,12 @@ async function main() {
         await page.waitForSelector('dialog[open]');
         await new Promise((r) => setTimeout(r, 200));
         totalViolations += await runAuditOnPage(page, pourBundle, `/ ${name} (${theme})`);
+        if (name === 'search') {
+          await page.click('dialog[open] button[title="Filter by label Label blue"]');
+          await page.waitForSelector('dialog[open] ul[aria-label="Results"] a');
+          await page.focus('dialog[open] ul[aria-label="Results"] a');
+          totalViolations += await runAuditOnPage(page, pourBundle, `/ search results (${theme})`);
+        }
         if (name === 'users modal') {
           await page.click('button[aria-label="Delete guest"]');
           totalViolations += await runAuditOnPage(page, pourBundle, `/ delete account (${theme})`);

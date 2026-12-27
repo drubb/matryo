@@ -1,18 +1,21 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
-import { searchEntries } from '#lib/server/boards.js';
+import { DomainError } from '#lib/server/errors.js';
 import { handleError, requireUser } from '#lib/server/http.js';
+import { searchEntries } from '#lib/server/search.js';
+import { searchSchema } from '#lib/types.js';
 
 export const GET: RequestHandler = ({ url, locals }) => {
   try {
     const user = requireUser(locals);
-    const q = (url.searchParams.get('q') ?? '').trim();
-    if (!q) {
-      return json({ results: [] });
+    const labels = url.searchParams.getAll('label');
+    const input = searchSchema.safeParse({ ...Object.fromEntries(url.searchParams), labels });
+    if (!input.success) {
+      throw new DomainError(400, input.error.issues[0]?.message ?? 'Validation failed');
     }
-    const db = getDb();
-    return json({ results: searchEntries(db, user, q, 30) });
+    const { q, limit, ...filters } = input.data;
+    return json({ results: searchEntries(getDb(), user, q, filters, limit) });
   } catch (err) {
     return handleError(err);
   }

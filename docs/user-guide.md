@@ -17,10 +17,18 @@ Matryo tells you when you save a link that already exists, and can remove tracki
 
 - Tag entries with colored labels, set a due date, and tick tasks directly in the preview. Cards show overdue dates and the progress of their tasks.
 - Assign entries to yourself to find them under **My work**, also without a due date. On shared boards, you can [assign other people](#working-together) as well.
-- Filter a board by text, label, due date, or assigned person. The search field in the sidebar filters the tree and finds boards, cards, and links by their title and text.
+- Filter a board by text, label, due date, or assigned person.
 - Mark boards, collections, columns, cards, or links as favorites to reach them from the sidebar.
 - Archive finished entries to clear a board without losing them.
 - Deleted entries, columns, and boards stay in the trash for 30 days. You can undo a deletion right away from the notification.
+
+## Search
+
+The search field in the sidebar filters the tree and finds entries on all boards you can see, by title, text, address, and comments. The button next to it opens a dialog with more room and with filters for type, label, and due date. Filters also work without a search term, for example to list everything with a certain label.
+
+Labels are matched by name. If several people use a label called "Urgent", you find the entries of all of them on the boards you share. Archived entries are found as well and marked as such, entries in the trash are not.
+
+## Comments
 
 You can write comments on cards and links, on private boards as well, for example to keep dated notes. If you share the board later, everyone with access can read them.
 

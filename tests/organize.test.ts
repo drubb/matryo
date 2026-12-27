@@ -13,9 +13,9 @@ import {
   getEntry,
   listArchivedEntries,
   listFavorites,
-  searchEntries,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import { searchEntries } from '../src/lib/server/search.js';
 import { backupBeforeImport } from '../src/lib/server/db.js';
 import { ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.js';
 import { openTestDb } from './helpers.js';

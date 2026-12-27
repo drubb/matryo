@@ -10,10 +10,10 @@ import {
   getBoardTree,
   getEntry,
   listFavorites,
-  searchEntries,
   updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import { searchEntries } from '../src/lib/server/search.js';
 import { importWorkspace, exportWorkspace } from '../src/lib/server/export.js';
 import { createLabel, listLabels } from '../src/lib/server/labels.js';
 import {

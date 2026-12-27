@@ -14,10 +14,10 @@ import {
   getColumnCascadeStats,
   getEntryCascadeStats,
   listFavorites,
-  searchEntries,
   updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import { searchEntries } from '../src/lib/server/search.js';
 import { exportWorkspace, importWorkspace } from '../src/lib/server/export.js';
 import { filterBoardTree } from '../src/lib/sidebar-filter.js';
 import {

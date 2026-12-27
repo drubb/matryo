@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Label, LabelColor } from '#lib/types.js';
-import { VISIBLE_BOARDS, visibleBoardsParams, type Actor } from './access.js';
+import { VISIBLE_BOARDS, VISIBLE_ENTRY, visibleBoardsParams, type Actor } from './access.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyOwnBoards } from './events.js';
@@ -43,6 +43,32 @@ export function listLabels(db: DatabaseSync, actor: Actor): Label[] {
 }
 
 /**
+ * Lists the labels on everything the user can see, for the filter of the search. Labels with the
+ * same name count as one, and the user's own ones decide about the color.
+ */
+export function listUsedLabels(
+  db: DatabaseSync,
+  actor: Actor,
+): Array<Pick<Label, 'name' | 'color'>> {
+  const rows = db
+    .prepare(
+      `${VISIBLE_BOARDS}
+       SELECT l.name, l.color, MIN(l.user_id != ?) AS is_foreign
+       FROM labels l
+       JOIN entry_labels el ON el.label_id = l.id
+       JOIN entries e ON e.id = el.entry_id
+       LEFT JOIN columns c ON c.id = e.column_id
+       WHERE ${VISIBLE_ENTRY}
+       GROUP BY l.name COLLATE NOCASE
+       ORDER BY l.name COLLATE NOCASE`,
+    )
+    .all(...visibleBoardsParams(actor), actor.id) as unknown as Array<
+    Pick<Label, 'name' | 'color'>
+  >;
+  return rows.map(({ name, color }) => ({ name, color }));
+}
+
+/**
  * Lists another user's labels as far as they are used on boards the reader can see. The names of
  * all their other labels stay private.
  */
@@ -55,8 +81,7 @@ export function listSharedLabels(db: DatabaseSync, actor: Actor, ownerId: number
        JOIN entry_labels el ON el.label_id = l.id
        JOIN entries e ON e.id = el.entry_id
        LEFT JOIN columns c ON c.id = e.column_id
-       WHERE l.user_id = ? AND (e.id IN (SELECT id FROM visible_boards)
-         OR c.board_id IN (SELECT id FROM visible_boards))
+       WHERE l.user_id = ? AND ${VISIBLE_ENTRY}
        GROUP BY l.id
        ORDER BY l.name COLLATE NOCASE ASC`,
     )

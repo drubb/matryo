@@ -28,6 +28,7 @@
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import LabelsModal from '#lib/components/LabelsModal.svelte';
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
+  import SearchModal from '#lib/components/SearchModal.svelte';
   import SettingsModal from '#lib/components/SettingsModal.svelte';
   import SidebarContent, { type SidebarPanel } from '#lib/components/SidebarContent.svelte';
   import TemplatesModal from '#lib/components/TemplatesModal.svelte';
@@ -387,6 +388,12 @@
     Dragging “{drag.active.title}” · Arrow keys to move · Enter/Space to drop · Esc to cancel
   </div>
 {/if}
+
+<SearchModal
+  open={openPanel === 'search'}
+  initialQuery={searchQuery}
+  onClose={() => (openPanel = null)}
+/>
 
 <LabelsModal
   open={openPanel === 'labels'}
