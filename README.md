@@ -41,7 +41,8 @@ docker run -d \
 - Live updates, assigned people, and an activity log on shared boards
 - Installable as an app on phones and computers, and in the share menu of Android
 - Light and dark theme, three font sizes, and three card layouts
-- JSON export and import, including images
+- Files of any type on cards and links
+- Export and import as a ZIP file, including images and files
 - Import of Trello boards and browser bookmarks
 - Scheduled backups
 - API tokens for scripts and the browser extension, each with its own scope and expiry date

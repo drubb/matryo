@@ -5,6 +5,7 @@ import { personName } from '#lib/people.js';
 import { audienceOf, canAccess, toApiId, type Actor } from './access.js';
 import { logActivity } from './activity.js';
 import { restoreAssignee } from './assignees.js';
+import { restoreAttachments } from './attachments.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
@@ -34,6 +35,8 @@ interface TrashPayload {
   /** Absent in items from before schema v11, like the people who could see the item. */
   versions?: Row[];
   audience?: number[];
+  /** Absent in items from before schema v12. */
+  attachments?: Row[];
 }
 
 interface RawTrashRow {
@@ -117,6 +120,12 @@ function collectSubtree(
       `${subtree} SELECT v.* FROM entry_versions v JOIN subtree s ON s.id = v.entry_id ORDER BY v.id`,
     )
     .all(id) as Row[];
+  const attachments = db
+    .prepare(
+      `${subtree} SELECT a.* FROM attachments a JOIN subtree s ON s.id = a.entry_id
+       WHERE a.deleted_at IS NULL ORDER BY a.rowid`,
+    )
+    .all(id) as Row[];
   return {
     rootId: id,
     entries,
@@ -129,6 +138,7 @@ function collectSubtree(
     assignees,
     comments,
     versions,
+    attachments,
     audience: audienceOf(db, boardId),
   };
 }
@@ -372,6 +382,8 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
       c.updated_at,
     );
   }
+
+  restoreAttachments(db, payload.attachments ?? []);
 
   // The board may have been shared with more people in the meantime.
   const audience = new Set(payload.audience);

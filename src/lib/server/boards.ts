@@ -68,6 +68,7 @@ interface RawEntryRow {
   label_ids?: string | null;
   assignees_json: string;
   comment_count: number;
+  attachment_count: number;
   created_at: string;
   updated_at: string;
   card_count?: number;
@@ -103,6 +104,7 @@ function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
     labelIds: row.label_ids ? row.label_ids.split(',') : [],
     assignees: JSON.parse(row.assignees_json) as Person[],
     commentCount: Number(row.comment_count),
+    attachmentCount: Number(row.attachment_count),
     revision: Number(row.revision),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -134,6 +136,8 @@ const ENTRY_SELECT = `SELECT
      ORDER BY u.username_key)
    FROM entry_assignees a JOIN users u ON u.id = a.user_id WHERE a.entry_id = e.id) AS assignees_json,
   (SELECT COUNT(*) FROM comments co WHERE co.entry_id = e.id) AS comment_count,
+  (SELECT COUNT(*) FROM attachments at
+   WHERE at.entry_id = e.id AND at.deleted_at IS NULL) AS attachment_count,
   (SELECT COUNT(*) FROM entries child JOIN columns cc ON cc.id = child.column_id
    WHERE cc.board_id = e.id AND child.archived_at IS NULL
      AND child.type IN ('card', 'link')) AS card_count,

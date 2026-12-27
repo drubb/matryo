@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ExternalLink } from '@lucide/svelte';
-  import type { EntrySummary, Label } from '#lib/types.js';
+  import type { EntryCounts, EntrySummary, Label } from '#lib/types.js';
+  import AttachmentList from './AttachmentList.svelte';
   import CommentList from './CommentList.svelte';
   import EntryMeta from './EntryMeta.svelte';
   import EntryTypeIcon from './EntryTypeIcon.svelte';
@@ -11,12 +12,12 @@
   let {
     entry,
     labels,
-    onCommentCountChanged,
+    onCountsChanged,
     onClose,
   }: {
     entry: EntrySummary | null;
     labels: Label[];
-    onCommentCountChanged: (entryId: string, count: number) => void;
+    onCountsChanged: (entryId: string, counts: EntryCounts) => void;
     onClose: () => void;
   } = $props();
 </script>
@@ -49,10 +50,15 @@
           {entry.description}
         </p>
       {/if}
+      <AttachmentList
+        entryId={entry.id}
+        canWrite={false}
+        onCountChanged={(attachmentCount) => onCountsChanged(entry.id, { attachmentCount })}
+      />
       <CommentList
         entryId={entry.id}
         canWrite={false}
-        onCountChanged={(count) => onCommentCountChanged(entry.id, count)}
+        onCountChanged={(commentCount) => onCountsChanged(entry.id, { commentCount })}
       />
     </div>
   {/if}

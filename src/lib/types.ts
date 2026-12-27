@@ -83,6 +83,7 @@ export interface EntrySummary {
   /** People who take care of this entry. */
   assignees: Person[];
   commentCount: number;
+  attachmentCount: number;
   /** Increases with every content change; used to detect conflicting edits. */
   revision: number;
   createdAt: string;
@@ -94,6 +95,9 @@ export interface EntrySummary {
   /** Set on board pages, where `description` is shortened. Load the entry before editing it. */
   summary?: MarkdownSummary | null;
 }
+
+/** Numbers on a card that change without a change of the entry itself. */
+export type EntryCounts = Partial<Pick<EntrySummary, 'commentCount' | 'attachmentCount'>>;
 
 export interface MarkdownSummary {
   plainSnippet: string;
@@ -110,6 +114,15 @@ export interface Label {
   name: string;
   color: LabelColor;
   usageCount: number;
+}
+
+/** A file attached to a card or link. */
+export interface Attachment {
+  id: string;
+  name: string;
+  /** In bytes. */
+  size: number;
+  createdAt: string;
 }
 
 export interface EntryComment {
@@ -129,6 +142,8 @@ export type ActivityKind =
   | 'edited'
   | 'assigned'
   | 'commented'
+  | 'attached'
+  | 'detached'
   | 'moved'
   | 'moved_in'
   | 'moved_out'
@@ -203,8 +218,8 @@ export interface LiveEvent {
   sidebar: boolean;
   /** The user may no longer see the board that is open. */
   lostAccess: boolean;
-  /** Entries with new, changed, or deleted comments. */
-  comments: string[];
+  /** Entries whose comments or attached files have changed. */
+  details: string[];
 }
 
 export interface TrashItem {
@@ -309,6 +324,7 @@ export interface WorkItem {
   labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
   assignees: Person[];
   commentCount: number;
+  attachmentCount: number;
   /** Whether other people can see the entry. */
   isShared: boolean;
   /** Whether it is assigned to the user. */

@@ -95,7 +95,7 @@ export function addComment(
       body,
     );
     logActivity(db, actor, entry.board_id, 'commented', { id: entryId, ...entry });
-    notifyEntry(db, entryId, { comments: true, sidebar: false });
+    notifyEntry(db, entryId, { details: true, sidebar: false });
     return readComment(db, actor, entryId, id);
   });
 }
@@ -116,7 +116,7 @@ export function updateComment(
       body,
       commentId,
     );
-    notifyEntry(db, entryId, { comments: true, sidebar: false });
+    notifyEntry(db, entryId, { details: true, sidebar: false });
     return readComment(db, actor, entryId, commentId);
   });
 }
@@ -136,6 +136,6 @@ export function deleteComment(
       );
     }
     db.prepare('DELETE FROM comments WHERE id = ?').run(commentId);
-    notifyEntry(db, entryId, { comments: true, sidebar: false });
+    notifyEntry(db, entryId, { details: true, sidebar: false });
   });
 }

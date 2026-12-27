@@ -26,7 +26,13 @@ const PUBLIC_API_PATHS = new Set([
 const CALENDAR_ROUTE = '/api/calendar/[token].ics';
 const PUBLIC_PAGES = /^\/(?:login|favicon\.svg|(?:invite|reset)\/[^/]+)$/;
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const LARGE_BODY_PATHS = new Set(['/api/uploads', '/api/import', '/api/import/content']);
+/** These check the size of what they receive themselves. */
+const LARGE_BODY_ROUTES = new Set<string | null>([
+  '/api/uploads',
+  '/api/import',
+  '/api/import/content',
+  '/api/entries/[id]/attachments',
+]);
 const DEFAULT_MAX_API_BODY_BYTES = 1024 * 1024; // 1 MB cap for standard API endpoints
 
 if (process.env.NODE_ENV === 'production' && !process.env.ORIGIN?.trim()) {
@@ -101,7 +107,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         json({ error: 'Forbidden cross-origin request' }, { status: 403 }),
       );
     }
-    if (!LARGE_BODY_PATHS.has(pathname)) {
+    if (!LARGE_BODY_ROUTES.has(event.route.id)) {
       const rawLen = event.request.headers.get('content-length');
       if (rawLen) {
         const contentLength = Number(rawLen);

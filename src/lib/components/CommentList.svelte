@@ -52,7 +52,7 @@
   $effect(() => {
     const url = path;
     void load(url);
-    return liveUpdates.onComments(entryId, () => void load(url));
+    return liveUpdates.onDetails(entryId, () => void load(url));
   });
 
   /** The buttons that had the focus are gone when editing or a question ends. */

@@ -23,6 +23,7 @@ interface RawWorkRow {
   labels_json: string;
   assignees_json: string;
   comment_count: number;
+  attachment_count: number;
 }
 
 /**
@@ -46,7 +47,9 @@ export function listWork(db: DatabaseSync, actor: Actor): WorkItem[] {
             ORDER BY u.username_key)
           FROM entry_assignees a JOIN users u ON u.id = a.user_id
           WHERE a.entry_id = e.id) AS assignees_json,
-         (SELECT COUNT(*) FROM comments co WHERE co.entry_id = e.id) AS comment_count
+         (SELECT COUNT(*) FROM comments co WHERE co.entry_id = e.id) AS comment_count,
+         (SELECT COUNT(*) FROM attachments at
+          WHERE at.entry_id = e.id AND at.deleted_at IS NULL) AS attachment_count
        FROM entries e
        LEFT JOIN columns c ON c.id = e.column_id
        LEFT JOIN entry_assignees mine ON mine.entry_id = e.id AND mine.user_id = ?
@@ -79,6 +82,7 @@ export function listWork(db: DatabaseSync, actor: Actor): WorkItem[] {
       labels: JSON.parse(row.labels_json) as WorkItem['labels'],
       assignees: JSON.parse(row.assignees_json) as Person[],
       commentCount: Number(row.comment_count),
+      attachmentCount: Number(row.attachment_count),
       isShared: shared(isContainer ? row.id : row.board_id!),
       isAssigned: Boolean(row.is_assigned),
     });

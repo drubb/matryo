@@ -981,6 +981,101 @@ async function runUploadAndBrowserTests() {
       );
     });
 
+    await test('files can be attached, downloaded, removed, and exported', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'With files',
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('button[aria-label="Edit card With files"]');
+      const input = 'dialog[open] input[data-attachment-input]';
+      await page.waitForSelector(input);
+      const html = '<script>alert(1)</script>';
+      await page.$eval(
+        input,
+        (el, html) => {
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([html], 'Bericht ä.html', { type: 'text/html' }));
+          transfer.items.add(new File([new Uint8Array(3 * 1024 * 1024)], 'large.bin'));
+          transfer.items.add(new File([], 'empty.txt'));
+          el.files = transfer.files;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+        html,
+      );
+      await page.waitForSelector('dialog[open] a[download="large.bin"]');
+      await page.waitForFunction(() =>
+        document
+          .querySelector('dialog[open] [role="alert"]')
+          ?.textContent.includes('“empty.txt” is empty'),
+      );
+      // Dropping works anywhere in the dialog
+      await page.$eval('dialog[open] #entry-title', (el) => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File(['x'], 'dropped.txt'));
+        el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+      });
+      await page.waitForSelector('dialog[open] a[download="dropped.txt"]');
+
+      const { attachments } = await api(`/api/entries/${card.id}/attachments`);
+      assert.deepEqual(
+        attachments.map((a) => [a.name, a.size]),
+        [
+          ['Bericht ä.html', html.length],
+          ['large.bin', 3 * 1024 * 1024],
+          ['dropped.txt', 1],
+        ],
+      );
+      const href = `${srv.origin}/api/attachments/${attachments[0].id}`;
+      const file = await fetch(href, { headers });
+      assert.equal(await file.text(), html);
+      assert.equal(file.headers.get('content-type'), 'application/octet-stream');
+      assert.equal(
+        file.headers.get('content-disposition'),
+        `attachment; filename="Bericht _.html"; filename*=UTF-8''Bericht%20%C3%A4.html`,
+      );
+      assert.match(file.headers.get('content-security-policy'), /sandbox/);
+      assert.equal((await fetch(href)).status, 401);
+
+      await page.click('dialog[open] button[aria-label="Remove dropped.txt"]');
+      await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Undo');
+      assert.equal((await api(`/api/entries/${card.id}`)).attachmentCount, 2);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('dialog[open] a[download="dropped.txt"]');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(
+        (id) => document.getElementById(`entry-${id}`)?.textContent?.includes('3 files'),
+        {},
+        card.id,
+      );
+
+      // Everything comes back from an export
+      const zip = await fetch(`${srv.origin}/api/export?format=zip`, { headers });
+      assert.equal(zip.headers.get('content-type'), 'application/zip');
+      const body = await zip.arrayBuffer();
+      await api(`/api/attachments/${attachments[1].id}`, 'DELETE');
+      const imported = await fetch(`${srv.origin}/api/import`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/zip' },
+        body,
+      });
+      assert.equal(imported.status, 200, await imported.clone().text());
+      assert.equal((await imported.json()).importedFiles, 3);
+      const after = await api(`/api/entries/${card.id}/attachments`);
+      assert.equal(after.attachments.length, 3);
+      const again = await fetch(`${srv.origin}/api/attachments/${after.attachments[0].id}`, {
+        headers,
+      });
+      assert.equal(await again.text(), html);
+      const parts = fs.readdirSync(path.join(tmpDir, 'uploads', 'files'));
+      assert.deepEqual(
+        parts.filter((name) => name.endsWith('.part')),
+        [],
+      );
+      await api(`/api/entries/${card.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
+    });
+
     await test('an earlier version of a card can be compared and used again', async () => {
       const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
         type: 'card',

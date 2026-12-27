@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 11;
+export const LATEST_SCHEMA_VERSION = 12;
 
 let singleton: DatabaseSync | null = null;
 
@@ -562,6 +562,27 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         CREATE INDEX idx_entry_versions_entry ON entry_versions(entry_id, id);
         CREATE INDEX idx_entry_versions_user ON entry_versions(user_id);
         PRAGMA user_version = 11;
+      `);
+    });
+  }
+
+  // Migration v12: files attached to cards and links
+  if (getSchemaVersion(db) < 12) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE attachments (
+          id TEXT PRIMARY KEY,
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          -- Name in uploads/files/. Copies of an entry share the file.
+          file TEXT NOT NULL,
+          name TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          -- Removed files can be put back for a while
+          deleted_at TEXT
+        );
+        CREATE INDEX idx_attachments_entry ON attachments(entry_id);
+        PRAGMA user_version = 12;
       `);
     });
   }

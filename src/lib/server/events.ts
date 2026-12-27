@@ -34,7 +34,7 @@ interface Change {
   /** Boards to announce per user. Collected before and after a change to reach both sides. */
   boards: Map<number, Set<string>>;
   sidebar: boolean;
-  comments: Set<string>;
+  details: Set<string>;
 }
 
 const MAX_STREAMS_PER_USER = 50;
@@ -58,13 +58,13 @@ export function liveVersion(userId: number): string {
   return `${bootId}-${counters.get(userId) ?? 0}`;
 }
 
-function enqueue(boards: Change['boards'], sidebar: boolean, comments: string[] = []): void {
+function enqueue(boards: Change['boards'], sidebar: boolean, details: string[] = []): void {
   // Changes happen inside synchronous transactions, which are committed when a microtask runs.
   if (queue.length === 0) queueMicrotask(deliver);
   const source = sources.getStore() ?? null;
   let change = queue.find((c) => c.source === source);
   if (!change) {
-    change = { source, boards: new Map(), sidebar: false, comments: new Set() };
+    change = { source, boards: new Map(), sidebar: false, details: new Set() };
     queue.push(change);
   }
   for (const [userId, ids] of boards) {
@@ -73,7 +73,7 @@ function enqueue(boards: Change['boards'], sidebar: boolean, comments: string[] 
     change.boards.set(userId, known);
   }
   change.sidebar ||= sidebar;
-  for (const id of comments) change.comments.add(id);
+  for (const id of details) change.details.add(id);
 }
 
 function deliver(): void {
@@ -98,9 +98,7 @@ function deliver(): void {
             boards: visible.map((id) => toApiId(sub.actor, id)),
             sidebar: change.sidebar || lostAccess,
             lostAccess,
-            comments: [...change.comments].filter((id) =>
-              canAccess(sub.db, sub.actor, id, 'viewer'),
-            ),
+            details: [...change.details].filter((id) => canAccess(sub.db, sub.actor, id, 'viewer')),
           },
           liveVersion(sub.actor.id),
         );
@@ -137,7 +135,8 @@ export function notifyEntry(
     inside?: boolean;
     /** Whether the sidebar shows the change. By default, that depends on the entry. */
     sidebar?: boolean;
-    comments?: boolean;
+    /** Whether comments or attached files have changed. */
+    details?: boolean;
   } = {},
 ): void {
   const chain = db
@@ -169,7 +168,7 @@ export function notifyEntry(
   }
   const [entry] = chain;
   const sidebar = options.sidebar ?? Boolean(entry.is_board || entry.is_favorite);
-  enqueue(boards, sidebar, options.comments ? [entryId] : []);
+  enqueue(boards, sidebar, options.details ? [entryId] : []);
 }
 
 /** Announces a change that can affect all boards of a user, to them and to everyone they share with. */
@@ -259,7 +258,7 @@ export function openEventStream(
       const version = liveVersion(actor.id);
       write(`retry: 3000\nid: ${version}\n: connected\n\n`);
       if (options.since && options.since !== version) {
-        send({ boards: [], sidebar: true, lostAccess: true, comments: [] }, version);
+        send({ boards: [], sidebar: true, lostAccess: true, details: [] }, version);
       }
     },
     cancel: () => stop(),

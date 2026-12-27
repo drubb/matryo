@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { purgeOldActivity } from './activity.js';
+import { cleanupAttachments } from './attachments.js';
 import { startJob } from './jobs.js';
 import { purgeExpiredTrash } from './trash.js';
 import { UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
@@ -211,5 +212,6 @@ export function scheduleUploadCleanup(db: DatabaseSync): void {
     purgeExpiredTrash(db);
     purgeOldActivity(db);
     await cleanupOrphanedUploads(db);
+    await cleanupAttachments(db);
   });
 }

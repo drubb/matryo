@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CalendarClock, ListChecks, MessageSquare, UserRound } from '@lucide/svelte';
+  import { CalendarClock, ListChecks, MessageSquare, Paperclip, UserRound } from '@lucide/svelte';
   import { formatDueDate, getDueState } from '#lib/due-date.js';
   import { personName } from '#lib/people.js';
   import type { EntrySummary, Label } from '#lib/types.js';
@@ -11,7 +11,10 @@
     tasks = null,
     now = new Date(),
   }: {
-    entry: Pick<EntrySummary, 'labelIds' | 'dueDate' | 'assignees' | 'commentCount'>;
+    entry: Pick<
+      EntrySummary,
+      'labelIds' | 'dueDate' | 'assignees' | 'commentCount' | 'attachmentCount'
+    >;
     labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
     tasks?: { done: number; total: number } | null;
     now?: Date;
@@ -24,7 +27,7 @@
   );
 </script>
 
-{#if entryLabels.length > 0 || entry.dueDate || tasks || entry.assignees.length > 0 || entry.commentCount > 0}
+{#if entryLabels.length > 0 || entry.dueDate || tasks || entry.assignees.length > 0 || entry.commentCount > 0 || entry.attachmentCount > 0}
   <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium">
     {#each entryLabels as label (label.id)}
       <LabelChip {label} />
@@ -63,6 +66,16 @@
         <span class="truncate">{personName(person)}</span>
       </span>
     {/each}
+    {#if entry.attachmentCount > 0}
+      <span
+        title={`${entry.attachmentCount} ${entry.attachmentCount === 1 ? 'file' : 'files'}`}
+        class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-muted)] tabular-nums"
+      >
+        <Paperclip class="h-3 w-3" aria-hidden="true" />
+        {entry.attachmentCount}
+        <span class="sr-only">{entry.attachmentCount === 1 ? 'file' : 'files'}</span>
+      </span>
+    {/if}
     {#if entry.commentCount > 0}
       <span
         title={`${entry.commentCount} ${entry.commentCount === 1 ? 'comment' : 'comments'}`}

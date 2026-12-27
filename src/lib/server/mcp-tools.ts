@@ -23,6 +23,7 @@ import {
   locationOf,
   updateEntry,
 } from './boards.js';
+import { listAttachments } from './attachments.js';
 import { addComment, listComments } from './comments.js';
 import { DomainError } from './errors.js';
 import { listLabels } from './labels.js';
@@ -172,6 +173,8 @@ function describeEntry(context: ToolContext, entry: EntrySummary) {
             createdAt: c.createdAt,
             text: c.body,
           })),
+          // Only what they are called. The files themselves can be downloaded in the browser.
+          files: listAttachments(db, actor, entry.id).map((a) => ({ name: a.name, bytes: a.size })),
         }
       : {}),
   };
@@ -247,6 +250,7 @@ export const MCP_TOOLS: McpTool[] = [
                 : {}),
               ...(entry.assignees.length > 0 ? { assignees: entry.assignees.map(personName) } : {}),
               ...(entry.commentCount > 0 ? { comments: entry.commentCount } : {}),
+              ...(entry.attachmentCount > 0 ? { files: entry.attachmentCount } : {}),
             };
           }),
         })),

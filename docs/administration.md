@@ -19,7 +19,7 @@ pnpm reset-password <username>   # without Docker
 
 ## Backups
 
-A backup is a folder with a consistent copy of the database and `uploads/`. It contains the data of all accounts, so keep it as safe as the server itself. Site icons (`site-icons/`) are not included, because Matryo downloads them again when they are needed.
+A backup is a folder with a consistent copy of the database and `uploads/`, which holds images and attached files. It contains the data of all accounts, so keep it as safe as the server itself. Site icons (`site-icons/`) are not included, because Matryo downloads them again when they are needed.
 
 ### Scheduled backups
 
@@ -33,7 +33,7 @@ Set `BACKUP_INTERVAL_HOURS`, and Matryo creates backups on its own while it is r
 - The first backup is created right after the start, or within a minute on a new instance. After that, only the time since the last one counts, so restarts make no difference. You cannot choose a time of day. With an interval of 24 hours, backups run at about the time of the first one.
 - They are stored as `matryo-scheduled-…` in `backups/` next to the database (`/app/data/backups` in Docker), or in the folder from `BACKUP_DIR`.
 - After each new backup, the oldest scheduled ones beyond `BACKUP_KEEP` are deleted. Backups you made yourself always stay.
-- Every backup contains all images, so plan for `BACKUP_KEEP` + 1 times the size of `uploads/` and the database.
+- Every backup contains all images and attached files, so plan for `BACKUP_KEEP` + 1 times the size of `uploads/` and the database.
 - The server log shows the settings at the start, each backup, and each failure. After a failure, Matryo keeps the older backups and tries again an hour later.
 - Both numbers have to be whole numbers without a unit. With a value such as `24h`, scheduled backups stay off, and the log says `Scheduled backups are OFF`. Check the log after changing the settings: `docker logs matryo`.
 
@@ -63,9 +63,9 @@ docker cp matryo:/app/data/backups ./matryo-backups
 
 ### Copies before risky changes
 
-Even without scheduled backups, Matryo saves copies of the database: before a schema migration (`matryo.db.bak-v…` next to the database) and before a JSON import (`backups/pre-import-….db`, the newest five are kept).
+Even without scheduled backups, Matryo saves copies of the database: before a schema migration (`matryo.db.bak-v…` next to the database) and before an import (`backups/pre-import-….db`, the newest five are kept).
 
-Users can export their own boards as JSON under **Settings → Data & Backup**. See [Export and import](user-guide.md#export-and-import) for what that covers.
+Users can export their own boards as a ZIP file under **Settings → Data & Backup**. See [Export and import](user-guide.md#export-and-import) for what that covers.
 
 ### Restore
 
@@ -120,6 +120,12 @@ Everything that was added or changed since the upgrade is lost.
 2. Move `matryo.db`, `matryo.db-wal`, and `matryo.db-shm` out of the data folder.
 3. Copy the `matryo.db.bak-v…` file from the time of the upgrade to `matryo.db`.
 4. Start the older version.
+
+### Notes for 2.8.0 (schema version 12)
+
+- Cards and links can now have attached files. They are stored in `uploads/files/`, so your backups contain them without a change. Expect `uploads/` to grow, or change the [size limit](installation.md#environment-variables) with `MATRYO_MAX_ATTACHMENT_MB`. The value `0` turns attaching files off.
+- A reverse proxy can have a limit of its own for requests, such as `client_max_body_size` in nginx with a default of 1 MB. Set it to at least the size limit for files.
+- Exports are ZIP files now. One with many attached files can be larger than `BODY_SIZE_LIMIT`, which then has to be raised for the import.
 
 ### Notes for 2.7.0 (schema version 11)
 

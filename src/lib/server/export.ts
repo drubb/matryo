@@ -11,6 +11,7 @@ import {
   LABEL_COLORS,
   previewImageSchema,
 } from '#lib/types.js';
+import { cleanFileName, getFilesDir, maxAttachmentBytes } from './attachments.js';
 import { DomainError } from './errors.js';
 import { ownBoardsParams, ROOT_BOARD_ID, toApiId, VISIBLE_BOARDS, type Actor } from './access.js';
 import { withTransaction } from './db.js';
@@ -20,6 +21,11 @@ import { countSharedTemplates } from './templates.js';
 import { canReadUpload, registerUpload, syncEntryUploads } from './upload-access.js';
 import { renameUploadRefs, UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
 import { getUploadsDir } from './uploads.js';
+import { writeZip, type ZipItem, type ZipReader } from './zip.js';
+
+/** How much a compressed file in an import may unpack to. */
+const MAX_JSON_BYTES = 256 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 
 const exportColumnSchema = z.object({
   id: z.string().min(1),
@@ -77,6 +83,14 @@ const exportTemplateSchema = z.object({
   updated_at: z.string(),
 });
 
+const exportAttachmentSchema = z.object({
+  entry_id: z.string().min(1),
+  /** Entries can share a file, so several of these can have the same path in the ZIP file. */
+  path: z.string().min(1).max(1000),
+  name: z.string().min(1).max(500),
+  created_at: z.string(),
+});
+
 export const workspaceExportSchema = z.object({
   version: z.literal(1),
   exportedAt: z.string().optional(),
@@ -96,14 +110,16 @@ export const workspaceExportSchema = z.object({
     .default([]),
   /** Absent in older exports. */
   comments: z.array(exportCommentSchema).default([]),
-  /** Image files as base64. Absent in older exports. */
+  /** Only in ZIP files, which contain the files themselves. */
+  attachments: z.array(exportAttachmentSchema).default([]),
+  /** Image files as base64. Absent in older exports, and in ZIP files, where they are files. */
   uploads: z
     .array(z.object({ name: z.string().regex(UPLOAD_FILENAME_RE), data: z.string() }))
     .default([]),
 });
 
 type ParsedWorkspace = z.infer<typeof workspaceExportSchema>;
-export type WorkspaceExport = Omit<ParsedWorkspace, 'uploads'>;
+export type WorkspaceExport = Omit<ParsedWorkspace, 'uploads' | 'attachments'>;
 
 /** Reads everything below the user's Home. Boards that others share with them are left out. */
 export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport {
@@ -174,6 +190,17 @@ export function exportWorkspace(db: DatabaseSync, actor: Actor): WorkspaceExport
   };
 }
 
+/** Lists the images that own entries use, as far as the user can read them. */
+function imagesOf(db: DatabaseSync, actor: Actor, workspace: WorkspaceExport): string[] {
+  const names = new Set<string>();
+  for (const e of workspace.entries) {
+    for (const name of uploadNamesIn(e.description, e.preview_image)) {
+      if (canReadUpload(db, actor, name)) names.add(name);
+    }
+  }
+  return [...names].sort();
+}
+
 /** Yields the export as JSON text, adding one image at a time so memory use stays low. */
 export async function* streamWorkspaceExport(
   db: DatabaseSync,
@@ -181,16 +208,10 @@ export async function* streamWorkspaceExport(
   dir = getUploadsDir(),
 ): AsyncGenerator<string> {
   const workspace = exportWorkspace(db, actor);
-  const names = new Set<string>();
-  for (const e of workspace.entries) {
-    for (const name of uploadNamesIn(e.description, e.preview_image)) {
-      if (canReadUpload(db, actor, name)) names.add(name);
-    }
-  }
   const json = JSON.stringify(workspace);
   yield `${json.slice(0, -1)},"uploads":[`;
   let separator = '';
-  for (const name of [...names].sort()) {
+  for (const name of imagesOf(db, actor, workspace)) {
     let data: string;
     try {
       data = await fs.readFile(path.join(dir, name), 'base64');
@@ -203,6 +224,127 @@ export async function* streamWorkspaceExport(
   yield ']}';
 }
 
+const JSON_IN_ZIP = 'matryo.json';
+const IMAGES_IN_ZIP = 'images/';
+
+/** Yields the export as a ZIP file with the data, images, and attached files. */
+export async function* streamZipExport(
+  db: DatabaseSync,
+  actor: Actor,
+  dir = getUploadsDir(),
+): AsyncGenerator<Buffer> {
+  const workspace = exportWorkspace(db, actor);
+  const rows = db
+    .prepare(
+      `${VISIBLE_BOARDS}
+       SELECT a.entry_id, a.file, a.name, a.created_at
+       FROM attachments a
+       JOIN entries e ON e.id = a.entry_id
+       JOIN columns c ON c.id = e.column_id
+       WHERE c.board_id IN (SELECT id FROM visible_boards) AND a.deleted_at IS NULL
+       ORDER BY a.created_at ASC, a.rowid ASC`,
+    )
+    .all(...ownBoardsParams(actor)) as Array<{
+    entry_id: string;
+    file: string;
+    name: string;
+    created_at: string;
+  }>;
+
+  // Every file has a folder of its own, so files with the same name do not get in each other's way.
+  const files = new Map<string, { source: string; name: string }>();
+  const attachments: ParsedWorkspace['attachments'] = [];
+  for (const { entry_id, file, name, created_at } of rows) {
+    const source = path.join(dir, 'files', file);
+    if (!files.has(file) && existsSync(source)) {
+      files.set(file, { source, name: `files/${file}/${name}` });
+    }
+    // One that is missing on the disk cannot be exported.
+    const stored = files.get(file);
+    if (stored) attachments.push({ entry_id, path: stored.name, name, created_at });
+  }
+
+  const items: ZipItem[] = [
+    { name: JSON_IN_ZIP, content: Buffer.from(JSON.stringify({ ...workspace, attachments })) },
+  ];
+  for (const name of imagesOf(db, actor, workspace)) {
+    const source = path.join(dir, name);
+    if (existsSync(source)) items.push({ name: IMAGES_IN_ZIP + name, content: { path: source } });
+  }
+  for (const { source, name } of files.values()) items.push({ name, content: { path: source } });
+  yield* writeZip(items);
+}
+
+/** Reads the data of a ZIP export, which can be in a folder if somebody has packed it again. */
+export async function readZipExport(
+  zip: ZipReader,
+): Promise<{ data: ParsedWorkspace; images: ImportedImage[]; folder: string }> {
+  const file = zip.names
+    .filter((name) => name === JSON_IN_ZIP || /^[^/]+\/matryo\.json$/.test(name))
+    .toSorted((a, b) => a.length - b.length)
+    .at(0);
+  if (file === undefined) throw new DomainError(400, 'This ZIP file is not an export of Matryo');
+  let raw: unknown;
+  try {
+    raw = JSON.parse((await zip.read(file, MAX_JSON_BYTES)).toString('utf8'));
+  } catch (err) {
+    if (err instanceof DomainError) throw err;
+    throw new DomainError(400, 'Invalid export file: damaged data');
+  }
+  const folder = file.slice(0, -JSON_IN_ZIP.length);
+  const data = parseWorkspaceExport(raw);
+  const maxBytes = maxAttachmentBytes();
+  for (const { path: file, name } of data.attachments) {
+    if (!zip.has(folder + file)) {
+      throw new DomainError(400, `Invalid export file: "${name}" is missing`);
+    }
+    if (zip.sizeOf(folder + file) > maxBytes) {
+      const limit = Math.floor(maxBytes / 1024 / 1024);
+      throw new DomainError(413, `"${name}" is larger than this server allows (${limit} MB)`);
+    }
+  }
+  const images = zip.names.flatMap((name) => {
+    const image = name.startsWith(folder + IMAGES_IN_ZIP) ? path.posix.basename(name) : '';
+    return UPLOAD_FILENAME_RE.test(image)
+      ? [{ name: image, read: () => zip.read(name, MAX_IMAGE_BYTES) }]
+      : [];
+  });
+  return { data, images, folder };
+}
+
+/** Writes attached files from a ZIP export under new names, which are returned by their path. */
+export async function writeImportedFiles(
+  zip: ZipReader,
+  folder: string,
+  attachments: ParsedWorkspace['attachments'],
+  dir = getFilesDir(),
+): Promise<Map<string, ImportedFile>> {
+  const files = new Map<string, ImportedFile>();
+  const maxBytes = maxAttachmentBytes();
+  await fs.mkdir(dir, { recursive: true });
+  for (const { path: file } of attachments) {
+    if (files.has(file)) continue;
+    const name = crypto.randomUUID();
+    await zip.extract(folder + file, path.join(dir, name), maxBytes);
+    files.set(file, { name, size: zip.sizeOf(folder + file) });
+  }
+  return files;
+}
+
+interface ImportedFile {
+  name: string;
+  size: number;
+}
+
+/** An image from an export of either kind. */
+export interface ImportedImage {
+  name: string;
+  read: () => Buffer | Promise<Buffer>;
+}
+
+export const imagesInJson = (data: ParsedWorkspace): ImportedImage[] =>
+  data.uploads.map((u) => ({ name: u.name, read: () => Buffer.from(u.data, 'base64') }));
+
 /**
  * Picks the file names for images from an export. A name keeps its file if the user can read it
  * already or if it is free. Otherwise the image gets a new name, since an import must neither
@@ -211,7 +353,7 @@ export async function* streamWorkspaceExport(
 export function planImportedUploads(
   db: DatabaseSync,
   actor: Actor,
-  uploads: ParsedWorkspace['uploads'],
+  uploads: Array<{ name: string }>,
   dir = getUploadsDir(),
 ): Map<string, string> {
   const known = db.prepare('SELECT 1 AS hit FROM uploads WHERE filename = ?');
@@ -227,7 +369,7 @@ export function planImportedUploads(
 
 /** Writes images from an export under the planned names. Existing files are kept. */
 export async function writeImportedUploads(
-  uploads: ParsedWorkspace['uploads'],
+  uploads: ImportedImage[],
   names: ReadonlyMap<string, string>,
   dir = getUploadsDir(),
 ): Promise<number> {
@@ -237,7 +379,7 @@ export async function writeImportedUploads(
   for (const upload of uploads) {
     try {
       const name = names.get(upload.name.toLowerCase())!;
-      await fs.writeFile(path.join(dir, name), Buffer.from(upload.data, 'base64'), { flag: 'wx' });
+      await fs.writeFile(path.join(dir, name), await upload.read(), { flag: 'wx' });
       written++;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
@@ -367,6 +509,13 @@ export function parseWorkspaceExport(rawPayload: unknown): ParsedWorkspace {
     }
   }
 
+  for (const { entry_id } of data.attachments) {
+    const type = entryById.get(entry_id)?.type;
+    if (type !== 'card' && type !== 'link') {
+      throw new DomainError(400, 'Invalid export file: file on a missing card or link');
+    }
+  }
+
   return data;
 }
 
@@ -406,6 +555,8 @@ export function applyWorkspaceImport(
   actor: Actor,
   data: ParsedWorkspace,
   uploadNames: ReadonlyMap<string, string>,
+  /** Attached files by their path in the ZIP file. JSON files have none. */
+  files: ReadonlyMap<string, ImportedFile> = new Map(),
 ): ImportSummary {
   return withTransaction(db, () => {
     // Entries and columns reference each other, so check foreign keys at commit instead.
@@ -518,6 +669,22 @@ export function applyWorkspaceImport(
         c.body,
         c.created_at,
         c.updated_at,
+      );
+    }
+    const insertAttachment = db.prepare(
+      `INSERT INTO attachments (id, entry_id, file, name, size, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+    for (const a of data.attachments) {
+      const file = files.get(a.path);
+      if (!file) continue;
+      insertAttachment.run(
+        crypto.randomUUID(),
+        entryId(a.entry_id),
+        file.name,
+        cleanFileName(a.name),
+        file.size,
+        a.created_at,
       );
     }
     const favoriteColumn = db.prepare(

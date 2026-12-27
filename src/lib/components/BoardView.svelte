@@ -20,6 +20,7 @@
     BoardTreeNode,
     CascadeStats,
     ColumnWithEntries,
+    EntryCounts,
     EntrySummary,
     EntryType,
     Label,
@@ -196,10 +197,12 @@
     await boardState.refresh(boardState.scopeFor(target));
   }
 
-  /** Changes by this tab are not announced to it, so the card gets the new number here. */
-  function setCommentCount(entryId: string, commentCount: number) {
-    if (boardState.findEntry(entryId)?.entry.commentCount !== commentCount) {
-      boardState.replaceEntry(entryId, { commentCount });
+  /** Changes by this tab are not announced to it, so the card gets the new numbers here. */
+  function setCounts(entryId: string, counts: EntryCounts) {
+    const entry = boardState.findEntry(entryId)?.entry;
+    const keys = Object.keys(counts) as Array<keyof EntryCounts>;
+    if (entry && keys.some((key) => entry[key] !== counts[key])) {
+      boardState.replaceEntry(entryId, counts);
     }
   }
 
@@ -615,7 +618,7 @@
   {boardTree}
   {owner}
   {labels}
-  onCommentCountChanged={setCommentCount}
+  onCountsChanged={setCounts}
   onSave={saveEntry}
   onArchive={canManageEditing ? setArchived : undefined}
   onDelete={canManageEditing ? deleteEntry : undefined}
@@ -637,7 +640,7 @@
 <EntryDetailsModal
   entry={readOnly ? editingEntry : null}
   {labels}
-  onCommentCountChanged={setCommentCount}
+  onCountsChanged={setCounts}
   onClose={() => (editingEntry = null)}
 />
 

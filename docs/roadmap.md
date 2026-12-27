@@ -9,14 +9,13 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 | #   | Feature                                                                           | Value               | Effort | Depends on      | Note                                                   |
 | --- | --------------------------------------------------------------------------------- | ------------------- | ------ | --------------- | ------------------------------------------------------ |
 | 6   | Notifications (inbox, then push or ntfy)                                          | High                | M + M  | None            | Mainly for instances with several users                |
-| 7   | [Attachments](https://github.com/drubb/matryo/issues/13)                          | High                | L      | None            | Together with a ZIP export                             |
 | 11  | Extension in the Chrome Web Store, plus Firefox                                   | Medium              | S to M | None            | Installing needs developer mode so far                 |
 | 12  | Offline reading in the installed app                                              | Medium              | M      | None            | No offline editing                                     |
 | 13  | OpenAPI for a supported subset                                                    | Medium              | M      | None            | Request schemas exist already                          |
-| 14  | [Duplicate and content templates](https://github.com/drubb/matryo/issues/14)      | Medium              | M      | Better after 7  | Copies must include attached files                     |
+| 14  | [Duplicate and content templates](https://github.com/drubb/matryo/issues/14)      | Medium              | M      | None            | Copies must include attached files                     |
 | 18  | Recurring cards                                                                   | Medium              | M      | None            | Can use the job runner of the scheduled backups        |
 | 19  | Two-factor sign-in                                                                | Medium              | M      | None            | Design together with 21 if both are wanted             |
-| 20  | Public read-only links                                                            | Medium              | L      | Better after 7  | Must also cover access to attached files               |
+| 20  | Public read-only links                                                            | Medium              | L      | None            | Must also cover access to attached files               |
 | 24  | [Sorting cards (due date, title, age)](https://github.com/drubb/matryo/issues/15) | Medium              | S to M | None            | Only changes the view, the order set by hand stays     |
 | 21  | Single sign-on (OIDC)                                                             | Low to medium       | L      | None            | Mostly for teams                                       |
 | 25  | [Voting on cards](https://github.com/drubb/matryo/issues/16)                      | Low to medium       | M      | Better after 24 | Only for shared boards, viewers should be able to vote |

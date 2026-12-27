@@ -136,6 +136,16 @@ const ENDPOINTS: Record<string, Endpoint> = {
     body: { body: 'x' },
     shared: CREATE,
   },
+  'GET /api/entries/[id]/attachments': { scope: 'item', tokens: READERS, shared: READ },
+  'POST /api/entries/[id]/attachments': {
+    scope: 'item',
+    tokens: WRITERS,
+    body: { stands: 'for a file' },
+    shared: CREATE,
+  },
+  'GET /api/attachments/[id]': { scope: 'item', tokens: READERS, shared: READ },
+  'DELETE /api/attachments/[id]': { scope: 'item', tokens: WRITERS, shared: WRITE },
+  'POST /api/attachments/[id]/restore': { scope: 'item', tokens: WRITERS, shared: WRITE },
   // The comment is by Alice, and only authors and owners can do this
   'PATCH /api/entries/[id]/comments/[commentId]': {
     scope: 'item',
@@ -263,6 +273,7 @@ interface Fixture {
   template: string;
   trash: string;
   upload: string;
+  attachment: string;
   token: string;
 }
 
@@ -292,6 +303,12 @@ async function createFixture(): Promise<Fixture> {
   const comment = await json<{ id: string }>('alice', 'POST', `/api/entries/${entry.id}/comments`, {
     body: 'secret comment',
   });
+  const attachment = await json<{ id: string }>(
+    'alice',
+    'POST',
+    `/api/entries/${entry.id}/attachments`,
+    'secret file',
+  );
   const label = await json<{ id: string }>('alice', 'POST', '/api/labels', {
     name: `secret ${crypto.randomUUID().slice(0, 8)}`,
     color: 'red',
@@ -322,6 +339,7 @@ async function createFixture(): Promise<Fixture> {
     template: template.id,
     trash: trashId,
     upload: upload.url.split('/').at(-1)!,
+    attachment: attachment.id,
     token: token.id,
   };
 }
@@ -339,6 +357,7 @@ function itemUrl(route: string, f: Fixture): string {
     [/^\/api\/templates\//, f.template],
     [/^\/api\/trash\//, f.trash],
     [/^\/api\/uploads\//, f.upload],
+    [/^\/api\/attachments\//, f.attachment],
     [/^\/api\/auth\/tokens\//, f.token],
     [/^\/api\/admin\/users\//, String(users.bob.id)],
     [/^\/api\/admin\/invites\//, 'none'],
@@ -385,6 +404,7 @@ const aliceData = () =>
       'comments',
       'activity',
       'entry_versions',
+      'attachments',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 

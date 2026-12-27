@@ -14,6 +14,7 @@
   } from '@lucide/svelte';
   import type {
     BoardTreeNode,
+    EntryCounts,
     EntrySummary,
     EntryVersion,
     Label,
@@ -27,6 +28,7 @@
   import { personName } from '#lib/people.js';
   import { deriveEmbedUrl } from '#lib/url.js';
   import AssigneePicker from './AssigneePicker.svelte';
+  import AttachmentList from './AttachmentList.svelte';
   import CommentList from './CommentList.svelte';
   import LabelPicker from './LabelPicker.svelte';
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
@@ -43,7 +45,7 @@
     boardTree = [],
     owner = null,
     labels,
-    onCommentCountChanged,
+    onCountsChanged,
     onSave,
     onArchive,
     onDelete,
@@ -59,7 +61,7 @@
     /** Owner of the board, if it belongs to somebody else. */
     owner?: Person | null;
     labels: Label[];
-    onCommentCountChanged?: (entryId: string, count: number) => void;
+    onCountsChanged?: (entryId: string, counts: EntryCounts) => void;
     onSave: (patch: UpdateEntryPayload) => Promise<void>;
     onArchive?: (entry: EntrySummary, archived: boolean) => Promise<void>;
     onDelete?: (entry: EntrySummary) => void;
@@ -80,6 +82,9 @@
   let assigneeIds = $state<number[]>([]);
   let hasUnsavedComment = $state(false);
   let commentList = $state<ReturnType<typeof CommentList> | null>(null);
+  let attachmentList = $state<ReturnType<typeof AttachmentList> | null>(null);
+  let attaching = $state(false);
+  let isDropTarget = $state(false);
   /** URL of a preview image that failed to load. The image itself stays part of the entry. */
   let brokenImage = $state<string | null>(null);
   /** The version of the entry that the fields were filled from. */
@@ -379,6 +384,26 @@
     }
   }
 
+  /** The editor takes images for the text and marks those events as handled. */
+  function takeFiles(e: DragEvent | ClipboardEvent) {
+    isDropTarget = false;
+    const data = e instanceof DragEvent ? e.dataTransfer : e.clipboardData;
+    // Office programs copy a picture along with every text
+    if (e.type === 'paste' && data?.types.includes('text/plain')) return;
+    const files = [...(data?.files ?? [])].filter(
+      (file) => !e.defaultPrevented || !file.type.startsWith('image/'),
+    );
+    if (files.length === 0 || !attachmentList) return;
+    e.preventDefault();
+    void attachmentList.add(files);
+  }
+
+  function handleFileDrag(e: DragEvent) {
+    if (!attachmentList || !e.dataTransfer?.types.includes('Files')) return;
+    e.preventDefault();
+    isDropTarget = true;
+  }
+
   /** Only fields that differ, so a save never writes back values that changed elsewhere. */
   function contentPatch(cleanTitle: string): UpdateEntryPayload {
     if (!base) return {};
@@ -500,7 +525,18 @@
   {...{ closedby: 'closerequest' } as Record<string, string>}
 >
   {#if entry}
-    <form onsubmit={handleSubmit} class="flex flex-col">
+    <form
+      onsubmit={handleSubmit}
+      onpaste={takeFiles}
+      ondragover={handleFileDrag}
+      ondragleave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) isDropTarget = false;
+      }}
+      ondrop={takeFiles}
+      class="flex flex-col {isDropTarget
+        ? 'outline-2 -outline-offset-4 outline-[var(--accent)] outline-dashed'
+        : ''}"
+    >
       <div class="flex items-center justify-between border-b border-[var(--border)] px-6 py-4">
         <div class="flex items-center gap-2">
           {#if entry.type === 'collection'}
@@ -776,12 +812,21 @@
         {/if}
 
         {#if showComments && open}
+          <AttachmentList
+            bind:this={attachmentList}
+            bind:uploading={attaching}
+            entryId={entry.id}
+            canWrite
+            onCountChanged={(attachmentCount) =>
+              entry && onCountsChanged?.(entry.id, { attachmentCount })}
+          />
           <CommentList
             bind:this={commentList}
             bind:hasUnsaved={hasUnsavedComment}
             entryId={entry.id}
             canWrite
-            onCountChanged={(count) => entry && onCommentCountChanged?.(entry.id, count)}
+            onCountChanged={(commentCount) =>
+              entry && onCountsChanged?.(entry.id, { commentCount })}
           />
         {/if}
 
@@ -897,10 +942,10 @@
             </button>
             <button
               type="submit"
-              disabled={saving || uploading}
+              disabled={saving || uploading || attaching}
               class="cursor-pointer rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
             >
-              {uploading ? 'Uploading…' : saving ? 'Saving…' : 'Save'}
+              {uploading || attaching ? 'Uploading…' : saving ? 'Saving…' : 'Save'}
             </button>
           </div>
         {/if}

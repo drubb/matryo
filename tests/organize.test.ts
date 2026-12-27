@@ -21,6 +21,7 @@ import { ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.js';
 import { openTestDb } from './helpers.js';
 import {
   exportWorkspace,
+  imagesInJson,
   importWorkspace,
   parseWorkspaceExport,
   streamWorkspaceExport,
@@ -249,8 +250,8 @@ describe('export, import, and migration', () => {
 
     const target = path.join(dir, 'restored');
     const names = new Map([[name, name]]);
-    expect(await writeImportedUploads(data.uploads, names, target)).toBe(1);
-    expect(await writeImportedUploads(data.uploads, names, target)).toBe(0);
+    expect(await writeImportedUploads(imagesInJson(data), names, target)).toBe(1);
+    expect(await writeImportedUploads(imagesInJson(data), names, target)).toBe(0);
     expect([...fs.readFileSync(path.join(target, name))]).toEqual([1, 2, 3, 255]);
 
     const { db: other, me: otherMe } = openTestDb();

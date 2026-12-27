@@ -28,6 +28,15 @@ The search field in the sidebar filters the tree and finds entries on all boards
 
 Labels are matched by name. If several people use a label called "Urgent", you find the entries of all of them on the boards you share. Archived entries are found as well and marked as such, entries in the trash are not.
 
+## Files
+
+Cards and links can have files of any type. Use **Attach files** in the dialog of an entry, or drop or paste files into it. They are stored right away, without saving the entry. Images that you drop or paste into the text of a card become part of the text instead.
+
+- Each file can have up to 25 MB, unless your admin has set another limit. An entry can have up to 100 files.
+- Files are only offered as a download and never open inside Matryo, because some types could contain harmful scripts. Everyone who can see the entry can download them, and editors can add and remove them.
+- You can undo removing a file right away. Files of deleted entries come back with them from the trash.
+- The search does not cover the names or the content of files.
+
 ## Comments
 
 You can write comments on cards and links, on private boards as well, for example to keep dated notes. If you share the board later, everyone with access can read them.
@@ -166,8 +175,9 @@ This opens Safari, so you have to be signed in there. The page also works as a b
 
 ## Export and import
 
-Under **Settings → Data & Backup**, you can save your boards as a JSON file, including images, and import such a file.
+Under **Settings → Data & Backup**, you can save your boards as a ZIP file, including images and [attached files](#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
 
+- The ZIP file contains the data in `matryo.json`, and images and files in folders, so you can also open them without Matryo.
 - An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries.
 - An import replaces your boards, so other people lose access to boards you shared.
 - Imported comments of other people keep the name but are not linked to an account.
@@ -182,7 +192,7 @@ Under **Settings → Data & Backup**, you can save your boards as a JSON file, i
 
 From Trello, Matryo takes over lists, cards with their descriptions, labels, due dates, comments, and archived cards. Checklists become task lists in the text of a card, and a longer description of the board becomes a card, too.
 
-- Attached files stay with Trello, so the card only gets a link to them. For cards on private boards, the link asks for a Trello account.
+- Attached files stay with Trello, because its export only contains their addresses. The card gets a link to them. For cards on private boards, the link asks for a Trello account.
 - Members, votes, custom fields, stickers, and backgrounds are left out.
 - Trello only exports the last 1000 actions on a board. Older comments are missing from the file.
 - Cards from archived lists go to the archive of the new board. Cards that are marked as complete get no due date, only a note of it, since Matryo would show them as overdue.

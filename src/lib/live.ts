@@ -21,7 +21,7 @@ class LiveUpdates {
   #pending: { boards: Set<string>; all: boolean; checkAccess: boolean } | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-  #commentListeners = new Map<() => void, string>();
+  #detailListeners = new Map<() => void, string>();
 
   /** Connects while the tab is visible. `version` belongs to the data the page was loaded with. */
   start(version: string, isBusy: () => boolean): () => void {
@@ -71,10 +71,10 @@ class LiveUpdates {
     };
   }
 
-  /** Calls back when comments of an entry may have changed. Returns a function to stop that. */
-  onComments(entryId: string, reload: () => void): () => void {
-    this.#commentListeners.set(reload, entryId);
-    return () => this.#commentListeners.delete(reload);
+  /** Calls back when comments or files of an entry may have changed. Returns a function to stop that. */
+  onDetails(entryId: string, reload: () => void): () => void {
+    this.#detailListeners.set(reload, entryId);
+    return () => this.#detailListeners.delete(reload);
   }
 
   #receive(event: LiveEvent): void {
@@ -82,9 +82,9 @@ class LiveUpdates {
     for (const id of event.boards) this.#pending.boards.add(id);
     this.#pending.all ||= event.sidebar;
     this.#pending.checkAccess ||= event.lostAccess;
-    // An open entry shows new comments right away, since that disturbs nothing.
-    for (const [reload, entryId] of this.#commentListeners) {
-      if (event.lostAccess || event.comments.includes(entryId)) reload();
+    // An open entry shows new comments and files right away, since that disturbs nothing.
+    for (const [reload, entryId] of this.#detailListeners) {
+      if (event.lostAccess || event.details.includes(entryId)) reload();
     }
   }
 

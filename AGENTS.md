@@ -36,17 +36,19 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 ## Key Paths
 
 - `src/hooks.server.ts` — Session cookie & `Authorization: Bearer` API auth (tokens only reach the endpoints that `src/lib/server/api-scopes.ts` lists for their scope), origin checks (`chrome-extension://` allowed on mutating API calls), `/login` redirect (`/favicon.svg`, `/invite/*`, `/reset/*`, `/api/auth/{status,setup,login,invite,reset}`, and `/api/calendar/*` are public).
-- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 11), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
+- `src/lib/server/db.ts` — SQLite schema/migrations (`user_version` 12), backups before migrations and imports, `withTransaction`. `migrate-v4.ts` turns single-user databases into multi-user ones, `password.ts` has Argon2id hashing + legacy `scrypt$` verification.
 - `src/lib/server/access.ts` — All access rules: `requireEntry`, `requireColumn`, `requireManage` (moving, archiving, and deleting change the board around an entry), `VISIBLE_BOARDS` for lists, and the `root` alias. `upload-access.ts` does the same for images.
 - `src/lib/server/members.ts` — Sharing boards, the list of people, and what happens when an entry moves to another owner.
 - `src/lib/server/events.ts` — Live updates (`/api/events`). `notifyEntry` announces a change to everyone who can see it, and `live.ts` in the browser reloads what is affected.
 - `src/lib/server/assignees.ts`, `comments.ts`, `activity.ts` — Who takes care of an entry, comments on cards and links, and the log of shared boards (90 days).
 - `src/lib/server/bulk.ts` — One action for several entries (`/api/entries/bulk`), all or nothing. It uses `applyEntryUpdate` and `applyEntryDeletion` from `boards.ts`, which run inside a transaction of the caller. `board-selection.svelte.ts` holds the selection in the browser.
 - `src/lib/import-files.ts` — Reads Trello boards and bookmark files in the browser, whose time zone decides about due dates, and turns them into one format. `src/lib/server/import-content.ts` (`/api/import/content`) checks that format and adds it as a new board. It never changes what exists.
+- `src/lib/server/attachments.ts` — Files on cards and links, stored without their name in `uploads/files/`, so backups cover them. Several rows can share a file. `/api/attachments/[id]` sends them only as downloads and must never serve them with their own type. Uploads are the raw request body with the name in `X-File-Name`, written to the disk piece by piece.
+- `src/lib/server/zip.ts`, `export.ts` — Exports as ZIP files, written and read without a library. `?format=zip` is what the settings offer. JSON has no attached files, but imports of it have to keep working.
 - `src/lib/server/versions.ts` — Texts of entries from before a change (`keepVersion`, 50 per entry). `actor.tokenName` tells changes with an API token apart. `text-diff.ts` compares versions in the browser.
 - `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
 - `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API tokens, several per user.
-- `src/lib/server/boards.ts` — Boards, columns, entries, archive. `search.ts`, `labels.ts`, `trash.ts` (30 days), and `export.ts` (JSON with images) sit next to it.
+- `src/lib/server/boards.ts` — Boards, columns, entries, archive. `search.ts`, `labels.ts`, and `trash.ts` (30 days) sit next to it.
 - `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background when a link is saved, after an import, and once per server start.
 - `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
 - `scripts/create-backup.mjs` — Creates a backup, for `scripts/backup.mjs` and for the scheduled ones in `src/lib/server/scheduled-backups.ts`. The names of the backup folders are the only record of when one was made. `jobs.ts` runs recurring tasks (`startJob`).
@@ -65,10 +67,10 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/toast.svelte.ts` — The one notification store (`toasts.show`, `toasts.showError`), rendered once in the layout.
 - `src/lib/markdown-summary.ts` — Card snippets and task parsing without `marked`, shared by server and client.
 - `src/lib/dnd.ts` — Shared tree-lookup helpers, drag state, and keyboard DnD types/stops.
-- `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
+- `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `attachments`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `auth`, `boards`, `board-filter`, `bulk`, `calendar`, `collaboration`, `extension`, `import-content`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `bulk`, `calendar`, `collaboration`, `extension`, `import-content`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`).
 
 ## Conventions & Gotchas
 
@@ -83,6 +85,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - **Images:** Register files with `registerUpload` and call `syncEntryUploads` whenever entry text changes. A file's address alone must never give access to it.
 - **Board data is shortened:** Board pages load entries with cut or empty `description` and a `summary`. Fetch `GET /api/entries/:id` before editing one. Send only changed fields plus `expectedRevision` (`409` if the entry changed elsewhere).
 - **Deleting:** Entries and columns go through `moveToTrash`, and the UI offers undo. Do not add hard deletes outside the trash.
+- **New tables for entries:** Rows that belong to an entry also have to go into the trash payload (`collectSubtree` and `applyRestore` in `trash.ts`) and the export, or a comment in the code says why not.
 - **Browser bundle:** Client code imports only types from `types.ts`. A value import pulls in zod, whose `eval` probe violates the CSP (the smoke test checks this).
 - **Broken images:** Use `{@attach onImageError(…)}` from `src/lib/image-error.ts`. `onerror` attributes become inline handlers in server-rendered HTML, which the CSP blocks. A failed image must never change stored data.
 - **Typography & layout preferences:** Use standard Tailwind font-size classes (`text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl`), not arbitrary `text-[Npx]`/`text-[Nrem]` values. Root font size (`small` 100% / `medium` 110% / `large` 125%) and card density (`minimal` / `standard` / `detailed`) are driven by `html[data-font-size]` and `html[data-card-layout]` in `src/app.css` and bootstrapped in `src/app.html` from `localStorage`.

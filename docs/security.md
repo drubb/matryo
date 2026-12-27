@@ -56,13 +56,19 @@ The address can also end up in the access logs of a reverse proxy. Tokens with a
 
 ## Access checks
 
-The server checks access on every request. Boards, images, and other items of another account look the same as ones that do not exist (`404`).
+The server checks access on every request. Boards, images, attached files, and other items of another account look the same as ones that do not exist (`404`).
 
 Earlier versions of an entry are visible to the owner, and to editors only as far as they had access to the entry at that time. Removing something from a text does not remove it from the earlier versions, which only the owner can delete.
 
+## Attached files
+
+People can attach files of any type. Matryo does not check their content, for example for viruses. It sends them only to people who can see the entry, always as a download with a neutral type, and with a policy that keeps scripts from running (`Content-Security-Policy: default-src 'none'; sandbox`). Names lose characters that could hide what type a file has.
+
+There is a limit for the size of a file, but none for all files together. Keep an eye on the free space if you invite people you do not know well.
+
 ## Files on the device
 
-A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection. Boards, API responses, and images are never part of it.
+A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection. Boards, API responses, images, and attached files are never part of it.
 
 When you share something with the installed app from another app, your browser keeps the title and the text until you save. Only a web address goes to your Matryo server right away, to check whether you have saved it already. Matryo does not contact the website before you save or ask for a preview. If the service worker is not active, or if you use the address with `?url=` yourself, for example in an iPhone shortcut, the shared text is part of the address and can end up in the access logs of the server or a reverse proxy.
 

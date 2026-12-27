@@ -8,6 +8,7 @@
   } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
+  import { formatFileSize } from '#lib/file-size.js';
   import { applyFontSize, FONT_SIZE_OPTIONS } from '#lib/font-size.js';
   import { applyCardLayout, CARD_LAYOUT_OPTIONS } from '#lib/card-layout.js';
   import ApiTokenSettings from './ApiTokenSettings.svelte';
@@ -70,7 +71,12 @@
 
   // Data export / import
   let importInputEl = $state<HTMLInputElement | null>(null);
-  let pendingImport = $state<{ filename: string; payload: unknown; counts: string } | null>(null);
+  let pendingImport = $state.raw<{
+    filename: string;
+    body: string | File;
+    type: string;
+    description: string;
+  } | null>(null);
   let importing = $state(false);
   let dataError = $state('');
   let dataSuccess = $state('');
@@ -169,6 +175,16 @@
     dataError = '';
     dataSuccess = '';
     try {
+      if (/\.zip$/i.test(file.name)) {
+        // The server reads it, since it can be larger than the memory of the browser
+        pendingImport = {
+          filename: file.name,
+          body: file,
+          type: 'application/zip',
+          description: formatFileSize(file.size),
+        };
+        return;
+      }
       const text = await file.text();
       const parsed = JSON.parse(text) as {
         version?: number;
@@ -181,16 +197,20 @@
         !Array.isArray(parsed.entries) ||
         !Array.isArray(parsed.columns)
       ) {
-        throw new Error('This file is not a valid Matryo v1 JSON export.');
+        throw new Error('This file is not an export of Matryo.');
       }
       pendingImport = {
         filename: file.name,
-        payload: parsed,
-        counts: `${parsed.entries.length} entries, ${parsed.columns.length} columns, ${(parsed.templates ?? []).length} templates`,
+        body: text,
+        type: 'application/json',
+        description: `${parsed.entries.length} entries, ${parsed.columns.length} columns, ${(parsed.templates ?? []).length} templates`,
       };
     } catch (err) {
       pendingImport = null;
-      dataError = err instanceof Error ? err.message : 'Could not read export file.';
+      dataError =
+        err instanceof Error && !(err instanceof SyntaxError)
+          ? err.message
+          : 'This file is not an export of Matryo.';
     }
   }
 
@@ -205,11 +225,13 @@
         columns: number;
         templates: number;
         importedUploads: number;
+        importedFiles: number;
       }>('/api/import', {
         method: 'POST',
-        body: JSON.stringify(pendingImport.payload),
+        headers: { 'Content-Type': pendingImport.type },
+        body: pendingImport.body,
       });
-      dataSuccess = `Imported ${res.entries} entries, ${res.columns} columns, ${res.templates} templates, and ${res.importedUploads} images.`;
+      dataSuccess = `Imported ${res.entries} entries, ${res.columns} columns, ${res.templates} templates, ${res.importedUploads} images, and ${res.importedFiles} attached files.`;
       pendingImport = null;
       await onImported?.();
     } catch (err) {
@@ -623,8 +645,8 @@
         <div>
           <h2 class="text-sm font-semibold text-[var(--text-primary)]">Data &amp; Backup</h2>
           <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Export your boards as one JSON file, including images. Before an import replaces your
-            workspace, the server saves a copy of the database under <code
+            Export your boards as one ZIP file, including images and attached files. Before an
+            import replaces your workspace, the server saves a copy of the database under <code
               class="rounded bg-[var(--bg-muted)] px-1 font-mono"
             >
               data/backups
@@ -635,12 +657,12 @@
 
         <div class="flex flex-wrap items-center gap-2">
           <a
-            href="/api/export"
+            href="/api/export?format=zip"
             download
             class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)]"
           >
             <Download class="h-3.5 w-3.5" />
-            Export JSON
+            Export ZIP
           </a>
           <button
             type="button"
@@ -649,13 +671,14 @@
             class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent)] disabled:opacity-50"
           >
             <Upload class="h-3.5 w-3.5" />
-            Import JSON
+            Import ZIP or JSON
           </button>
           <input
             bind:this={importInputEl}
             type="file"
-            accept="application/json,.json"
+            accept="application/zip,.zip,application/json,.json"
             class="hidden"
+            data-workspace-import
             onchange={handleImportFileSelected}
           />
         </div>
@@ -666,7 +689,7 @@
           >
             <p class="text-xs leading-relaxed text-[var(--text-primary)]">
               Replace all your boards, cards, links, labels, and templates with
-              <strong>{pendingImport.filename}</strong> ({pendingImport.counts})? Your account
+              <strong>{pendingImport.filename}</strong> ({pendingImport.description})? Your account
               credentials and API tokens will not be changed.
             </p>
             {#if sharedTemplateCount > 0}

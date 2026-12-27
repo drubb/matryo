@@ -247,6 +247,13 @@ async function seedSampleData() {
     await send(`/api/entries/${teamCard.id}/comments`, 'POST', author, { body: 'A comment' });
   }
 
+  for (const [entry, owner] of [
+    [teamCard, cookie],
+    [sharedCard, guestCookie],
+  ]) {
+    await send(`/api/entries/${entry.id}/attachments`, 'POST', owner, { a: 'file' });
+  }
+
   await send('/api/auth/tokens', 'POST', cookie, {
     name: 'Chrome',
     scope: 'extension',
@@ -521,6 +528,11 @@ async function main() {
       await closeDialog();
       await page.click('button[aria-label="Edit card Team Card"]');
       await page.waitForSelector('dialog[open] button[aria-label="Edit comment"]');
+      await page.click('dialog[open] button[aria-label^="Remove file"]');
+      await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Undo');
+      totalViolations += await runAuditOnPage(page, pourBundle, `removed file (${theme})`);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('dialog[open] button[aria-label^="Remove file"]');
       await page.click('dialog[open] button[aria-label="Edit comment"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `comments (${theme})`);
       // The first Escape only ends editing the comment

@@ -26,6 +26,10 @@ export function describeActivity(item: ActivityItem): { before: string; after: s
       return { before: 'assigned', after: `to ${joinWords(detail.people ?? [])}` };
     case 'commented':
       return { before: 'commented on', after: '' };
+    case 'attached':
+      return { before: 'added a file to', after: '' };
+    case 'detached':
+      return { before: 'removed a file from', after: '' };
     case 'moved':
       return { before: 'moved', after: `to ${column}` };
     case 'moved_in':
