@@ -121,7 +121,7 @@ Everything that was added or changed since the upgrade is lost.
 3. Copy the `matryo.db.bak-v…` file from the time of the upgrade to `matryo.db`.
 4. Start the older version.
 
-### Notes for 2.8.0 (schema version 13)
+### Notes for 2.8.0 (schema version 14)
 
 - Cards and links can now have attached files. They are stored in `uploads/files/`, so your backups contain them without a change. Expect `uploads/` to grow, or change the [size limit](installation.md#environment-variables) with `MATRYO_MAX_ATTACHMENT_MB`. The value `0` turns attaching files off.
 - A reverse proxy can have a limit of its own for requests, such as `client_max_body_size` in nginx with a default of 1 MB. Set it to at least the size limit for files.

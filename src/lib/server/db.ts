@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 13;
+export const LATEST_SCHEMA_VERSION = 14;
 
 let singleton: DatabaseSync | null = null;
 
@@ -598,6 +598,21 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
           columns_json TEXT NOT NULL
         );
         PRAGMA user_version = 13;
+      `);
+    });
+  }
+
+  // Migration v14: votes for cards and links on shared boards
+  if (getSchemaVersion(db) < 14) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE entry_votes (
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          PRIMARY KEY (entry_id, user_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX idx_entry_votes_user ON entry_votes(user_id);
+        PRAGMA user_version = 14;
       `);
     });
   }

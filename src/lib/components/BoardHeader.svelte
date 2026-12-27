@@ -63,6 +63,9 @@
     onSaveTemplate: () => void;
   } = $props();
 
+  let sortOrders = $derived(
+    SORT_ORDERS.filter(({ value }) => value !== 'votes' || isShared || sort.order === 'votes'),
+  );
   let isCollection = $derived(board.type === 'collection');
   let convertLabel = $derived(
     isCollection ? 'Convert collection to board' : 'Convert board to collection',
@@ -166,7 +169,7 @@
         aria-label="Sort entries"
         class="cursor-pointer bg-transparent pr-1.5 focus:outline-none"
       >
-        {#each SORT_ORDERS as { value, label } (value)}
+        {#each sortOrders as { value, label } (value)}
           <option {value} class="bg-[var(--bg-surface)] text-[var(--text-primary)]">{label}</option>
         {/each}
       </select>

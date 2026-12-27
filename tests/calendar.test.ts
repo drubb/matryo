@@ -61,7 +61,7 @@ describe('schema v10', () => {
       const before = listApiTokens(db, me.id);
       expect(before[1]).toMatchObject({ name: 'Script', lastUsedAt: expect.any(String) });
       db.exec(
-        'DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions; PRAGMA user_version = 9',
+        'DROP TABLE entry_votes; DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions; PRAGMA user_version = 9',
       );
       db.close();
       db = openDatabase(file);

@@ -7,15 +7,19 @@
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import MarkdownPreview from './MarkdownPreview.svelte';
   import Modal from './Modal.svelte';
+  import VoteList from './VoteList.svelte';
 
   /** Shows a card or link to people who cannot edit it. */
   let {
     entry,
+    isShared,
     labels,
     onCountsChanged,
     onClose,
   }: {
     entry: EntrySummary | null;
+    /** Whether other people can see the board, which is what votes are for. */
+    isShared: boolean;
     labels: Label[];
     onCountsChanged: (entryId: string, counts: EntryCounts) => void;
     onClose: () => void;
@@ -49,6 +53,13 @@
         <p class="text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
           {entry.description}
         </p>
+      {/if}
+      {#if isShared}
+        <VoteList
+          entryId={entry.id}
+          hasVoted={entry.hasVoted}
+          onChanged={(counts) => onCountsChanged(entry.id, counts)}
+        />
       {/if}
       <AttachmentList
         entryId={entry.id}

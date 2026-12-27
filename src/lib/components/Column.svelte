@@ -45,6 +45,7 @@
     onDeleteColumn,
     onCreateEntry,
     onToggleFavoriteEntry,
+    onToggleVote,
     onEditEntry,
     onDeleteEntry,
     onOpenBoard,
@@ -83,6 +84,7 @@
     onDeleteColumn: (column: ColumnWithEntries) => void;
     onCreateEntry: (columnId: string, payload: CreateEntryPayload) => Promise<void>;
     onToggleFavoriteEntry?: (entry: EntrySummary) => void;
+    onToggleVote?: (entry: EntrySummary) => void;
     onEditEntry: (entry: EntrySummary) => void;
     onDeleteEntry: (entry: EntrySummary) => void;
     onOpenBoard: (boardId: string) => void;
@@ -328,6 +330,7 @@
           onDrop={onEntryDrop}
           onToggleKeyboardDrag={onToggleEntryKeyboardDrag}
           onToggleFavorite={onToggleFavoriteEntry}
+          {onToggleVote}
           onEdit={onEditEntry}
           onDelete={onDeleteEntry}
           {onOpenBoard}

@@ -101,7 +101,7 @@ describe('search in comments', () => {
       add(me, ROOT_BOARD_ID, { title: 'No comments' });
       // The index as schema v8 had it
       db.exec(`
-        DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions;
+        DROP TABLE entry_votes; DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions;
         DROP TRIGGER comments_fts_insert;
         DROP TRIGGER comments_fts_update;
         DROP TRIGGER comments_fts_delete;

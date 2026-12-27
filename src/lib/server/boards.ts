@@ -34,7 +34,8 @@ import {
   type Actor,
 } from './access.js';
 import { clearActivity, logActivity } from './activity.js';
-import { removeStaleAssignees, setEntryAssignees } from './assignees.js';
+import { setEntryAssignees } from './assignees.js';
+import { removeStalePeople } from './entry-people.js';
 import { contentWriter, readEntryContent, type ContentColumn } from './content.js';
 import { withTransaction } from './db.js';
 import { isAllowedEmbedUrl } from '#lib/types.js';
@@ -70,6 +71,7 @@ interface RawEntryRow {
   assignees_json: string;
   comment_count: number;
   attachment_count: number;
+  voters_json: string;
   created_at: string;
   updated_at: string;
   card_count?: number;
@@ -92,6 +94,7 @@ export function isContainerType(type: EntryType): type is 'board' | 'collection'
 }
 
 function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
+  const voters = JSON.parse(row.voters_json) as number[];
   const base: EntrySummary = {
     id: toApiId(actor, row.id),
     columnId: row.column_id,
@@ -106,6 +109,8 @@ function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
     assignees: JSON.parse(row.assignees_json) as Person[],
     commentCount: Number(row.comment_count),
     attachmentCount: Number(row.attachment_count),
+    voteCount: voters.length,
+    hasVoted: voters.includes(actor.id),
     revision: Number(row.revision),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -139,6 +144,7 @@ const ENTRY_SELECT = `SELECT
   (SELECT COUNT(*) FROM comments co WHERE co.entry_id = e.id) AS comment_count,
   (SELECT COUNT(*) FROM attachments at
    WHERE at.entry_id = e.id AND at.deleted_at IS NULL) AS attachment_count,
+  (SELECT json_group_array(v.user_id) FROM entry_votes v WHERE v.entry_id = e.id) AS voters_json,
   (SELECT COUNT(*) FROM entries child JOIN columns cc ON cc.id = child.column_id
    WHERE cc.board_id = e.id AND child.archived_at IS NULL
      AND child.type IN ('card', 'link')) AS card_count,
@@ -1081,7 +1087,7 @@ export function applyEntryUpdate(
     }
     if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
     if (changesBoard) {
-      removeStaleAssignees(db, entryId);
+      removeStalePeople(db, entryId);
       // Its log and its versions were written for the people who could see it until now.
       if (audienceOf(db, entryId).some((id) => !oldAudience.has(id))) {
         clearActivity(db, entryId);

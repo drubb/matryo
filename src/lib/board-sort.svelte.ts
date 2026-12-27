@@ -1,7 +1,7 @@
 import { toasts } from './toast.svelte.js';
 import type { EntrySummary } from './types.js';
 
-export type SortOrder = 'manual' | 'due' | 'title' | 'newest' | 'oldest' | 'changed';
+export type SortOrder = 'manual' | 'due' | 'title' | 'newest' | 'oldest' | 'changed' | 'votes';
 
 export const SORT_ORDERS: ReadonlyArray<{ value: SortOrder; label: string }> = [
   { value: 'manual', label: 'Manual order' },
@@ -10,6 +10,8 @@ export const SORT_ORDERS: ReadonlyArray<{ value: SortOrder; label: string }> = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'changed', label: 'Recently changed' },
+  // Only offered on shared boards
+  { value: 'votes', label: 'Most votes' },
 ];
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -26,6 +28,7 @@ const COMPARE: Record<
   newest: (a, b) => compareText(b.createdAt, a.createdAt),
   oldest: (a, b) => compareText(a.createdAt, b.createdAt),
   changed: (a, b) => compareText(b.updatedAt, a.updatedAt),
+  votes: (a, b) => b.voteCount - a.voteCount,
 };
 
 /** Entries that are equal keep the order they were given by hand. */

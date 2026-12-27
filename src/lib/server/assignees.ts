@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { personName } from '#lib/people.js';
-import { canAccess, SUBTREE } from './access.js';
+import { canAccess } from './access.js';
 import { DomainError } from './errors.js';
 
 interface AssignableUser {
@@ -51,28 +51,4 @@ export function setEntryAssignees(
   const remove = db.prepare('DELETE FROM entry_assignees WHERE entry_id = ? AND user_id = ?');
   for (const id of removed) remove.run(entryId, id);
   return names;
-}
-
-/** Puts back an assignment from the trash if the person still exists and can see the entry. */
-export function restoreAssignee(db: DatabaseSync, entryId: string, userId: number): void {
-  const user = db.prepare(`${USER_SELECT} WHERE id = ?`).get(userId) as AssignableUser | undefined;
-  if (!user || !canSee(db, user, entryId)) return;
-  db.prepare('INSERT OR IGNORE INTO entry_assignees (entry_id, user_id) VALUES (?, ?)').run(
-    entryId,
-    userId,
-  );
-}
-
-/** Ends assignments of people who can no longer see an entry or something inside it. */
-export function removeStaleAssignees(db: DatabaseSync, entryId: string): void {
-  const rows = db
-    .prepare(
-      `${SUBTREE}
-       SELECT a.entry_id, u.id, u.root_board_id
-       FROM entry_assignees a JOIN users u ON u.id = a.user_id
-       WHERE a.entry_id IN (SELECT id FROM subtree)`,
-    )
-    .all(entryId) as unknown as Array<AssignableUser & { entry_id: string }>;
-  const remove = db.prepare('DELETE FROM entry_assignees WHERE entry_id = ? AND user_id = ?');
-  for (const row of rows) if (!canSee(db, row, row.entry_id)) remove.run(row.entry_id, row.id);
 }

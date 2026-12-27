@@ -192,6 +192,7 @@ export function exportWorkspace(
     )
     .all(...own, actor.id) as unknown as WorkspaceExport['comments'];
 
+  // Without votes, since imported boards are private and cannot have any.
   return {
     version: 1,
     exportedAt: new Date().toISOString(),

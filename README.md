@@ -38,7 +38,7 @@ docker run -d \
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing
 - Comments on cards and links
 - Earlier versions of every text, with a comparison
-- Live updates, assigned people, and an activity log on shared boards
+- Live updates, assigned people, votes, and an activity log on shared boards
 - Installable as an app on phones and computers, and in the share menu of Android
 - Light and dark theme, three font sizes, and three card layouts
 - Files of any type on cards and links

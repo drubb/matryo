@@ -4,9 +4,9 @@ import type { EntryType, TrashItem } from '#lib/types.js';
 import { personName } from '#lib/people.js';
 import { audienceOf, canAccess, toApiId, type Actor } from './access.js';
 import { logActivity } from './activity.js';
-import { restoreAssignee } from './assignees.js';
 import { restoreAttachments } from './attachments.js';
 import { withTransaction } from './db.js';
+import { restorePerson } from './entry-people.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
 import { syncEntryUploads } from './upload-access.js';
@@ -37,6 +37,8 @@ interface TrashPayload {
   audience?: number[];
   /** Absent in items from before schema v12. */
   attachments?: Row[];
+  /** Absent in items from before schema v14. */
+  votes?: Array<{ entry_id: string; user_id: number }>;
 }
 
 interface RawTrashRow {
@@ -126,6 +128,11 @@ function collectSubtree(
        WHERE a.deleted_at IS NULL ORDER BY a.rowid`,
     )
     .all(id) as Row[];
+  const votes = db
+    .prepare(
+      `${subtree} SELECT v.entry_id, v.user_id FROM entry_votes v JOIN subtree s ON s.id = v.entry_id`,
+    )
+    .all(id) as unknown as TrashPayload['votes'];
   return {
     rootId: id,
     entries,
@@ -139,6 +146,7 @@ function collectSubtree(
     comments,
     versions,
     attachments,
+    votes,
     audience: audienceOf(db, boardId),
   };
 }
@@ -366,7 +374,10 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
     insertMember.run(m.board_id, m.role, m.created_at, m.user_id, owner.id);
   }
 
-  for (const a of payload.assignees ?? []) restoreAssignee(db, a.entry_id, a.user_id);
+  for (const a of payload.assignees ?? []) {
+    restorePerson(db, 'entry_assignees', a.entry_id, a.user_id);
+  }
+  for (const v of payload.votes ?? []) restorePerson(db, 'entry_votes', v.entry_id, v.user_id);
   const insertComment = db.prepare(
     `INSERT INTO comments (id, entry_id, user_id, author_name, body, created_at, updated_at)
      VALUES (?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?)`,

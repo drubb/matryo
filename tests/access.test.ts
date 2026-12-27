@@ -42,6 +42,12 @@ interface Endpoint {
   shared?: [viewer: number, editor: number];
 }
 
+/** These only work on a board that is shared with somebody. */
+const NEEDS_MEMBER = new Set([
+  'DELETE /api/boards/[id]/members/[userId]',
+  'PUT /api/entries/[id]/votes',
+]);
+
 const READ: [number, number] = [200, 200];
 const WRITE: [number, number] = [403, 200];
 const CREATE: [number, number] = [403, 201];
@@ -130,6 +136,10 @@ const ENDPOINTS: Record<string, Endpoint> = {
   },
   'POST /api/entries/[id]/duplicate': { scope: 'item', tokens: WRITERS, shared: CREATE },
   'GET /api/entries/[id]/stats': { scope: 'item', tokens: READERS, shared: READ },
+  // Everyone who can see an entry has a vote
+  'GET /api/entries/[id]/votes': { scope: 'item', tokens: READERS, shared: READ },
+  'PUT /api/entries/[id]/votes': { scope: 'item', tokens: WRITERS, shared: READ },
+  'DELETE /api/entries/[id]/votes': { scope: 'item', tokens: WRITERS, shared: READ },
   'GET /api/entries/[id]/comments': { scope: 'item', tokens: READERS, shared: READ },
   'POST /api/entries/[id]/comments': {
     scope: 'item',
@@ -407,6 +417,7 @@ const aliceData = () =>
       'entry_versions',
       'attachments',
       'template_contents',
+      'entry_votes',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 
@@ -476,7 +487,7 @@ describe('access to every endpoint', () => {
   it('gives owners access to their own items', async () => {
     for (const { key, method, route, endpoint } of list('item')) {
       const f = await createFixture();
-      if (key === 'DELETE /api/boards/[id]/members/[userId]') await share(f, 'admin', 'viewer');
+      if (NEEDS_MEMBER.has(key)) await share(f, 'admin', 'viewer');
       const res = await request('alice', method, itemUrl(route, f), bodyFor(endpoint, f));
       expect(res.status, `${key}: ${res.text}`).toBeLessThan(300);
     }
@@ -613,6 +624,7 @@ describe('access to every endpoint', () => {
     ]) {
       // A new one each time, since some of the requests delete what they are about
       const f = await createFixture();
+      if (NEEDS_MEMBER.has(key)) await share(f, 'admin', 'viewer');
       const before = aliceData();
       const send = (who: Who) => request(who, method, itemUrl(route, f), bodyFor(endpoint, f));
       if (!endpoint.tokens?.includes(scope)) {

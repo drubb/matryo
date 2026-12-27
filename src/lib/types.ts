@@ -84,6 +84,9 @@ export interface EntrySummary {
   assignees: Person[];
   commentCount: number;
   attachmentCount: number;
+  /** Only shown on shared boards. */
+  voteCount: number;
+  hasVoted: boolean;
   /** Increases with every content change; used to detect conflicting edits. */
   revision: number;
   createdAt: string;
@@ -97,7 +100,9 @@ export interface EntrySummary {
 }
 
 /** Numbers on a card that change without a change of the entry itself. */
-export type EntryCounts = Partial<Pick<EntrySummary, 'commentCount' | 'attachmentCount'>>;
+export type EntryCounts = Partial<
+  Pick<EntrySummary, 'commentCount' | 'attachmentCount' | 'voteCount' | 'hasVoted'>
+>;
 
 export interface MarkdownSummary {
   plainSnippet: string;

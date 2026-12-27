@@ -11,6 +11,7 @@
     Pencil,
     Play,
     Star,
+    ThumbsUp,
     Trash2,
     Users,
     Workflow,
@@ -40,6 +41,7 @@
     onDrop,
     onToggleKeyboardDrag,
     onToggleFavorite,
+    onToggleVote,
     onEdit,
     onDelete,
     onOpenBoard,
@@ -62,6 +64,8 @@
     onDrop: (entry: EntrySummary, mode: EntryDropMode, e: DragEvent) => void;
     onToggleKeyboardDrag?: (entry: EntrySummary) => void;
     onToggleFavorite?: (entry: EntrySummary) => void;
+    /** Set on shared boards. */
+    onToggleVote?: (entry: EntrySummary) => void;
     onEdit: (entry: EntrySummary) => void;
     onDelete: (entry: EntrySummary) => void;
     onOpenBoard: (boardId: string) => void;
@@ -449,6 +453,7 @@
         <EntryMeta
           {entry}
           {labels}
+          votes={onToggleVote ? entry.voteCount : 0}
           tasks={mdSummary && mdSummary.tasksTotal > 0
             ? { done: mdSummary.tasksDone, total: mdSummary.tasksTotal }
             : null}
@@ -475,6 +480,23 @@
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
               >
                 <Star class="h-3.5 w-3.5 {entry.isFavorite ? 'fill-current' : ''}" />
+              </button>
+            {/if}
+            {#if onToggleVote && !isContainer}
+              <button
+                type="button"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onToggleVote(entry);
+                }}
+                aria-label={`Vote for ${entry.title}`}
+                aria-pressed={entry.hasVoted}
+                title={entry.hasVoted ? 'Take back your vote' : 'Vote'}
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.hasVoted
+                  ? 'text-[var(--accent)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+              >
+                <ThumbsUp class="h-3.5 w-3.5 {entry.hasVoted ? 'fill-current' : ''}" />
               </button>
             {/if}
             {#if !readOnly}<button

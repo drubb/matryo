@@ -13,7 +13,7 @@ import {
   VISIBLE_BOARDS,
   type Actor,
 } from './access.js';
-import { removeStaleAssignees } from './assignees.js';
+import { removeStalePeople } from './entry-people.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
@@ -146,7 +146,7 @@ export function removeBoardMember(
     if (Number(res.changes) === 0) {
       throw new DomainError(404, 'This access was not given on this board');
     }
-    removeStaleAssignees(db, boardId);
+    removeStalePeople(db, boardId);
   });
 }
 

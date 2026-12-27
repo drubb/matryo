@@ -252,6 +252,9 @@ async function seedSampleData() {
     [sharedCard, guestCookie],
   ]) {
     await send(`/api/entries/${entry.id}/attachments`, 'POST', owner, { a: 'file' });
+    for (const voter of [cookie, guestCookie]) {
+      await send(`/api/entries/${entry.id}/votes`, 'PUT', voter);
+    }
   }
 
   await send('/api/auth/tokens', 'POST', cookie, {

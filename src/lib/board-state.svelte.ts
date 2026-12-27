@@ -189,6 +189,22 @@ export class BoardState {
     );
   }
 
+  toggleVote(entry: EntrySummary): Promise<boolean> {
+    const hasVoted = !entry.hasVoted;
+    return this.optimistic(
+      () =>
+        this.replaceEntry(entry.id, {
+          hasVoted,
+          voteCount: entry.voteCount + (hasVoted ? 1 : -1),
+        }),
+      () =>
+        apiRequest(`/api/entries/${encodeURIComponent(entry.id)}/votes`, {
+          method: hasVoted ? 'PUT' : 'DELETE',
+        }),
+      { failure: 'Failed to change your vote', scope: 'board' },
+    );
+  }
+
   async createEntry(columnId: string, payload: CreateEntryPayload): Promise<void> {
     try {
       const created = await apiRequest<EntrySummary>(

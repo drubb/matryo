@@ -35,6 +35,7 @@
   import LinkFallbackPreview from './LinkFallbackPreview.svelte';
   import MarkdownEditor from './MarkdownEditor.svelte';
   import VersionList from './VersionList.svelte';
+  import VoteList from './VoteList.svelte';
 
   let {
     open = false,
@@ -44,6 +45,7 @@
     currentIndex = 0,
     localColumns = [],
     isSorted = false,
+    isShared = false,
     boardTree = [],
     owner = null,
     labels,
@@ -63,6 +65,8 @@
     boardTree: BoardTreeNode[];
     /** Whether the board is shown in another order than the one set by hand. */
     isSorted?: boolean;
+    /** Whether other people can see the board, which is what votes are for. */
+    isShared?: boolean;
     /** Owner of the board, if it belongs to somebody else. */
     owner?: Person | null;
     labels: Label[];
@@ -838,6 +842,13 @@
         {/if}
 
         {#if showComments && open}
+          {#if isShared}
+            <VoteList
+              entryId={entry.id}
+              hasVoted={entry.hasVoted}
+              onChanged={(counts) => entry && onCountsChanged?.(entry.id, counts)}
+            />
+          {/if}
           <AttachmentList
             bind:this={attachmentList}
             bind:uploading={attaching}

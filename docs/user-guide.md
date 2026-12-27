@@ -83,13 +83,13 @@ On a phone or tablet, put your finger on the handle and move it right away. Near
 
 ### Sorting
 
-The list with the arrows above a board sorts the entries in every column by due date, title, or the time they were added or changed. This only changes what you see. The order set by hand stays as it is and comes back with **Manual order**. Your browser remembers the choice for each board.
+The list with the arrows above a board sorts the entries in every column by due date, title, or the time they were added or changed, and shared boards also by [votes](#working-together). This only changes what you see. The order set by hand stays as it is and comes back with **Manual order**. Your browser remembers the choice for each board.
 
 While a board is sorted, you can still move entries to another column, where they go to the end of the manual order. Moving them up or down inside a column only works in the manual order.
 
 ### Duplicating
 
-**Duplicate** in the dialog of an entry adds a copy right below it. The copy of a board or collection contains everything inside it, up to 2000 entries. Labels, due dates, images, and files are copied as well. Comments, earlier versions, assigned people, favorites, and archived entries are not, and neither are the people a board inside it is shared with.
+**Duplicate** in the dialog of an entry adds a copy right below it. The copy of a board or collection contains everything inside it, up to 2000 entries. Labels, due dates, images, and files are copied as well. Comments, votes, earlier versions, assigned people, favorites, and archived entries are not, and neither are the people a board inside it is shared with.
 
 ### Several entries at once
 
@@ -136,7 +136,7 @@ Open a board and click **Share** to give other users access to it and everything
 
 | Access   | Allows                                                                                                                                            |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Can view | Open boards, cards, links, and the archive, and mark favorites                                                                                    |
+| Can view | Open boards, cards, links, and the archive, mark favorites, and vote                                                                              |
 | Can edit | Also create, change, move, duplicate, and delete everything inside the board, but not move, archive, duplicate, or delete the shared board itself |
 | Owner    | Also share the board, take away access, and move items out of it. Boards belong to the user whose Home they are in, never to admins               |
 
@@ -154,6 +154,7 @@ This is how people work together on a shared board:
 - Changes by others appear on their own. While you drag something or have a dialog open, they wait until you are done.
 - Everyone with access to a board can be assigned to the cards, links, and boards in it. An assignment ends when the person loses access.
 - Editors and the owner can comment on cards and links, and viewers can read along. Authors can change and delete their comments, and the owner of the board can delete all of them.
+- Everyone with access, including viewers, can vote for cards and links with the thumb on a card or in its dialog, for example to choose from a list of ideas. Each person has one vote for each entry and can take it back. Cards show how many votes they have, the dialog shows who they are from, and the board can be [sorted](#sorting) by them. A vote ends when the person loses access.
 - **Activity** lists who added, changed, moved, archived, deleted, or commented on something, for 90 days. It starts when a board is shared, and new members only see what happened since they joined.
 
 Matryo sends no notifications.
@@ -190,7 +191,7 @@ This opens Safari, so you have to be signed in there. The page also works as a b
 Under **Settings → Data & Backup**, you can save your boards as a ZIP file, including images and [attached files](#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
 
 - The ZIP file contains the data in `matryo.json`, and images and files in folders, so you can also open them without Matryo.
-- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries.
+- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes.
 - An import replaces your boards, so other people lose access to boards you shared.
 - Imported comments of other people keep the name but are not linked to an account.
 - Imported templates are private, even if you had made them available to everyone.

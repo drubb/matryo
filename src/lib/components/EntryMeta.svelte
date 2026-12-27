@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { CalendarClock, ListChecks, MessageSquare, Paperclip, UserRound } from '@lucide/svelte';
+  import {
+    CalendarClock,
+    ListChecks,
+    MessageSquare,
+    Paperclip,
+    ThumbsUp,
+    UserRound,
+  } from '@lucide/svelte';
   import { formatDueDate, getDueState } from '#lib/due-date.js';
   import { personName } from '#lib/people.js';
   import type { EntrySummary, Label } from '#lib/types.js';
@@ -9,6 +16,7 @@
     entry,
     labels,
     tasks = null,
+    votes = 0,
     now = new Date(),
   }: {
     entry: Pick<
@@ -17,6 +25,8 @@
     >;
     labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
     tasks?: { done: number; total: number } | null;
+    /** Number of votes, on shared boards. */
+    votes?: number;
     now?: Date;
   } = $props();
 
@@ -27,7 +37,7 @@
   );
 </script>
 
-{#if entryLabels.length > 0 || entry.dueDate || tasks || entry.assignees.length > 0 || entry.commentCount > 0 || entry.attachmentCount > 0}
+{#if entryLabels.length > 0 || entry.dueDate || tasks || entry.assignees.length > 0 || entry.commentCount > 0 || entry.attachmentCount > 0 || votes > 0}
   <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium">
     {#each entryLabels as label (label.id)}
       <LabelChip {label} />
@@ -66,6 +76,16 @@
         <span class="truncate">{personName(person)}</span>
       </span>
     {/each}
+    {#if votes > 0}
+      <span
+        title={`${votes} ${votes === 1 ? 'vote' : 'votes'}`}
+        class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-muted)] tabular-nums"
+      >
+        <ThumbsUp class="h-3 w-3" aria-hidden="true" />
+        {votes}
+        <span class="sr-only">{votes === 1 ? 'vote' : 'votes'}</span>
+      </span>
+    {/if}
     {#if entry.attachmentCount > 0}
       <span
         title={`${entry.attachmentCount} ${entry.attachmentCount === 1 ? 'file' : 'files'}`}

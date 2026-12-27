@@ -251,6 +251,7 @@ export const MCP_TOOLS: McpTool[] = [
               ...(entry.assignees.length > 0 ? { assignees: entry.assignees.map(personName) } : {}),
               ...(entry.commentCount > 0 ? { comments: entry.commentCount } : {}),
               ...(entry.attachmentCount > 0 ? { files: entry.attachmentCount } : {}),
+              ...(entry.voteCount > 0 ? { votes: entry.voteCount } : {}),
             };
           }),
         })),

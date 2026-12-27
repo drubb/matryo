@@ -380,6 +380,15 @@
     await invalidateAll();
   }
 
+  async function toggleVote(entry: EntrySummary) {
+    const button = document.activeElement as HTMLElement | null;
+    const isSaved = boardState.toggleVote(entry);
+    // Sorted by votes, the card can change its place, which takes the focus away.
+    await tick();
+    if (document.activeElement === document.body) button?.focus();
+    await isSaved;
+  }
+
   async function duplicateEntry(entry: EntrySummary) {
     const copy = await apiRequest<EntrySummary>(
       `/api/entries/${encodeURIComponent(entry.id)}/duplicate`,
@@ -559,6 +568,7 @@
               keyboardDrag.startEntry(e);
             }}
             onToggleFavorite={(e) => boardState.toggleFavoriteEntry(e)}
+            onToggleVote={initialDetail.isShared ? toggleVote : undefined}
             onEdit={openEntry}
             onDelete={deleteEntry}
             onOpenBoard={(boardId) => goto(boardHref(boardId))}
@@ -617,6 +627,7 @@
           onDeleteColumn={deleteColumn}
           onCreateEntry={(id, payload) => boardState.createEntry(id, payload)}
           onToggleFavoriteEntry={(entry) => boardState.toggleFavoriteEntry(entry)}
+          onToggleVote={initialDetail.isShared ? toggleVote : undefined}
           onEditEntry={openEntry}
           onDeleteEntry={deleteEntry}
           onOpenBoard={(boardId) => goto(boardHref(boardId))}
@@ -636,6 +647,7 @@
   currentColumnId={editingLocation?.column.id ?? null}
   currentIndex={editingLocation?.index ?? 0}
   isSorted={sort.active}
+  isShared={initialDetail.isShared}
   localColumns={boardState.isCollection
     ? []
     : columns.map((c) => ({ id: c.id, title: c.title, itemCount: c.entries.length }))}
@@ -664,6 +676,7 @@
 
 <EntryDetailsModal
   entry={readOnly ? editingEntry : null}
+  isShared={initialDetail.isShared}
   {labels}
   onCountsChanged={setCounts}
   onClose={() => (editingEntry = null)}

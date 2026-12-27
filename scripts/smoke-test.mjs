@@ -1595,6 +1595,85 @@ async function runUploadAndBrowserTests() {
       await context.close();
     });
 
+    await test('everyone on a shared board can vote, and boards can be sorted by votes', async () => {
+      const login = await fetch(`${srv.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({ username: 'guest', password: PASS }),
+      });
+      const [name, value] = login.headers.getSetCookie()[0].split(';')[0].split('=');
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Ideas',
+      });
+      const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      const [first, second] = [
+        await api(`/api/columns/${columnId}/entries`, 'POST', { type: 'card', title: 'First' }),
+        await api(`/api/columns/${columnId}/entries`, 'POST', { type: 'card', title: 'Second' }),
+      ];
+      const url = `${srv.origin}/boards/${board.id}`;
+      await page.goto(url, { waitUntil: 'networkidle2' });
+      const button = 'button[aria-label="Vote for Second"]';
+      assert.equal(await page.$(button), null);
+      assert.equal(await page.$('select[aria-label="Sort entries"] option[value="votes"]'), null);
+
+      const { people } = await api('/api/users');
+      const member = `/api/boards/${board.id}/members/${people.find((p) => p.username === 'guest').id}`;
+      await api(member, 'PUT', { role: 'viewer' });
+      const context = await browser.createBrowserContext();
+      const guest = await context.newPage();
+      guest.setDefaultTimeout(10_000);
+      guest.on('pageerror', (err) => pageErrors.push(err.message));
+      await guest.setViewport({ width: 1280, height: 800 });
+      await guest.setCookie({ name, value, url: srv.origin });
+      await guest.goto(url, { waitUntil: 'networkidle2' });
+      const shows = (p, id, text) =>
+        p.waitForFunction(
+          (id, text) => document.getElementById(`entry-${id}`)?.textContent.includes(text),
+          {},
+          id,
+          text,
+        );
+
+      // The card moves to the top, and the button keeps the focus
+      await page.reload({ waitUntil: 'networkidle2' });
+      await page.select('select[aria-label="Sort entries"]', 'votes');
+      await page.focus(button);
+      await page.keyboard.press('Enter');
+      await shows(page, second.id, '1 vote');
+      assert.equal(
+        await page.evaluate(() => document.activeElement?.getAttribute('aria-label')),
+        'Vote for Second',
+      );
+      assert.deepEqual(
+        await page.$$eval('[id^="entry-"]', (all) => all.map((el) => el.id)),
+        [second, first].map((e) => `entry-${e.id}`),
+      );
+      await shows(guest, second.id, '1 vote');
+
+      // A viewer votes in the dialog, and the other person sees it right away
+      await guest.click(`#entry-${second.id} button`);
+      await guest.waitForSelector('dialog[open] button[title="Vote for this entry"]');
+      await page.click('button[aria-label="Edit card Second"]');
+      await page.waitForSelector('dialog[open] button[title="Take back your vote"]');
+      await guest.click('dialog[open] button[title="Vote for this entry"]');
+      await page.waitForFunction(() => {
+        const text = document.querySelector('dialog[open]')?.textContent;
+        return text?.includes('Votes (2)') && text.includes('Guest Person');
+      });
+      await page.click('dialog[open] button[title="Take back your vote"]');
+      await page.waitForSelector('dialog[open] button[title="Vote for this entry"]');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await shows(page, second.id, '1 vote');
+      assert.equal(await page.$eval(button, (el) => el.getAttribute('aria-pressed')), 'false');
+      await api(member, 'DELETE');
+      assert.equal((await api(`/api/entries/${second.id}`)).voteCount, 0);
+      await context.close();
+      await api(`/api/entries/${board.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
+    });
+
     await test('templates can be made available to everyone and taken back', async () => {
       const login = await fetch(`${srv.origin}/api/auth/login`, {
         method: 'POST',

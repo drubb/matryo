@@ -135,7 +135,7 @@ export function notifyEntry(
     inside?: boolean;
     /** Whether the sidebar shows the change. By default, that depends on the entry. */
     sidebar?: boolean;
-    /** Whether comments or attached files have changed. */
+    /** Whether comments, attached files, or votes have changed. */
     details?: boolean;
   } = {},
 ): void {
