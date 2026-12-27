@@ -40,7 +40,7 @@
     /** Name of the whole tree for screen readers. */
     label?: string;
     rootTree?: BoardTreeNode[];
-    activeBoardId: string;
+    activeBoardId: string | null;
     ancestorIds: Set<string>;
     depth?: number;
     forceExpand?: boolean;

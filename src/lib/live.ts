@@ -91,8 +91,9 @@ class LiveUpdates {
   async #reload(): Promise<void> {
     const pending = this.#pending!;
     this.#pending = null;
-    const boardId = page.data.boardDetail?.board.id ?? 'root';
-    if (pending.checkAccess && boardId !== 'root') {
+    // Pages without a board show entries of all of them, so any change can matter.
+    const boardId: string | undefined = page.data.boardDetail?.board.id;
+    if (pending.checkAccess && boardId && boardId !== 'root') {
       try {
         await apiRequest(`/api/boards/${encodeURIComponent(boardId)}/members`);
       } catch (err) {
@@ -104,7 +105,7 @@ class LiveUpdates {
       }
     }
     if (pending.all) await invalidateAll();
-    else if (pending.boards.has(boardId)) await invalidate(BOARD_DEPENDENCY);
+    else if (!boardId || pending.boards.has(boardId)) await invalidate(BOARD_DEPENDENCY);
   }
 }
 

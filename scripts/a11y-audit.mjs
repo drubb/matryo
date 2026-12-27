@@ -225,6 +225,23 @@ async function seedSampleData() {
   await send(`/api/entries/${teamCard.id}`, 'PATCH', cookie, {
     assigneeIds: [ownPeople.people[0].id],
   });
+  // One entry for each group of My work, together with the overdue card above
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv');
+  const { data: me } = await send('/api/users', 'GET', guestCookie);
+  for (const [title, changes] of [
+    ['Due today', { dueDate: day(0) }],
+    ['Due soon', { dueDate: day(3) }],
+    ['Due later', { dueDate: day(30) }],
+    ['Without a date', { assigneeIds: [me.people[0].id] }],
+  ]) {
+    const { data: entry } = await send(
+      `/api/columns/${team.columns[0].id}/entries`,
+      'POST',
+      cookie,
+      { type: 'card', title },
+    );
+    await send(`/api/entries/${entry.id}`, 'PATCH', cookie, changes);
+  }
   for (const author of [cookie, guestCookie]) {
     await send(`/api/entries/${teamCard.id}/comments`, 'POST', author, { body: 'A comment' });
   }
@@ -479,6 +496,18 @@ async function main() {
       await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `collection (${theme})`);
 
+      // 5b. My work
+      const auditMyWork = async (label) => {
+        await page.goto(`${ORIGIN}/my-work`, { waitUntil: 'networkidle2' });
+        await page.evaluate((t) => {
+          document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+        }, theme);
+        await page.waitForFunction(() => document.querySelectorAll('main section').length === 5);
+        await new Promise((r) => setTimeout(r, 250));
+        totalViolations += await runAuditOnPage(page, pourBundle, `${label} (${theme})`);
+      };
+      await auditMyWork('/my-work');
+
       // 6. Mobile viewport + drawer
       await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
       await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
@@ -488,6 +517,8 @@ async function main() {
       }, theme);
       await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/ mobile (${theme})`);
+      await auditMyWork('/my-work mobile');
+      await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
 
       await page.click('button[aria-label="Open boards sidebar"]');
       await new Promise((r) => setTimeout(r, 150));

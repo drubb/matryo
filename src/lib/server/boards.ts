@@ -30,6 +30,7 @@ import {
   ROOT_BOARD_ID,
   toApiId,
   VISIBLE_BOARDS,
+  VISIBLE_ENTRY,
   visibleBoardsParams,
   type Actor,
 } from './access.js';
@@ -223,7 +224,8 @@ function resolveNewColumns(
   return templateId === undefined ? DEFAULT_COLUMNS : getTemplateColumns(db, actor, templateId);
 }
 
-function locationOf(
+/** Titles of the boards around a column, as far as the user can see them, and of the column. */
+export function locationOf(
   db: DatabaseSync,
   actor: Actor,
   boardId: string,
@@ -1242,12 +1244,8 @@ export function findLinksByUrl(
   return matches;
 }
 
-/** Condition for `entries e LEFT JOIN columns c`, for use with `VISIBLE_BOARDS`. */
-const VISIBLE_ENTRY = `(e.id IN (SELECT id FROM visible_boards)
-  OR c.board_id IN (SELECT id FROM visible_boards))`;
-
 /** True if the entry or any board or collection around it is archived. */
-function isArchived(db: DatabaseSync, entryId: string): boolean {
+export function isArchived(db: DatabaseSync, entryId: string): boolean {
   const row = db
     .prepare(
       `WITH RECURSIVE chain(id, archived_at, column_id) AS (

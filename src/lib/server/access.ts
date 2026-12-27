@@ -170,6 +170,10 @@ export const VISIBLE_BOARDS = `WITH RECURSIVE visible_boards(id) AS (
   WHERE e.type IN ('board', 'collection')
 )`;
 
+/** Condition for `entries e LEFT JOIN columns c`, for use with `VISIBLE_BOARDS`. */
+export const VISIBLE_ENTRY = `(e.id IN (SELECT id FROM visible_boards)
+  OR c.board_id IN (SELECT id FROM visible_boards))`;
+
 export function visibleBoardsParams(actor: Actor): [string, number] {
   return [actor.rootBoardId, actor.id];
 }

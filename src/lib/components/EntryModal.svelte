@@ -41,7 +41,6 @@
     boardTree = [],
     owner = null,
     labels,
-    isShared = false,
     onCommentCountChanged,
     onSave,
     onArchive,
@@ -58,8 +57,6 @@
     /** Owner of the board, if it belongs to somebody else. */
     owner?: Person | null;
     labels: Label[];
-    /** Whether anyone else can open the current board. */
-    isShared?: boolean;
     onCommentCountChanged?: (entryId: string, count: number) => void;
     onSave: (patch: UpdateEntryPayload) => Promise<void>;
     onArchive?: (entry: EntrySummary, archived: boolean) => Promise<void>;
@@ -101,10 +98,6 @@
   let isRoot = $derived(entry?.id === 'root');
   let isArchived = $derived(Boolean(entry?.archivedAt));
   let isContainer = $derived(entry?.type === 'board' || entry?.type === 'collection');
-  // On private boards, there is nobody else to assign.
-  let showAssignees = $derived(
-    !isRoot && (isShared || entry?.isShared || (base?.assignees.length ?? 0) > 0),
-  );
   let showComments = $derived(!isContainer);
 
   const headingId = `entry-modal-title-${Math.random().toString(36).slice(2, 9)}`;
@@ -679,7 +672,7 @@
             ownerName={owner && personName(owner)}
             onLabelsChanged={() => invalidateAll()}
           />
-          {#if showAssignees && base}
+          {#if !isRoot && base}
             <AssigneePicker
               boardId={isContainer ? entry.id : currentBoardId}
               assigned={base.assignees}

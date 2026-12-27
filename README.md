@@ -29,6 +29,7 @@ docker run -d \
 - Boards, collections, Markdown cards, and links with previews, all of which can be placed in any column of any board
 - Drag-and-drop by mouse and keyboard, also between the board and the sidebar tree, with screen-reader announcements
 - Colored labels, due dates, checklists, and a filter on every board
+- A page with everything that is due or assigned to you, across all boards
 - Archive, a trash that keeps deleted items for 30 days, and undo
 - Board templates and favorites
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing

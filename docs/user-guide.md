@@ -16,6 +16,7 @@ Matryo tells you when you save a link that already exists, and can remove tracki
 ## Organizing
 
 - Tag entries with colored labels, set a due date, and tick tasks directly in the preview. Cards show overdue dates and the progress of their tasks.
+- Assign entries to yourself to find them under **My work**, also without a due date. On shared boards, you can [assign other people](#working-together) as well.
 - Filter a board by text, label, due date, or assigned person. The search field in the sidebar filters the tree and finds boards, cards, and links by their title and text.
 - Mark boards, collections, columns, cards, or links as favorites to reach them from the sidebar.
 - Archive finished entries to clear a board without losing them.
@@ -24,6 +25,17 @@ Matryo tells you when you save a link that already exists, and can remove tracki
 You can write comments on cards and links, on private boards as well, for example to keep dated notes. If you share the board later, everyone with access can read them.
 
 If an entry was changed elsewhere while you were editing it, Matryo asks before anything is overwritten.
+
+## My work
+
+**My work** at the top of the sidebar collects entries from all boards you can see, including those shared with you:
+
+- Everything with a due date, as **Overdue**, **Today**, **Next 7 days**, and **Later**. The time zone of your browser decides what is due today.
+- Entries that are assigned to you but have no due date.
+
+Click an entry to open it on its board. If any of the entries are on shared boards, you can limit those to the ones assigned to you. Your browser remembers the choice.
+
+Matryo does not know whether an entry is done, so it stays on the page until you archive it, delete it, or remove its date and your assignment. Archived entries and everything inside archived boards are left out.
 
 ## Moving things
 

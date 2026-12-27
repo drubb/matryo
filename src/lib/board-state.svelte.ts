@@ -11,7 +11,7 @@ import type {
   UpdateEntryPayload,
 } from './types.js';
 
-/** Load dependency of the board pages. Refreshing it leaves the sidebar data alone. */
+/** Load dependency of the board pages and My work. Refreshing it leaves the sidebar data alone. */
 export const BOARD_DEPENDENCY = 'matryo:board';
 
 export interface FoundEntry {
@@ -26,6 +26,13 @@ export function isContainerType(type: EntryType): boolean {
 
 export function boardHref(boardId: string): string {
   return boardId === 'root' ? '/' : `/boards/${encodeURIComponent(boardId)}`;
+}
+
+/** Link that opens a board or collection, or shows a card or link on its board. */
+export function entryHref(entry: { id: string; type: EntryType; boardId: string }): string {
+  return isContainerType(entry.type)
+    ? boardHref(entry.id)
+    : `${boardHref(entry.boardId)}#entry-${entry.id}`;
 }
 
 function withPositions<T extends { position: number }>(items: T[]): T[] {

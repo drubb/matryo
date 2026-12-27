@@ -9,14 +9,16 @@
     entry,
     labels,
     tasks = null,
+    now = new Date(),
   }: {
     entry: Pick<EntrySummary, 'labelIds' | 'dueDate' | 'assignees' | 'commentCount'>;
-    labels: Label[];
+    labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
     tasks?: { done: number; total: number } | null;
+    now?: Date;
   } = $props();
 
   let entryLabels = $derived(labels.filter((l) => entry.labelIds.includes(l.id)));
-  let dueState = $derived(entry.dueDate ? getDueState(entry.dueDate) : null);
+  let dueState = $derived(entry.dueDate ? getDueState(entry.dueDate, now) : null);
   let dueHint = $derived(
     dueState === 'overdue' ? 'Overdue' : dueState === 'today' ? 'Due today' : 'Due',
   );
@@ -38,7 +40,7 @@
       >
         <CalendarClock class="h-3 w-3" aria-hidden="true" />
         <span class="sr-only">{dueHint}</span>
-        {formatDueDate(entry.dueDate)}
+        {formatDueDate(entry.dueDate, now)}
       </span>
     {/if}
     {#if tasks}

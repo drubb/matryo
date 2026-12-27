@@ -1398,6 +1398,71 @@ async function runUploadAndBrowserTests() {
       await context.close();
     });
 
+    await test('entries on private boards can be assigned to yourself', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Own task',
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('button[aria-label="Edit card Own task"]');
+      await page.waitForSelector(`dialog[open] fieldset label[title="${USER}"] input`);
+      await page.click(`dialog[open] fieldset label[title="${USER}"] input`);
+      await clickText('Save');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await page.click('aside a[href="/my-work"]');
+      await page.waitForSelector(`[aria-labelledby="work-undated"] a[href="/#entry-${card.id}"]`);
+    });
+
+    await test('My work follows the time zone of the browser and changes made elsewhere', async () => {
+      const { columns } = await api(`/api/boards/${subBoard.id}`);
+      const card = await api(`/api/columns/${columns[0].id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Due card',
+      });
+      // These two never share a calendar day. The date is the later one.
+      const [ahead, behind] = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
+      const dueDate = new Date().toLocaleDateString('sv', { timeZone: ahead });
+      await api(`/api/entries/${card.id}`, 'PATCH', { dueDate });
+
+      const groupOf = (title) =>
+        page.waitForFunction(
+          (text) =>
+            [...document.querySelectorAll('main section')]
+              .find((section) => section.textContent.includes(text))
+              ?.getAttribute('aria-labelledby'),
+          {},
+          title,
+        );
+      await page.emulateTimezone(ahead);
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.click('aside a[href="/my-work"]');
+      assert.equal(await (await groupOf('Due card')).jsonValue(), 'work-today');
+      assert.equal(
+        await page.$eval('aside [aria-current="page"]', (el) => el.pathname),
+        '/my-work',
+      );
+      await page.emulateTimezone(behind);
+      await page.reload({ waitUntil: 'networkidle2' });
+      assert.equal(await (await groupOf('Due card')).jsonValue(), 'work-soon');
+
+      // Changed without this page
+      await api(`/api/entries/${card.id}`, 'PATCH', { title: 'Late card', dueDate: '2020-01-31' });
+      assert.equal(await (await groupOf('Late card')).jsonValue(), 'work-overdue');
+
+      await page.setViewport({ width: 375, height: 700 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.equal(overflow, 0);
+      await page.setViewport({ width: 1280, height: 800 });
+      await collectCsp();
+
+      await page.click('main section a');
+      await page.waitForSelector(`#entry-${card.id}`);
+      assert.equal(new URL(page.url()).pathname, `/boards/${subBoard.id}`);
+      await page.emulateTimezone();
+    });
+
     await test('F8: deleting the currently viewed board navigates to parent instead of 404', async () => {
       await page.goto(`${srv.origin}/boards/${subBoard.id}`, { waitUntil: 'networkidle2' });
       await collectCsp();

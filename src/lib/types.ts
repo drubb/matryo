@@ -264,6 +264,25 @@ export interface FavoriteItem {
   location: string;
 }
 
+/** An entry on the page that collects due and assigned entries from all boards. */
+export interface WorkItem {
+  id: string;
+  type: EntryType;
+  title: string;
+  /** The board that contains the entry, or the entry itself if it is a board or collection. */
+  boardId: string;
+  /** Null if the user cannot see the board around the entry, or if there is none. */
+  location: string | null;
+  dueDate: string | null;
+  labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
+  assignees: Person[];
+  commentCount: number;
+  /** Whether other people can see the entry. */
+  isShared: boolean;
+  /** Whether it is assigned to the user. */
+  isAssigned: boolean;
+}
+
 export interface BoardTreeColumn {
   id: string;
   boardId: string;

@@ -1,6 +1,16 @@
 <script lang="ts">
-  import { LayoutTemplate, Search, Settings, Star, Tag, Trash2, Users, X } from '@lucide/svelte';
-  import { boardHref, isContainerType } from '#lib/board-state.svelte.js';
+  import {
+    CalendarCheck,
+    LayoutTemplate,
+    Search,
+    Settings,
+    Star,
+    Tag,
+    Trash2,
+    Users,
+    X,
+  } from '@lucide/svelte';
+  import { boardHref, entryHref, isContainerType } from '#lib/board-state.svelte.js';
   import type { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import type { BoardTreeNode, FavoriteItem, SearchResult } from '#lib/types.js';
   import EntryTypeIcon from './EntryTypeIcon.svelte';
@@ -16,6 +26,7 @@
     searchResults,
     searching,
     activeBoardId,
+    isMyWork,
     ancestorIds,
     counts,
     showUsers,
@@ -30,7 +41,9 @@
     favorites: FavoriteItem[];
     searchResults: SearchResult[];
     searching: boolean;
-    activeBoardId: string;
+    /** Null on pages that do not show a board. */
+    activeBoardId: string | null;
+    isMyWork: boolean;
     ancestorIds: Set<string>;
     counts: Partial<Record<SidebarPanel, number>>;
     /** Account management, for admins only. */
@@ -64,16 +77,9 @@
     { title: 'Shared with me', nodes: filteredTree.filter((n) => n.owner) },
   ]);
 
-  function searchResultHref(item: SearchResult): string {
-    return isContainerType(item.type)
-      ? boardHref(item.id)
-      : `${boardHref(item.boardId)}#entry-${item.id}`;
-  }
-
   function favoriteHref(fav: FavoriteItem): string {
     if (fav.kind === 'column') return `${boardHref(fav.boardId)}#col-${fav.id}`;
-    if (isContainerType(fav.kind)) return boardHref(fav.id);
-    return `${boardHref(fav.boardId)}#entry-${fav.id}`;
+    return entryHref({ ...fav, type: fav.kind });
   }
 </script>
 
@@ -111,6 +117,18 @@
 </div>
 
 <div class="kanban-scroll flex-1 overflow-y-auto p-3">
+  <a
+    href="/my-work"
+    title="Due and assigned entries from all boards"
+    aria-current={isMyWork ? 'page' : undefined}
+    onclick={onNavigate}
+    class="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors {isMyWork
+      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]'}"
+  >
+    <CalendarCheck class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    My work
+  </a>
   {#if favorites.length > 0}
     <div class="mb-4">
       <p
@@ -167,7 +185,7 @@
           {#each searchResults as hit (hit.id)}
             <li>
               <a
-                href={searchResultHref(hit)}
+                href={entryHref(hit)}
                 title={hit.location}
                 onclick={onNavigate}
                 class="block rounded-lg px-2 py-1.5 transition-colors hover:bg-[var(--bg-muted)]"

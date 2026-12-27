@@ -69,7 +69,7 @@
       (f) => f.title.toLowerCase().includes(q) || f.location.toLowerCase().includes(q),
     );
   });
-  let activeBoardId = $derived<string>(page.data.boardDetail?.board.id ?? 'root');
+  let activeBoardId = $derived<string | null>(page.data.boardDetail?.board.id ?? null);
   let ancestorIds = $derived(
     new Set(
       ((page.data.boardDetail?.breadcrumbs ?? []) as BreadcrumbItem[])
@@ -222,6 +222,7 @@
     {searchResults}
     {searching}
     {activeBoardId}
+    isMyWork={page.route.id === '/(app)/my-work'}
     {ancestorIds}
     counts={{
       labels: data.labels.length,

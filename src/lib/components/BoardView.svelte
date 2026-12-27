@@ -493,7 +493,6 @@
   {boardTree}
   {owner}
   {labels}
-  isShared={initialDetail.isShared}
   onCommentCountChanged={setCommentCount}
   onSave={saveEntry}
   onArchive={canManageEditing ? setArchived : undefined}
