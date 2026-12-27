@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -135,6 +134,8 @@ export async function receiveFile(
   if (!body) throw new DomainError(400, 'The file is empty');
   await fs.mkdir(path.dirname(target), { recursive: true });
   let size = 0;
+  // Opened first, or the file could appear after a failed upload was cleaned up
+  const handle = await fs.open(target, 'wx');
   try {
     await pipeline(
       // The types of the browser and of Node.js for the same thing do not match
@@ -146,10 +147,11 @@ export async function receiveFile(
           yield chunk;
         }
       },
-      createWriteStream(target, { flags: 'wx' }),
+      handle.createWriteStream(),
     );
     if (size === 0) throw new DomainError(400, 'The file is empty');
   } catch (err) {
+    await handle.close();
     await fs.rm(target, { force: true });
     if (isPayloadTooLargeError(err) && !(err instanceof DomainError)) {
       throw new DomainError(413, 'This file is larger than the BODY_SIZE_LIMIT of the server');
