@@ -81,6 +81,12 @@ Drag cards, columns, boards, and collections by their handle, also between the b
 
 On a phone or tablet, put your finger on the handle and move it right away. Near the edge of the screen or of a column, the board scrolls along. For longer distances, it is easier to tap the pencil and choose the board and column in the dialog.
 
+### Sorting
+
+The list with the arrows above a board sorts the entries in every column by due date, title, or the time they were added or changed. This only changes what you see. The order set by hand stays as it is and comes back with **Manual order**. Your browser remembers the choice for each board.
+
+While a board is sorted, you can still move entries to another column, where they go to the end of the manual order. Moving them up or down inside a column only works in the manual order.
+
 ### Duplicating
 
 **Duplicate** in the dialog of an entry adds a copy right below it. The copy of a board or collection contains everything inside it, up to 2000 entries. Labels, due dates, images, and files are copied as well. Comments, earlier versions, assigned people, favorites, and archived entries are not, and neither are the people a board inside it is shared with.

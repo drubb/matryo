@@ -1,3 +1,4 @@
+import type { BoardSort } from './board-sort.svelte.js';
 import type { BoardState } from './board-state.svelte.js';
 import {
   getActiveDrag,
@@ -20,10 +21,12 @@ export class BoardDragDrop {
   columnDropTarget = $state.raw<ColumnDropTarget | null>(null);
   #state: BoardState;
   #tree: () => BoardTreeNode[];
+  #sort: BoardSort;
 
-  constructor(state: BoardState, tree: () => BoardTreeNode[]) {
+  constructor(state: BoardState, tree: () => BoardTreeNode[], sort: BoardSort) {
     this.#state = state;
     this.#tree = tree;
+    this.#sort = sort;
   }
 
   #activeId(kind: 'entry' | 'column'): string | null {
@@ -55,12 +58,21 @@ export class BoardDragDrop {
     const activeId = this.#activeId('entry');
     if (!activeId || !target.columnId) return;
     if (mode === 'nest' && isSelfOrDescendantBoard(this.#tree(), activeId, target.id)) return;
+    // The place inside a sorted column is not up to the user, so the whole column is the target.
+    if (mode !== 'nest' && this.#sort.active) {
+      this.onColumnAreaDragOver(target.columnId);
+      return;
+    }
     this.entryDropTarget = { columnId: target.columnId, entryId: target.id, mode };
   };
 
   onColumnAreaDragOver = (columnId: string): void => {
     const activeId = this.#activeId('entry');
     if (!activeId || isSelfOrDescendantBoard(this.#tree(), activeId, this.#state.board.id)) return;
+    if (this.#isFixed(activeId, columnId)) {
+      this.entryDropTarget = null;
+      return;
+    }
     this.entryDropTarget = { columnId, entryId: null, mode: 'after' };
   };
 
@@ -98,14 +110,25 @@ export class BoardDragDrop {
     );
   };
 
-  async #dropAt(entryId: string, columnId: string, position: number): Promise<void> {
+  /** Whether the entry would only change its place inside a column that is sorted. */
+  #isFixed(entryId: string, columnId: string): boolean {
+    return this.#sort.active && this.#state.findEntry(entryId)?.column.id === columnId;
+  }
+
+  async #dropAt(entryId: string, columnId: string, place: number): Promise<void> {
+    if (this.#isFixed(entryId, columnId)) {
+      this.#sort.explain();
+      return;
+    }
+    const column = this.#state.columns.find((c) => c.id === columnId);
+    if (!column) return;
+    const position = this.#sort.active ? column.entries.length : place;
     if (this.#state.findEntry(entryId)) {
       await this.#state.moveEntry(entryId, columnId, position);
       return;
     }
     if (isSelfOrDescendantBoard(this.#tree(), entryId, this.#state.board.id)) return;
-    const column = this.#state.columns.find((c) => c.id === columnId);
-    if (column) await this.#state.receiveEntry(entryId, column, position);
+    await this.#state.receiveEntry(entryId, column, position);
   }
 
   onColumnDragStart = (columnId: string, e: DragEvent): void => {

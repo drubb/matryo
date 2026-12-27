@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 import type { BoardDragDrop } from './board-dnd.svelte.js';
+import type { BoardSort } from './board-sort.svelte.js';
 import { isContainerType, type BoardState } from './board-state.svelte.js';
 import {
   isSelfOrDescendantBoard,
@@ -30,6 +31,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
   #state: BoardState;
   #mouse: BoardDragDrop;
   #tree: () => BoardTreeNode[];
+  #sort: BoardSort;
   #snapshot: ColumnWithEntries[] | null = null;
   /** Repeats the last move on screen, for when the board is reloaded during the drag. */
   #repeatMove: (() => void) | null = null;
@@ -41,11 +43,13 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     state: BoardState,
     mouse: BoardDragDrop,
     tree: () => BoardTreeNode[],
+    sort: BoardSort,
   ) {
     this.#controller = controller;
     this.#state = state;
     this.#mouse = mouse;
     this.#tree = tree;
+    this.#sort = sort;
   }
 
   focusBoardHandle = focusBoardHandle;
@@ -117,7 +121,8 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       return;
     }
     this.#dropColumn = columnIndex;
-    this.#dropPosition = Math.max(0, Math.min(position, column.entries.length));
+    const { length } = column.entries;
+    this.#dropPosition = this.#sort.active ? length : Math.max(0, Math.min(position, length));
     const before = column.entries[this.#dropPosition];
     this.#mouse.entryDropTarget = {
       columnId: column.id,
@@ -146,7 +151,7 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     this.#markPosition(0, 0);
     const place = isCollection ? board.title : `column ${columns[0].title}`;
     this.#controller.announce(
-      `Ready to drop ${item.title} in ${place} at position 1 of ${columns[0].entries.length + 1}.`,
+      `Ready to drop ${item.title} in ${place}${this.#sort.active ? '' : ` at position 1 of ${columns[0].entries.length + 1}`}.`,
     );
     return true;
   };
@@ -187,8 +192,16 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     }
     const columnStep = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
     const rowStep = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+    if (this.#sort.active && rowStep !== 0) {
+      this.#sort.explain();
+      return true;
+    }
     this.#markPosition(this.#dropColumn + columnStep, this.#dropPosition + rowStep);
     const column = columns[this.#dropColumn];
+    if (this.#sort.active) {
+      this.#controller.announce(`Ready to drop ${active.title}${this.#inColumn(column)}.`);
+      return true;
+    }
     this.#controller.announce(
       `Drop position ${this.#dropPosition + 1} of ${column.entries.length + 1}${this.#inColumn(column)}.`,
     );
@@ -200,6 +213,10 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     const source = this.#state.findEntry(active.id)!;
 
     if (key === 'ArrowUp' || key === 'ArrowDown') {
+      if (this.#sort.active) {
+        this.#sort.explain();
+        return true;
+      }
       const target = source.index + (key === 'ArrowUp' ? -1 : 1);
       if (target < 0 || target >= source.column.entries.length) return true;
       this.#move(active, () => this.#state.moveEntryLocally(active.id, source.column.id, target));
@@ -218,6 +235,13 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     }
     const target = columns[columnIndex + (key === 'ArrowLeft' ? -1 : 1)];
     if (isCollection || !target) return true;
+    if (this.#sort.active) {
+      // At the end of the column, or where the entry came from
+      const place = target.id === active.originColumnId ? active.originIndex : Infinity;
+      this.#move(active, () => this.#state.moveEntryLocally(active.id, target.id, place));
+      this.#controller.announce(`Moved ${active.title} to ${target.title}.`);
+      return true;
+    }
     const position = Math.min(source.index, target.entries.length);
     this.#move(active, () => this.#state.moveEntryLocally(active.id, target.id, position));
     this.#controller.announce(
@@ -251,17 +275,29 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
       if (!column) return;
       const hasMovedOn = watchFocus();
       await this.#state.receiveEntry(active.id, column, position);
-      this.#controller.announce(`Dropped ${active.title} at position ${position + 1}.`);
+      this.#controller.announce(this.#dropped(active.title, column, position));
       this.#focusDropped('entry', active.id, hasMovedOn);
       return;
     }
 
     const unchanged =
       source.column.id === active.originColumnId && source.index === active.originIndex;
-    await this.#commit(active, unchanged, source.index, active.title, () =>
-      this.#state.patchEntry(active.id, { columnId: source.column.id, position: source.index }),
+    await this.#commit(
+      active,
+      unchanged,
+      source.index,
+      active.title,
+      () =>
+        this.#state.patchEntry(active.id, { columnId: source.column.id, position: source.index }),
+      this.#dropped(active.title, source.column, source.index),
     );
   };
+
+  #dropped(what: string, column: ColumnWithEntries, position: number): string {
+    return this.#sort.active
+      ? `Dropped ${what}${this.#inColumn(column)}.`
+      : `Dropped ${what} at position ${position + 1}.`;
+  }
 
   async #commit(
     active: KeyboardDragItem,
@@ -269,20 +305,25 @@ export class BoardKeyboardDrag implements KeyboardDragBridge {
     index: number,
     what: string,
     send: () => Promise<unknown>,
+    done = `Dropped ${what} at position ${index + 1}.`,
   ): Promise<void> {
     const previous = this.#snapshot;
     this.#snapshot = null;
     this.#repeatMove = null;
     if (unchanged || index === -1) {
       focusBoardHandle(active.kind, active.id);
-      this.#controller.announce(`${active.title} stayed in position ${active.originIndex + 1}.`);
+      this.#controller.announce(
+        active.kind === 'entry' && this.#sort.active
+          ? `${active.title} stayed where it was.`
+          : `${active.title} stayed in position ${active.originIndex + 1}.`,
+      );
       return;
     }
     const hasMovedOn = watchFocus();
     try {
       await send();
       await this.#state.refresh();
-      this.#controller.announce(`Dropped ${what} at position ${index + 1}.`);
+      this.#controller.announce(done);
       this.#focusDropped(active.kind, active.id, hasMovedOn);
     } catch (err) {
       if (previous) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getContext, tick, untrack } from 'svelte';
+  import { getContext, onMount, tick, untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { ArchiveRestore } from '@lucide/svelte';
@@ -7,6 +7,7 @@
   import { BoardDragDrop } from '#lib/board-dnd.svelte.js';
   import { BoardFilter } from '#lib/board-filter.svelte.js';
   import { BoardKeyboardDrag } from '#lib/board-keyboard-dnd.svelte.js';
+  import { BoardSort } from '#lib/board-sort.svelte.js';
   import { BoardSelection, countEntries, type BulkChange } from '#lib/board-selection.svelte.js';
   import { BoardState, isContainerType } from '#lib/board-state.svelte.js';
   import { boardHref } from '#lib/hrefs.js';
@@ -64,15 +65,22 @@
   } = $props();
 
   const boardState = new BoardState(() => initialDetail);
-  const drag = new BoardDragDrop(boardState, () => boardTree);
+  // The board of this component never changes, see the key of its page.
+  const sort = new BoardSort(untrack(() => initialDetail.board.id));
+  onMount(() => sort.load());
+  const drag = new BoardDragDrop(boardState, () => boardTree, sort);
   const filter = new BoardFilter();
   const selection = new BoardSelection(boardState, filter.matches);
   const kbDnd = getContext<KeyboardDragController>(KEYBOARD_DND_CONTEXT);
-  const keyboardDrag = new BoardKeyboardDrag(kbDnd, boardState, drag, () => boardTree);
+  const keyboardDrag = new BoardKeyboardDrag(kbDnd, boardState, drag, () => boardTree, sort);
 
   let board = $derived(boardState.board);
   let columns = $derived(boardState.columns);
-  let collectionColumn = $derived(boardState.isCollection ? (columns[0] ?? null) : null);
+  /** The columns as they appear on screen. Positions only make sense in `columns`. */
+  let sortedColumns = $derived(
+    sort.active ? columns.map((c) => ({ ...c, entries: sort.apply(c.entries) })) : columns,
+  );
+  let collectionColumn = $derived(boardState.isCollection ? (sortedColumns[0] ?? null) : null);
   let allEntries = $derived(columns.flatMap((c) => c.entries));
   let assignedPeople = $derived([
     ...new Map<number, Person>(
@@ -463,6 +471,7 @@
     hasPath={initialDetail.breadcrumbs.length > 1}
     filterOpen={filter.open}
     filterActive={filter.active}
+    {sort}
     onToggleFilter={() => {
       filter.open = !filter.open;
       if (!filter.open) filter.clear();
@@ -571,7 +580,7 @@
   {:else}
     <!-- Horizontal Kanban canvas -->
     <div class="kanban-scroll flex flex-1 items-start gap-4 overflow-x-auto px-5 pt-1 pb-6">
-      {#each columns as column (column.id)}
+      {#each sortedColumns as column (column.id)}
         <Column
           {column}
           {templates}
@@ -626,6 +635,7 @@
   currentBoardId={board.id}
   currentColumnId={editingLocation?.column.id ?? null}
   currentIndex={editingLocation?.index ?? 0}
+  isSorted={sort.active}
   localColumns={boardState.isCollection
     ? []
     : columns.map((c) => ({ id: c.id, title: c.title, itemCount: c.entries.length }))}

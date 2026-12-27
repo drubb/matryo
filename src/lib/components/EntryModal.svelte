@@ -43,6 +43,7 @@
     currentColumnId = null,
     currentIndex = 0,
     localColumns = [],
+    isSorted = false,
     boardTree = [],
     owner = null,
     labels,
@@ -60,6 +61,8 @@
     currentIndex?: number;
     localColumns?: Array<{ id: string; title: string; itemCount: number }>;
     boardTree: BoardTreeNode[];
+    /** Whether the board is shown in another order than the one set by hand. */
+    isSorted?: boolean;
     /** Owner of the board, if it belongs to somebody else. */
     owner?: Person | null;
     labels: Label[];
@@ -807,6 +810,7 @@
               <select
                 id="entry-position"
                 bind:value={targetPosition}
+                aria-describedby={isSorted && isSameBoard ? 'entry-position-hint' : undefined}
                 class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
               >
                 {#if exactPositionCount > 0}
@@ -824,6 +828,11 @@
                   <option value="bottom">Bottom (last position)</option>
                 {/if}
               </select>
+              {#if isSorted && isSameBoard}
+                <p id="entry-position-hint" class="mt-1 text-xs text-[var(--text-secondary)]">
+                  This board is sorted. The position applies to its manual order.
+                </p>
+              {/if}
             </div>
           </div>
         {/if}

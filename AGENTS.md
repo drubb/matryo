@@ -59,7 +59,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/settings.ts` — Preferences per user, stored in `user_settings` (`fontSize`, `cardLayout`, `singleKeyShortcuts`).
 - `src/lib/server/link-preview.ts` — Built-in YouTube/Vimeo oEmbed and Open Graph fetcher with SSRF guards (Iframely support was intentionally removed).
 - `src/lib/components/` — Svelte 5 UI components (`BoardView`, `Column`, `EntryCard`, `EntryModal`, `SidebarTree`, `SettingsModal`, `MarkdownEditor`, etc.).
-- `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, and `board-filter` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
+- `src/lib/board-state.svelte.ts` — Board data on screen with optimistic changes. `board-dnd`, `board-keyboard-dnd`, `sidebar-dnd`, `board-filter`, and `board-sort` (all `.svelte.ts`) hold the interaction logic, so `BoardView.svelte` and `(app)/+layout.svelte` only compose them.
 - `src/lib/touch-drag.ts` — Sends drag events for a finger on a drag handle (`{@attach touchDrag}`), so drop targets need no code for touch. Every new drag handle needs it.
 - `src/routes/(app)/share/` — Form for what other apps share (`share_target` in the manifest, `shared-content.ts`). The service worker moves the data behind the `#`, so it stays out of the page request. Opening the page only looks for duplicates of the address (`find-link`). It must never save anything or contact the website on its own, since any website can link to it. `next-path.ts` decides which pages may follow after signing in.
 - `src/service-worker/` — Caches only hashed build files and `static/offline.html`. Never cache pages, API responses, or uploads. It has its own `tsconfig.json`, which `pnpm check` covers. It is registered only in builds, not by `pnpm dev`.
@@ -71,7 +71,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `attachments`, `mcp`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links, and `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `bulk`, `calendar`, `collaboration`, `content`, `extension`, `import-content`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `board-sort`, `bulk`, `calendar`, `collaboration`, `content`, `extension`, `import-content`, `label-colors`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `preview`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`).
 
 ## Conventions & Gotchas
 

@@ -485,6 +485,9 @@ async function main() {
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 
       // 3c. Filter bar
+      await page.select('select[aria-label="Sort entries"]', 'title');
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ sorted board (${theme})`);
+      await page.select('select[aria-label="Sort entries"]', 'manual');
       await page.click('button[title="Filter entries"]');
       await page.waitForSelector('[aria-label="Filter this board"]');
       await page.click('button[title="Filter by label Label blue"]');

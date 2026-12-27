@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     Archive,
+    ArrowUpDown,
     BookmarkPlus,
     Columns3,
     History,
@@ -11,6 +12,7 @@
     Star,
     Users,
   } from '@lucide/svelte';
+  import { SORT_ORDERS, type BoardSort } from '#lib/board-sort.svelte.js';
   import { personName } from '#lib/people.js';
   import type { BoardAccess, BoardDetail, Label, Person } from '#lib/types.js';
   import EntryMeta from './EntryMeta.svelte';
@@ -25,6 +27,7 @@
     hasPath,
     filterOpen,
     filterActive,
+    sort,
     isSelecting,
     onToggleFilter,
     onToggleSelection,
@@ -47,6 +50,7 @@
     hasPath: boolean;
     filterOpen: boolean;
     filterActive: boolean;
+    sort: BoardSort;
     isSelecting: boolean;
     onToggleFilter: () => void;
     onToggleSelection: () => void;
@@ -149,6 +153,24 @@
       onToggleFilter,
       filterOpen || filterActive,
     )}
+    <!-- Always shows the order, so nobody wonders why entries are not where they were put. -->
+    <label
+      title="Sort entries"
+      class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border py-1.5 pl-2.5 text-xs font-medium transition-colors focus-within:outline-2 focus-within:outline-[var(--accent)] hover:border-[var(--accent)] {sort.active
+        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+        : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'}"
+    >
+      <ArrowUpDown class="h-3.5 w-3.5" aria-hidden="true" />
+      <select
+        bind:value={sort.order}
+        aria-label="Sort entries"
+        class="cursor-pointer bg-transparent pr-1.5 focus:outline-none"
+      >
+        {#each SORT_ORDERS as { value, label } (value)}
+          <option {value} class="bg-[var(--bg-surface)] text-[var(--text-primary)]">{label}</option>
+        {/each}
+      </select>
+    </label>
     {#if access !== 'viewer'}
       {@render action(ListChecks, 'Select', 'Select entries', onToggleSelection, isSelecting)}
     {/if}

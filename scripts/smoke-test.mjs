@@ -876,6 +876,99 @@ async function runUploadAndBrowserTests() {
       await api(`/api/columns/${col1Id}`, 'PATCH', { position: 0 });
     });
 
+    await test('a sorted board keeps the order set by hand, and entries can still change columns', async () => {
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Sorted',
+      });
+      const [from, to] = (await api(`/api/boards/${board.id}`)).columns;
+      for (const title of ['Cherry', 'Apple', 'Banana']) {
+        await api(`/api/columns/${from.id}/entries`, 'POST', { type: 'card', title });
+      }
+      await api(`/api/columns/${to.id}/entries`, 'POST', { type: 'card', title: 'Zebra' });
+      const stored = async () =>
+        (await api(`/api/boards/${board.id}`)).columns
+          .slice(0, 2)
+          .map((c) => c.entries.map((e) => e.title));
+      const shown = (id) =>
+        page.$$eval(`#col-${id} [data-drag-handle^="entry:"]`, (all) =>
+          all.map((el) => el.getAttribute('aria-label').replace('Drag card ', '')),
+        );
+      const toast = () =>
+        page.waitForFunction(() =>
+          [...document.querySelectorAll('[role="status"]')].some((el) =>
+            el.textContent.includes('This board is sorted (title)'),
+          ),
+        );
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      await page.select('select[aria-label="Sort entries"]', 'title');
+      assert.deepEqual(await shown(from.id), ['Apple', 'Banana', 'Cherry']);
+      await page.reload({ waitUntil: 'networkidle2' });
+      assert.deepEqual(await shown(from.id), ['Apple', 'Banana', 'Cherry']);
+
+      await page.focus('button[aria-label="Drag card Apple"]');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowDown');
+      await toast();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await stored(), [['Cherry', 'Apple', 'Banana'], ['Zebra']]);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowRight');
+      assert.deepEqual(await shown(to.id), ['Apple', 'Zebra']);
+      await page.keyboard.press('Enter');
+      await waitFor(
+        'the card is stored at the end of the second column',
+        async () => (await stored())[1].join() === 'Zebra,Apple',
+      );
+
+      // The same with the mouse
+      await page.reload({ waitUntil: 'networkidle2' });
+      const drop = (title, target) =>
+        page.evaluate(
+          (title, target) => {
+            const dataTransfer = new DataTransfer();
+            const handle = document.querySelector(`button[aria-label="Drag card ${title}"]`);
+            const { x, y, width, height } = document
+              .querySelector(`button[aria-label="Drag card ${target}"]`)
+              .closest('[id^="entry-"]')
+              .getBoundingClientRect();
+            const at = { clientX: x + width / 2, clientY: y + height - 2 };
+            const over = document.elementFromPoint(at.clientX, at.clientY);
+            const fire = (el, type) =>
+              el.dispatchEvent(
+                new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, ...at }),
+              );
+            fire(handle, 'dragstart');
+            fire(over, 'dragover');
+            fire(over, 'drop');
+            fire(handle, 'dragend');
+          },
+          title,
+          target,
+        );
+      await drop('Banana', 'Cherry');
+      await toast();
+      assert.deepEqual((await stored())[0], ['Cherry', 'Banana']);
+      await drop('Banana', 'Apple');
+      await waitFor(
+        'the card is stored at the end again',
+        async () => (await stored())[1].join() === 'Zebra,Apple,Banana',
+      );
+      await page.waitForFunction(
+        (id) => document.querySelectorAll(`#col-${id} [data-drag-handle^="entry:"]`).length === 3,
+        {},
+        to.id,
+      );
+      assert.deepEqual(await shown(to.id), ['Apple', 'Banana', 'Zebra']);
+
+      await page.select('select[aria-label="Sort entries"]', 'manual');
+      assert.deepEqual(await shown(to.id), ['Zebra', 'Apple', 'Banana']);
+      await api(`/api/entries/${board.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
+    });
+
     await test('a late reload after a keyboard drop does not disturb what comes next', async () => {
       await api(`/api/columns/${col2Id}/entries`, 'POST', {
         type: 'card',
