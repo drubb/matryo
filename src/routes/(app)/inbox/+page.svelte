@@ -116,8 +116,8 @@
       <p
         class="mt-6 rounded-lg border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
       >
-        Nothing here yet. You find out here when somebody assigns you, comments on your entries, or
-        shares a board with you.
+        Nothing here yet. You find out here when something is due, and when somebody assigns you,
+        comments on your entries, or shares a board with you.
       </p>
     {/if}
   </div>

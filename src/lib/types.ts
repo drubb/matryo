@@ -229,7 +229,7 @@ export interface LiveEvent {
   inbox: boolean;
 }
 
-export type InboxKind = 'assigned' | 'commented' | 'shared' | 'access';
+export type InboxKind = 'assigned' | 'commented' | 'shared' | 'access' | 'due';
 
 export interface InboxItem {
   id: number;
@@ -237,6 +237,8 @@ export interface InboxItem {
   /** Who did it, or who was the last one if it happened several times. */
   person: string;
   count: number;
+  /** Only set for reminders. */
+  dueDate: string | null;
   entry: { id: string; type: EntryType; title: string; boardId: string };
   location: string | null;
   canEdit: boolean;
@@ -284,6 +286,13 @@ export interface AppSettings {
   inboxAssigned: boolean;
   inboxCommented: boolean;
   inboxShared: boolean;
+  reminders: boolean;
+  /** How many days before the due date a reminder comes. */
+  reminderDays: number;
+  /** Hour of the day, from 0 to 23. */
+  reminderHour: number;
+  /** Null until the browser has told it. */
+  timeZone: string | null;
 }
 
 export interface LinkPreview {
@@ -553,6 +562,15 @@ export const httpUrlSchema = z
     }
   }, 'Only http:// and https:// URLs are supported');
 
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const updateSettingsSchema = z.object({
   fontSize: z.enum(['small', 'medium', 'large']).optional(),
   cardLayout: z.enum(['minimal', 'standard', 'detailed']).optional(),
@@ -560,6 +578,10 @@ export const updateSettingsSchema = z.object({
   inboxAssigned: z.boolean().optional(),
   inboxCommented: z.boolean().optional(),
   inboxShared: z.boolean().optional(),
+  reminders: z.boolean().optional(),
+  reminderDays: z.number().int().min(0).max(14).optional(),
+  reminderHour: z.number().int().min(0).max(23).optional(),
+  timeZone: z.string().max(64).refine(isTimeZone, 'Unknown time zone').nullish(),
 });
 
 const inboxIdSchema = z.number().int().positive();

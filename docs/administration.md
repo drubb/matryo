@@ -124,6 +124,7 @@ Everything that was added or changed since the upgrade is lost.
 ### Notes for 2.9.0 (schema version 15)
 
 - Everyone has an inbox now, which starts empty. It fills with what other people do from the upgrade on.
+- Reminders for due dates are on for everyone. They start on the day after somebody has opened Matryo for the first time since the upgrade, because the server learns the time zone from the browser. Entries that were due earlier cause none.
 
 ### Notes for 2.8.0 (schema version 14)
 

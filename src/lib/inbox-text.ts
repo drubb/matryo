@@ -1,8 +1,11 @@
+import { formatDueDate } from './due-date.js';
 import type { InboxItem } from './types.js';
 
 /** Says what has happened, without the title of the entry. */
 export function describeInboxItem(item: InboxItem): string {
   switch (item.kind) {
+    case 'due':
+      return `Due ${formatDueDate(item.dueDate!)}`;
     case 'assigned':
       return `${item.person} assigned you`;
     case 'commented':

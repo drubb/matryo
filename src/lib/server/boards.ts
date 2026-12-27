@@ -43,6 +43,7 @@ import { summarizeMarkdown } from '#lib/markdown-summary.js';
 import { stripQueryParams } from '#lib/url.js';
 import { DomainError } from './errors.js';
 import { notifyEntry, notifyUser } from './events.js';
+import { withdrawReminders } from './inbox.js';
 import { listSharedLabels, setEntryLabels } from './labels.js';
 import { describeTransfer, getPerson, transferToOwner } from './members.js';
 import { moveToTrash } from './trash.js';
@@ -970,6 +971,7 @@ export function applyEntryUpdate(
     notifyEntry(db, entryId);
   }
   if (changes.length > 0) syncEntryUploads(db, actor, entryId);
+  if (changes.some(([column]) => column === 'due_date')) withdrawReminders(db, entryId);
 
   // Favorites and the archive are organization, not content, so they leave the revision alone.
   if (isFavorite !== undefined) {

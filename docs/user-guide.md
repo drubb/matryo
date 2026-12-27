@@ -77,7 +77,7 @@ Everyone who knows the address can read these entries, so [treat it like a passw
 
 ## Inbox
 
-The bell at the top of every page opens your inbox and shows how many new items it has. An item appears when somebody else
+The bell at the top of every page opens your inbox and shows how many new items it has. An item appears when [something is due](#reminders), or when somebody else
 
 - assigns you to an entry,
 - comments on an entry that you created, are assigned to, or have commented on,
@@ -86,6 +86,15 @@ The bell at the top of every page opens your inbox and shows how many new items 
 Click an item to open what it is about. That also marks it as read. Several comments on the same entry are one item until you have read it, and an assignment that ends before you have read about it disappears again.
 
 In the settings, you can choose which of these events appear in your inbox. Items are deleted after 90 days, and right away if you can no longer see the entry. Entries from before version 2.9.0 do not always tell who created them. In that case, the owner of the board gets the item.
+
+### Reminders
+
+Matryo reminds you of due dates with an item in your inbox, for entries that are assigned to you and for unassigned entries on your own boards. This happens once a day at 9 AM. In the settings, you can choose another hour and get the reminder up to two weeks before the date, or turn reminders off.
+
+- Each date causes one reminder. If you change the date, you get a new one. There is none for a date that you set for the same day after the reminders were sent, and none for dates in the past.
+- Archived entries and everything inside archived boards cause no reminders.
+- Reminders need your time zone. Matryo takes it from your browser when you open it for the first time, and you can change it in the settings, for example after moving.
+- If the server was off, it makes up for missed reminders when it starts again.
 
 ## Moving things
 

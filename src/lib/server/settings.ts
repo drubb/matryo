@@ -9,12 +9,19 @@ import type {
 
 const KEY_FONT_SIZE = 'font_size';
 const KEY_CARD_LAYOUT = 'card_layout';
+const KEY_REMINDER_DAYS = 'reminder_days';
+const KEY_REMINDER_HOUR = 'reminder_hour';
+const KEY_TIME_ZONE = 'time_zone';
+/** Not a preference. The last day that reminders were sent for. */
+const KEY_REMINDED_UNTIL = 'reminded_until';
+const DEFAULT_REMINDER_HOUR = 9;
 /** Settings that are on until somebody turns them off. */
 const SWITCHES = {
   singleKeyShortcuts: 'single_key_shortcuts',
   inboxAssigned: 'inbox_assigned',
   inboxCommented: 'inbox_commented',
   inboxShared: 'inbox_shared',
+  reminders: 'reminders',
 } as const;
 type Switch = keyof typeof SWITCHES;
 
@@ -23,6 +30,7 @@ const INBOX_SWITCHES: Record<InboxKind, Switch> = {
   commented: 'inboxCommented',
   shared: 'inboxShared',
   access: 'inboxShared',
+  due: 'reminders',
 };
 
 function parseFontSize(val: string): FontSizePreference {
@@ -64,6 +72,10 @@ export function getPublicSettings(db: DatabaseSync, actor: Actor): AppSettings {
     inboxAssigned: isOn(db, actor.id, 'inboxAssigned'),
     inboxCommented: isOn(db, actor.id, 'inboxCommented'),
     inboxShared: isOn(db, actor.id, 'inboxShared'),
+    reminders: isOn(db, actor.id, 'reminders'),
+    reminderDays: Number(getSetting(db, actor.id, KEY_REMINDER_DAYS)),
+    reminderHour: Number(getSetting(db, actor.id, KEY_REMINDER_HOUR) || DEFAULT_REMINDER_HOUR),
+    timeZone: getSetting(db, actor.id, KEY_TIME_ZONE) || null,
   };
 }
 
@@ -82,5 +94,18 @@ export function updateSettings(
     const value = input[name];
     if (value !== undefined) setSetting(db, actor.id, key, value ? 'on' : 'off');
   }
+  if (input.reminderDays !== undefined) {
+    setSetting(db, actor.id, KEY_REMINDER_DAYS, String(input.reminderDays));
+  }
+  if (input.reminderHour !== undefined) {
+    setSetting(db, actor.id, KEY_REMINDER_HOUR, String(input.reminderHour));
+  }
+  if (input.timeZone) setSetting(db, actor.id, KEY_TIME_ZONE, input.timeZone);
   return getPublicSettings(db, actor);
 }
+
+export const remindedUntil = (db: DatabaseSync, actor: Actor): string | null =>
+  getSetting(db, actor.id, KEY_REMINDED_UNTIL) || null;
+
+export const setRemindedUntil = (db: DatabaseSync, actor: Actor, day: string): void =>
+  setSetting(db, actor.id, KEY_REMINDED_UNTIL, day);

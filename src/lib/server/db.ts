@@ -633,6 +633,8 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
           kind TEXT NOT NULL,
           actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
           count INTEGER NOT NULL DEFAULT 1,
+          -- The date a reminder is about, so that each date causes only one
+          due_date TEXT,
           created_at TEXT NOT NULL DEFAULT (datetime('now')),
           read_at TEXT
         );

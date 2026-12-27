@@ -2330,6 +2330,38 @@ async function runUploadAndBrowserTests() {
       await page.emulateTimezone();
     });
 
+    await test('the time zone for reminders comes from the browser and can be changed', async () => {
+      const { timeZone } = await api('/api/settings');
+      assert.equal(timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      const choose = async (label, value) => {
+        const id = await page.$$eval(
+          'dialog[open] label[for]',
+          (labels, label) => labels.find((l) => l.textContent.trim() === label).htmlFor,
+          label,
+        );
+        await page.select(`dialog[open] [id="${id}"]`, value);
+      };
+      const saved = (key, value) =>
+        waitFor(`${key} is saved`, async () => (await api('/api/settings'))[key] === value);
+      await page.click('header button[title="Open settings"]');
+      await page.waitForSelector('dialog[open] fieldset input[type="checkbox"]');
+      await choose('Time zone', 'Asia/Tokyo');
+      await saved('timeZone', 'Asia/Tokyo');
+      await choose('Remind me', '7');
+      await saved('reminderDays', 7);
+      await choose('At', '0');
+      await saved('reminderHour', 0);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      // Another browser does not change what was chosen
+      await page.emulateTimezone('America/New_York');
+      await page.reload({ waitUntil: 'networkidle2' });
+      assert.equal((await api('/api/settings')).timeZone, 'Asia/Tokyo');
+      await page.emulateTimezone();
+      await api('/api/settings', 'PATCH', { timeZone, reminderDays: 0, reminderHour: 9 });
+    });
+
     await test('F8: deleting the currently viewed board navigates to parent instead of 404', async () => {
       await page.goto(`${srv.origin}/boards/${subBoard.id}`, { waitUntil: 'networkidle2' });
       await collectCsp();

@@ -93,6 +93,17 @@
   }
   $effect(() => liveUpdates.onInbox(() => void countUnread()));
 
+  // The server needs the time zone for reminders. The settings can change it later.
+  $effect(() =>
+    untrack(() => {
+      const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+      if (data.settings.timeZone || !timeZone) return;
+      apiRequest('/api/settings', { method: 'PATCH', body: JSON.stringify({ timeZone }) }).catch(
+        () => {}, // The next visit tries again
+      );
+    }),
+  );
+
   const drag = new SidebarDragController({
     tree: () => data.boardTree,
     visibleTree: () => filteredBoardTree,

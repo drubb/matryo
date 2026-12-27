@@ -11,6 +11,7 @@ import {
 import { loginHref } from '#lib/next-path.js';
 import { withEventSource } from '#lib/server/events.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
+import { scheduleReminders } from '#lib/server/reminders.js';
 import { scheduleBackups } from '#lib/server/scheduled-backups.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
@@ -63,8 +64,11 @@ function extractBearerToken(header: string | null): string | undefined {
   return match?.[1]?.trim() || undefined;
 }
 
-/** Runs when the server starts, so backups do not wait for the first request. */
-export const init: ServerInit = () => scheduleBackups();
+/** Runs when the server starts, so backups and reminders do not wait for the first request. */
+export const init: ServerInit = () => {
+  scheduleBackups();
+  scheduleReminders();
+};
 
 export const handle: Handle = async ({ event, resolve }) => {
   const db = getDb();

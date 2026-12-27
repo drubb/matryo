@@ -23,6 +23,7 @@ interface InboxRow {
   id: number;
   kind: InboxKind;
   count: number;
+  due_date: string | null;
   read_at: string | null;
   created_at: string;
   username: string | null;
@@ -93,6 +94,17 @@ export function announceComment(db: DatabaseSync, actor: Actor, entryId: string)
   }
 }
 
+/** Removes reminders that nobody has read yet, because the due date has changed. */
+export function withdrawReminders(db: DatabaseSync, entryId: string): void {
+  const rows = db
+    .prepare(
+      `DELETE FROM inbox_items WHERE entry_id = ? AND kind = 'due' AND read_at IS NULL
+       RETURNING user_id`,
+    )
+    .all(entryId) as Array<{ user_id: number }>;
+  if (rows.length > 0) notifyInbox(rows.map((r) => r.user_id));
+}
+
 /** Removes an assignment nobody has read about yet, because it has ended. */
 export function withdrawAssignment(db: DatabaseSync, userId: number, entryId: string): void {
   const { changes } = db
@@ -110,15 +122,25 @@ export function restoreInboxItems(
   items: Array<Record<string, SQLInputValue>>,
 ): void {
   const insert = db.prepare(
-    `INSERT INTO inbox_items (user_id, entry_id, kind, actor_id, count, created_at, read_at)
-     SELECT id, ?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ? FROM users WHERE id = ?`,
+    `INSERT INTO inbox_items
+       (user_id, entry_id, kind, actor_id, count, due_date, created_at, read_at)
+     SELECT id, ?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?, ? FROM users WHERE id = ?`,
   );
   const user = db.prepare('SELECT id, root_board_id FROM users WHERE id = ?');
   for (const i of items) {
     const row = user.get(i.user_id) as { id: number; root_board_id: string } | undefined;
     const actor = row && { id: row.id, rootBoardId: row.root_board_id };
     if (!actor || !canAccess(db, actor, String(i.entry_id), 'viewer')) continue;
-    insert.run(i.entry_id, i.kind, i.actor_id, i.count, i.created_at, i.read_at, i.user_id);
+    insert.run(
+      i.entry_id,
+      i.kind,
+      i.actor_id,
+      i.count,
+      i.due_date,
+      i.created_at,
+      i.read_at,
+      i.user_id,
+    );
     notifyInbox([actor.id]);
   }
 }
@@ -139,7 +161,7 @@ export function listInbox(
   const rows = db
     .prepare(
       `${VISIBLE_BOARDS}
-       SELECT i.id, i.kind, i.count, i.read_at, i.created_at, u.username, u.display_name,
+       SELECT i.id, i.kind, i.count, i.due_date, i.read_at, i.created_at, u.username, u.display_name,
          e.id AS entry_id, e.type, e.title, e.archived_at, c.board_id, c.title AS column_title,
          c.board_id IN (SELECT id FROM visible_boards) AS parent_visible
        ${FROM_VISIBLE_ITEMS} ORDER BY i.id DESC LIMIT ?`,
@@ -157,6 +179,7 @@ function mapItem(db: DatabaseSync, actor: Actor, row: InboxRow): InboxItem {
     id: row.id,
     kind: row.kind,
     count: row.count,
+    dueDate: row.due_date,
     person:
       row.username === null
         ? 'Deleted account'
