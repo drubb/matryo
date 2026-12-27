@@ -11,7 +11,8 @@
     Users,
     X,
   } from '@lucide/svelte';
-  import { boardHref, entryHref, isContainerType } from '#lib/board-state.svelte.js';
+  import { isContainerType } from '#lib/board-state.svelte.js';
+  import { boardHref, entryHref } from '#lib/hrefs.js';
   import type { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
   import type { BoardTreeNode, FavoriteItem, SearchResult } from '#lib/types.js';
   import EntryTypeIcon from './EntryTypeIcon.svelte';

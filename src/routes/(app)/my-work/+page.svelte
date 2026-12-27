@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { entryHref } from '#lib/board-state.svelte.js';
+  import { entryHref } from '#lib/hrefs.js';
   import { toIsoDate } from '#lib/due-date.js';
   import { groupWork, readSharedWork, storeSharedWork, type SharedWork } from '#lib/my-work.js';
   import EntryMeta from '#lib/components/EntryMeta.svelte';

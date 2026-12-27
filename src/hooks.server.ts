@@ -70,6 +70,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   event.locals.user = session?.user ?? null;
   event.locals.sessionTokenHash = session?.tokenHash ?? null;
+  event.locals.tokenScope = null;
 
   // Accept Authorization: Bearer <token> on /api/* routes (browser extension, scripts)
   if (!event.locals.user && pathname.startsWith('/api/')) {
@@ -85,6 +86,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         );
       }
       event.locals.user = access.user;
+      event.locals.tokenScope = access.scope;
     }
   }
 

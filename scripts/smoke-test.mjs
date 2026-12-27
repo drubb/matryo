@@ -1471,6 +1471,24 @@ async function runUploadAndBrowserTests() {
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
     });
 
+    await test('assistants connect to the MCP server with a token', async () => {
+      const { id, token } = await api('/api/auth/tokens', 'POST', { name: 'MCP', scope: 'read' });
+      const send = (method, params) =>
+        fetch(`${srv.origin}/api/mcp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        });
+      const hello = await (await send('initialize', { protocolVersion: '2025-11-25' })).json();
+      assert.equal(hello.result.serverInfo.name, 'matryo');
+      const call = (name) => send('tools/call', { name }).then((res) => res.json());
+      const { boards } = JSON.parse((await call('list_boards')).result.content[0].text);
+      assert.ok(boards.some((board) => board.id === subBoard.id));
+      assert.match((await call('create_entry')).error.message, /Unknown tool/);
+      await api(`/api/auth/tokens/${id}`, 'DELETE');
+      assert.equal((await send('ping')).status, 401);
+    });
+
     await test('entries on private boards can be assigned to yourself', async () => {
       const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
         type: 'card',

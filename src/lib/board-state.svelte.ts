@@ -1,6 +1,7 @@
 import { invalidate, invalidateAll } from '$app/navigation';
 import { apiRequest } from './api.js';
 import { patchEntry } from './entry-api.svelte.js';
+import { boardHref } from './hrefs.js';
 import { toasts } from './toast.svelte.js';
 import type {
   BoardDetail,
@@ -22,17 +23,6 @@ export interface FoundEntry {
 
 export function isContainerType(type: EntryType): boolean {
   return type === 'board' || type === 'collection';
-}
-
-export function boardHref(boardId: string): string {
-  return boardId === 'root' ? '/' : `/boards/${encodeURIComponent(boardId)}`;
-}
-
-/** Link that opens a board or collection, or shows a card or link on its board. */
-export function entryHref(entry: { id: string; type: EntryType; boardId: string }): string {
-  return isContainerType(entry.type)
-    ? boardHref(entry.id)
-    : `${boardHref(entry.boardId)}#entry-${entry.id}`;
 }
 
 function withPositions<T extends { position: number }>(items: T[]): T[] {

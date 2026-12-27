@@ -2,7 +2,7 @@
   import { History } from '@lucide/svelte';
   import { describeActivity } from '#lib/activity-text.js';
   import { apiRequest } from '#lib/api.js';
-  import { boardHref } from '#lib/board-state.svelte.js';
+  import { boardHref } from '#lib/hrefs.js';
   import { formatTime, isoTime } from '#lib/time.js';
   import type { ActivityItem } from '#lib/types.js';
   import Modal from './Modal.svelte';

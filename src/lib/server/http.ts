@@ -13,7 +13,10 @@ export function isPayloadTooLargeError(err: unknown): boolean {
   return /BODY_SIZE_LIMIT|Payload Too Large|Content-length.*exceeds/i.test(msg);
 }
 
-async function readJsonWithLimit(request: Request, maxBytes: number): Promise<unknown> {
+export async function readTextWithLimit(
+  request: Request,
+  maxBytes = DEFAULT_MAX_JSON_BYTES,
+): Promise<string> {
   const reader = request.body?.getReader();
   if (!reader) {
     throw new DomainError(400, 'Invalid JSON body');
@@ -39,7 +42,11 @@ async function readJsonWithLimit(request: Request, maxBytes: number): Promise<un
     throw new DomainError(400, 'Invalid JSON body');
   }
 
-  const text = Buffer.concat(chunks, totalBytes).toString('utf8');
+  return Buffer.concat(chunks, totalBytes).toString('utf8');
+}
+
+async function readJsonWithLimit(request: Request, maxBytes: number): Promise<unknown> {
+  const text = await readTextWithLimit(request, maxBytes);
   try {
     return JSON.parse(text);
   } catch {

@@ -71,6 +71,10 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/import': { scope: 'own' },
   'GET /api/search': { scope: 'own', tokens: READERS },
   'GET /api/search/labels': { scope: 'own', tokens: READERS },
+  // Every tool has a test of its own in `mcp.test.ts`
+  'POST /api/mcp': { scope: 'own', tokens: READERS },
+  'GET /api/mcp': { scope: 'own', tokens: READERS },
+  'DELETE /api/mcp': { scope: 'own', tokens: READERS },
   'GET /api/boards/tree': { scope: 'own', tokens: ANY_TOKEN },
   'GET /api/entries/find-link': { scope: 'own', tokens: ANY_TOKEN },
   'GET /api/users': { scope: 'own' },
@@ -576,9 +580,9 @@ describe('access to every endpoint', () => {
       expect(aliceData(), key).toBe(before);
 
       const { status, text } = await send(`alice:${scope}`);
-      // Some of these are sent without the input they need, so they may answer with 400
+      // Some of these are sent without the input they need, or exist only to answer with 405
       if (endpoint.scope === 'item') expect(status, `${key}: ${text}`).toBeLessThan(300);
-      else expect([200, 201, 400], `${key}: ${text}`).toContain(status);
+      else expect([200, 201, 400, 405], `${key}: ${text}`).toContain(status);
     }
   });
 

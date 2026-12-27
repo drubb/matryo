@@ -29,6 +29,11 @@ const SCOPES: Record<string, ApiTokenScope[]> = {
   'GET /api/trash': READ,
   'GET /api/uploads/[filename]': READ,
 
+  // Tools that change something are only offered to tokens that can write
+  'POST /api/mcp': READ,
+  'GET /api/mcp': READ,
+  'DELETE /api/mcp': READ,
+
   'POST /api/columns/[columnId]/entries': SAVE,
   'PATCH /api/entries/[id]': SAVE,
 

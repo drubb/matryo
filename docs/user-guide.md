@@ -134,3 +134,33 @@ Under **Settings → Data & Backup**, you can save your boards as a JSON file, i
 ## Browser extension
 
 The Chrome extension saves the current tab to any board and refreshes missing link previews. See [its instructions](../extension/README.md) for installing and connecting it.
+
+## AI assistants
+
+Assistants that support the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) can work with your boards. They can list and open boards, read entries with their comments, search, and see what is due. If you let them, they can also create entries, change or move them, and write comments. They cannot delete anything, share boards, or manage accounts.
+
+1. Create a token under **Settings → API tokens**. Choose **Read only** unless the assistant should change something, and **Read and write** otherwise.
+2. Add a server of the type "HTTP" (also called "Streamable HTTP") with the address `https://matryo.example.com/api/mcp`, and send the token in the `Authorization` header.
+
+For Claude Code, this is one command:
+
+```bash
+claude mcp add --transport http matryo https://matryo.example.com/api/mcp \
+  --header "Authorization: Bearer mtr_…"
+```
+
+Many other programs use a configuration file like this one:
+
+```json
+{
+  "mcpServers": {
+    "matryo": {
+      "type": "http",
+      "url": "https://matryo.example.com/api/mcp",
+      "headers": { "Authorization": "Bearer mtr_…" }
+    }
+  }
+}
+```
+
+Assistants that only support signing in with OAuth cannot connect. Before you connect one, read [what it gets to see](security.md#ai-assistants).

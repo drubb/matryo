@@ -17,7 +17,7 @@
     {
       value: 'read',
       label: 'Read only',
-      hint: 'Can read everything on your boards, including shared ones, and export your data.',
+      hint: 'Can read everything on your boards, including shared ones, and export your data. A good choice for AI assistants.',
     },
     {
       value: 'write',
@@ -122,8 +122,8 @@
       API tokens
     </h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
-      The browser extension and scripts use a token instead of your password. Create one for each,
-      so you can revoke it without affecting the others.
+      The browser extension, scripts, and AI assistants use a token instead of your password. Create
+      one for each, so you can revoke it without affecting the others.
     </p>
   </div>
 

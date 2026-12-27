@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { Search } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
-  import { entryHref } from '#lib/board-state.svelte.js';
+  import { entryHref } from '#lib/hrefs.js';
   import { DUE_FILTERS, dueFilterRange, formatDueDate, type DueFilter } from '#lib/due-date.js';
   import type { EntryType, Label, SearchResult } from '#lib/types.js';
   import EntryTypeIcon from './EntryTypeIcon.svelte';

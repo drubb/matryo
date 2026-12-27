@@ -42,6 +42,7 @@ docker run -d \
 - JSON export and import, including images
 - Scheduled backups
 - API tokens for scripts and the browser extension, each with its own scope and expiry date
+- A built-in MCP server, so AI assistants can read your boards and, if you allow it, add to them
 - A [Chrome extension](extension/README.md) that saves the current tab as a link
 
 ## Documentation

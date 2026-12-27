@@ -7,7 +7,8 @@
   import { BoardDragDrop } from '#lib/board-dnd.svelte.js';
   import { BoardFilter } from '#lib/board-filter.svelte.js';
   import { BoardKeyboardDrag } from '#lib/board-keyboard-dnd.svelte.js';
-  import { boardHref, BoardState, isContainerType } from '#lib/board-state.svelte.js';
+  import { BoardState, isContainerType } from '#lib/board-state.svelte.js';
+  import { boardHref } from '#lib/hrefs.js';
   import { KEYBOARD_DND_CONTEXT, type KeyboardDragController } from '#lib/dnd.js';
   import { readShortcut } from '#lib/shortcuts.js';
   import { toasts } from '#lib/toast.svelte.js';

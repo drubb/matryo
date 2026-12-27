@@ -17,7 +17,7 @@
     LinkPreview,
   } from '#lib/types.js';
   import { apiRequest } from '#lib/api.js';
-  import { boardHref } from '#lib/board-state.svelte.js';
+  import { boardHref } from '#lib/hrefs.js';
   import { onImageError } from '#lib/image-error.js';
   import { deriveEmbedUrl, stripQueryParams } from '#lib/url.js';
   import TemplateOptions from './TemplateOptions.svelte';

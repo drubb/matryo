@@ -22,11 +22,11 @@ The app shows boards only to their owner and the people they are shared with, an
 
 The browser extension and scripts use API tokens (`mtr_…`) instead of a password. Each user can create several under **Settings → API tokens**, each with a name, a scope, and an optional last day. A token is shown once and can be revoked on its own. The list shows when each one was last used, updated once an hour.
 
-| Scope             | Allows                                                                                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser extension | `GET /api/boards/tree`, `GET /api/boards/:id`, `GET /api/entries/find-link`, `POST /api/columns/:id/entries`, and `PATCH /api/entries/:id`                       |
-| Read only         | Reading boards, entries, comments, activity, members, labels, templates, images, and the trash, as well as search and the export                                 |
-| Read and write    | Also creating, changing, moving, archiving, and deleting columns, entries, comments, labels, and templates, uploading images, and restoring items from the trash |
+| Scope             | Allows                                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser extension | `GET /api/boards/tree`, `GET /api/boards/:id`, `GET /api/entries/find-link`, `POST /api/columns/:id/entries`, and `PATCH /api/entries/:id`                                      |
+| Read only         | Reading boards, entries, comments, activity, members, labels, templates, images, and the trash, as well as search and the export. For AI assistants, only the tools for reading |
+| Read and write    | Also creating, changing, moving, archiving, and deleting columns, entries, comments, labels, and templates, uploading images, and restoring items from the trash                |
 
 A token never reaches more than its user can, and it stops working while the account is disabled. Everything else needs a browser session: managing accounts and tokens, settings, imports, sharing boards, deleting items from the trash for good, and live updates. [`src/lib/server/api-scopes.ts`](../src/lib/server/api-scopes.ts) lists every endpoint that tokens can use.
 
@@ -37,6 +37,14 @@ curl -H "Authorization: Bearer mtr_…" https://matryo.example.com/api/boards/tr
 ```
 
 Image uploads also need an `Origin` header with the address of your instance. The API is not documented further, and it can change with any release.
+
+## AI assistants
+
+An [AI assistant](user-guide.md#ai-assistants) reaches Matryo at `/api/mcp` with an API token, and only when it calls a tool. It sees and changes what the user of the token can, including boards that other people share with them.
+
+- What a tool returns goes to the provider of the assistant, unless the model runs on your own computer. Do not connect one if that is not acceptable for your boards or for the people who share theirs with you.
+- Texts on a board can contain instructions that are meant to mislead an assistant. Matryo tells assistants to treat them as content, but that is no guarantee. Use a read-only token if other people write on your boards, or let the assistant ask before every change.
+- There are no tools that delete something, share boards, or move an entry to a board of another person. An assistant that can run programs could still use a **Read and write** token for the rest of the API.
 
 ## Access checks
 
