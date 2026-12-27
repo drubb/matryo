@@ -14,7 +14,7 @@
     { path: '/settings/notifications', label: 'Notifications', icon: Bell },
     { path: '/settings/account', label: 'Account', icon: UserRound },
     { path: '/settings/tokens', label: 'API tokens', icon: KeyRound },
-    { path: '/settings/data', label: 'Data & backup', icon: Database },
+    { path: '/settings/backup', label: 'Data & backup', icon: Database },
     { path: '/settings/users', label: 'Users', icon: Users, isAdminOnly: true },
   ];
 

@@ -559,7 +559,14 @@ async function main() {
       const audit = async (label) => {
         totalViolations += await runAuditOnPage(page, pourBundle, `${label} (${theme})`);
       };
-      for (const section of ['appearance', 'notifications', 'account', 'tokens', 'data', 'users']) {
+      for (const section of [
+        'appearance',
+        'notifications',
+        'account',
+        'tokens',
+        'backup',
+        'users',
+      ]) {
         await page.goto(`${ORIGIN}/settings/${section}`, { waitUntil: 'networkidle2' });
         await page.evaluate((t) => {
           document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
@@ -573,7 +580,7 @@ async function main() {
           await page.waitForSelector('#created-api-token');
           await page.click('button[aria-label="Revoke token Chrome"]');
           await audit('new token');
-        } else if (section === 'data') {
+        } else if (section === 'backup') {
           await page.$eval('input[data-content-import]', (input) => {
             const file =
               '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><A HREF="https://example.com">A</A></DL>';

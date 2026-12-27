@@ -1941,8 +1941,8 @@ async function runUploadAndBrowserTests() {
 
       // Without a saved copy, a token is lost after leaving the page
       await create('Once', 'write');
-      await page.click('nav a[href="/settings/data"]');
-      await page.waitForSelector('nav a[href="/settings/data"][aria-current="page"]');
+      await page.click('nav a[href="/settings/backup"]');
+      await page.waitForSelector('nav a[href="/settings/backup"][aria-current="page"]');
       await page.click('nav a[href="/settings/tokens"]');
       await page.waitForSelector('button[aria-label="Revoke token Once"]');
       assert.equal(await page.$('#created-api-token'), null);
@@ -2334,7 +2334,7 @@ async function runUploadAndBrowserTests() {
       });
       const before = (await api('/api/boards/root')).columns[0].entries.length;
       await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
-      await openSettings('data');
+      await openSettings('backup');
       const choose = (name, content) =>
         page.$eval(
           'input[data-content-import]',
