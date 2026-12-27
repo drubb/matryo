@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { purgeOldActivity } from './activity.js';
+import { purgeOldInboxItems } from './inbox.js';
 import { cleanupAttachments } from './attachments.js';
 import { startJob } from './jobs.js';
 import { purgeExpiredTrash } from './trash.js';
@@ -217,6 +218,7 @@ export function scheduleUploadCleanup(db: DatabaseSync): void {
   startJob('Cleanup', DEFAULT_MAX_ORPHAN_AGE_MS, async () => {
     purgeExpiredTrash(db);
     purgeOldActivity(db);
+    purgeOldInboxItems(db);
     await cleanupOrphanedUploads(db);
     await cleanupAttachments(db);
   });

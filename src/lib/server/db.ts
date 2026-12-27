@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 14;
+export const LATEST_SCHEMA_VERSION = 15;
 
 let singleton: DatabaseSync | null = null;
 
@@ -613,6 +613,33 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         ) WITHOUT ROWID;
         CREATE INDEX idx_entry_votes_user ON entry_votes(user_id);
         PRAGMA user_version = 14;
+      `);
+    });
+  }
+
+  // Migration v15: the inbox, and who created an entry, which decides about items for comments
+  if (getSchemaVersion(db) < 15) {
+    withTransaction(db, () => {
+      db.exec(`
+        -- Not a foreign key. IDs of deleted accounts are never used again.
+        ALTER TABLE entries ADD COLUMN created_by INTEGER;
+        UPDATE entries SET created_by = (
+          SELECT a.user_id FROM activity a
+          WHERE a.subject_id = entries.id AND a.kind = 'created' LIMIT 1);
+        CREATE TABLE inbox_items (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL,
+          actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          count INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          read_at TEXT
+        );
+        CREATE INDEX idx_inbox_items_user ON inbox_items(user_id, id);
+        CREATE INDEX idx_inbox_items_entry ON inbox_items(entry_id);
+        CREATE INDEX idx_inbox_items_actor ON inbox_items(actor_id);
+        PRAGMA user_version = 15;
       `);
     });
   }

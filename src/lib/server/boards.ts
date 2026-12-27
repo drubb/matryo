@@ -753,8 +753,8 @@ export function createEntry(
     const description = input.description ?? '';
 
     db.prepare(
-      `INSERT INTO entries (id, column_id, type, title, description, position, url, preview_image, site_name, embed_url)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entries (id, column_id, type, title, description, position, url, preview_image, site_name, embed_url, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       columnId,
@@ -766,6 +766,7 @@ export function createEntry(
       input.type === 'link' ? (input.previewImage ?? null) : null,
       input.type === 'link' ? (input.siteName ?? null) : null,
       input.type === 'link' ? (input.embedUrl ?? null) : null,
+      actor.id,
     );
 
     if (input.type === 'collection') {
@@ -940,7 +941,9 @@ export function applyEntryUpdate(
     throw new DomainError(400, 'Nobody can be assigned to Home');
   }
   const assigned =
-    input.assigneeIds === undefined ? null : setEntryAssignees(db, entryId, input.assigneeIds);
+    input.assigneeIds === undefined
+      ? null
+      : setEntryAssignees(db, actor, entryId, input.assigneeIds);
   if (changes.length > 0 || labelsChanged || assigned) {
     const assignments = changes.map(([column]) => `${column} = ?, `).join('');
     db.prepare(

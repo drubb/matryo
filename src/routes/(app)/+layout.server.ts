@@ -3,6 +3,7 @@ import type { LayoutServerLoad } from './$types';
 import { version } from '../../../package.json';
 import { getDb } from '#lib/server/db.js';
 import { getBoardTree, listFavorites } from '#lib/server/boards.js';
+import { countUnread } from '#lib/server/inbox.js';
 import { listLabels } from '#lib/server/labels.js';
 import { liveVersion } from '#lib/server/events.js';
 import { countSharedBoards, listPeople } from '#lib/server/members.js';
@@ -27,6 +28,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
     trashCount: countTrash(db, user),
     sharedBoardCount: countSharedBoards(db, user),
     hasOtherUsers: listPeople(db, user).length > 0,
+    unreadCount: countUnread(db, user),
     settings: getPublicSettings(db, user),
     version,
   };

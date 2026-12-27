@@ -14,7 +14,7 @@ import { setBoardMember } from '../src/lib/server/members.js';
 import { searchEntries } from '../src/lib/server/search.js';
 import { restoreFromTrash } from '../src/lib/server/trash.js';
 import type { CreateEntryPayload, SearchFilters } from '../src/lib/types.js';
-import { actorOf, addUser, openTestDb } from './helpers.js';
+import { actorOf, addUser, openTestDb, UNDO_SINCE_V11 } from './helpers.js';
 
 let db: DatabaseSync;
 let me: Actor;
@@ -101,7 +101,7 @@ describe('search in comments', () => {
       add(me, ROOT_BOARD_ID, { title: 'No comments' });
       // The index as schema v8 had it
       db.exec(`
-        DROP TABLE entry_votes; DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions;
+        ${UNDO_SINCE_V11}
         DROP TRIGGER comments_fts_insert;
         DROP TRIGGER comments_fts_update;
         DROP TRIGGER comments_fts_delete;

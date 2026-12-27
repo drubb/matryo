@@ -1595,6 +1595,86 @@ async function runUploadAndBrowserTests() {
       await context.close();
     });
 
+    await test('the inbox tells about assignments, comments, and shared boards', async () => {
+      const login = await fetch(`${srv.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({ username: 'guest', password: PASS }),
+      });
+      const [name, value] = login.headers.getSetCookie()[0].split(';')[0].split('=');
+      const context = await browser.createBrowserContext();
+      const guest = await context.newPage();
+      guest.setDefaultTimeout(10_000);
+      guest.on('pageerror', (err) => pageErrors.push(err.message));
+      await guest.setViewport({ width: 1280, height: 800 });
+      await guest.setCookie({ name, value, url: srv.origin });
+      await guest.goto(srv.origin, { waitUntil: 'networkidle2' });
+      const unread = (p, label) => p.waitForSelector(`header a[aria-label="${label}"]`);
+      if (await guest.$('header a[aria-label$="unread"]')) {
+        await guest.goto(`${srv.origin}/inbox`, { waitUntil: 'networkidle2' });
+        await guest.click('main button');
+      }
+      await unread(guest, 'Inbox');
+
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Inbox Board',
+      });
+      const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      const card = await api(`/api/columns/${columnId}/entries`, 'POST', {
+        type: 'card',
+        title: 'Inbox Card',
+      });
+      const { people } = await api('/api/users');
+      const guestId = people.find((p) => p.username === 'guest').id;
+      await api(`/api/boards/${board.id}/members/${guestId}`, 'PUT', { role: 'editor' });
+      await unread(guest, 'Inbox, 1 unread');
+
+      // The counter also changes while a dialog is open
+      await guest.click('header button[title="Open settings"]');
+      await guest.waitForSelector('dialog[open] fieldset input[type="checkbox"]');
+      await api(`/api/entries/${card.id}`, 'PATCH', { assigneeIds: [guestId] });
+      await unread(guest, 'Inbox, 2 unread');
+      await guest.keyboard.press('Escape');
+      await guest.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      await guest.click('header a[href="/inbox"]');
+      const items = (count) =>
+        guest.waitForFunction(
+          (count) => document.querySelectorAll('main li').length >= count,
+          {},
+          count,
+        );
+      await items(2);
+      const first = () => guest.$eval('main li', (el) => el.textContent.replace(/\s+/g, ' '));
+      assert.match(await first(), /New: .* assigned you Inbox Card/);
+      await api(`/api/entries/${card.id}/comments`, 'POST', { body: 'Hello' });
+      await items(3);
+      assert.match(await first(), /commented Inbox Card/);
+
+      // Opening an item marks it as read
+      await guest.focus('main li a');
+      await guest.keyboard.press('Enter');
+      await guest.waitForSelector(`#entry-${card.id}`);
+      await unread(guest, 'Inbox, 2 unread');
+
+      await guest.setViewport({ width: 360, height: 740 });
+      await guest.goto(`${srv.origin}/inbox`, { waitUntil: 'networkidle2' });
+      const overflow = await guest.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.equal(overflow, 0);
+      await guest.click('main button');
+      await unread(guest, 'Inbox');
+      assert.equal(
+        await guest.evaluate(() => document.activeElement?.textContent.trim()),
+        'Mark all as read',
+      );
+      await context.close();
+      await api(`/api/entries/${board.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
+    });
+
     await test('everyone on a shared board can vote, and boards can be sorted by votes', async () => {
       const login = await fetch(`${srv.origin}/api/auth/login`, {
         method: 'POST',

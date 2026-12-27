@@ -9,7 +9,7 @@ import { createEntry, getBoardDetail, updateEntry } from '../src/lib/server/boar
 import { createCalendar } from '../src/lib/server/calendar.js';
 import { openDatabase } from '../src/lib/server/db.js';
 import { setBoardMember } from '../src/lib/server/members.js';
-import { addUser, openTestDb } from './helpers.js';
+import { addUser, openTestDb, UNDO_SINCE_V11 } from './helpers.js';
 
 let db: DatabaseSync;
 let me: Actor;
@@ -60,9 +60,7 @@ describe('schema v10', () => {
       getUserByApiToken(db, token);
       const before = listApiTokens(db, me.id);
       expect(before[1]).toMatchObject({ name: 'Script', lastUsedAt: expect.any(String) });
-      db.exec(
-        'DROP TABLE entry_votes; DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions; PRAGMA user_version = 9',
-      );
+      db.exec(`${UNDO_SINCE_V11} PRAGMA user_version = 9`);
       db.close();
       db = openDatabase(file);
       expect(listApiTokens(db, me.id)).toEqual(before);

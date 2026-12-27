@@ -35,6 +35,8 @@ interface Change {
   boards: Map<number, Set<string>>;
   sidebar: boolean;
   details: Set<string>;
+  /** Users whose inbox has changed. */
+  inbox: Set<number>;
 }
 
 const MAX_STREAMS_PER_USER = 50;
@@ -58,13 +60,18 @@ export function liveVersion(userId: number): string {
   return `${bootId}-${counters.get(userId) ?? 0}`;
 }
 
-function enqueue(boards: Change['boards'], sidebar: boolean, details: string[] = []): void {
+function enqueue(
+  boards: Change['boards'],
+  sidebar: boolean,
+  details: string[] = [],
+  inbox: number[] = [],
+): void {
   // Changes happen inside synchronous transactions, which are committed when a microtask runs.
   if (queue.length === 0) queueMicrotask(deliver);
   const source = sources.getStore() ?? null;
   let change = queue.find((c) => c.source === source);
   if (!change) {
-    change = { source, boards: new Map(), sidebar: false, details: new Set() };
+    change = { source, boards: new Map(), sidebar: false, details: new Set(), inbox: new Set() };
     queue.push(change);
   }
   for (const [userId, ids] of boards) {
@@ -74,6 +81,7 @@ function enqueue(boards: Change['boards'], sidebar: boolean, details: string[] =
   }
   change.sidebar ||= sidebar;
   for (const id of details) change.details.add(id);
+  for (const id of inbox) change.inbox.add(id);
 }
 
 function deliver(): void {
@@ -99,6 +107,7 @@ function deliver(): void {
             sidebar: change.sidebar || lostAccess,
             lostAccess,
             details: [...change.details].filter((id) => canAccess(sub.db, sub.actor, id, 'viewer')),
+            inbox: change.inbox.has(sub.actor.id),
           },
           liveVersion(sub.actor.id),
         );
@@ -113,6 +122,11 @@ function deliver(): void {
 /** Announces a change to a single user, such as a favorite, for their other tabs. */
 export function notifyUser(userId: number, boardIds: string[]): void {
   enqueue(new Map([[userId, new Set(boardIds)]]), true);
+}
+
+/** Announces new or read items to the users whose inbox they are in. */
+export function notifyInbox(userIds: number[]): void {
+  enqueue(new Map(userIds.map((id) => [id, new Set<string>()])), false, [], userIds);
 }
 
 /** Announces a change that is not about boards to all users, such as a template for everyone. */
@@ -258,7 +272,7 @@ export function openEventStream(
       const version = liveVersion(actor.id);
       write(`retry: 3000\nid: ${version}\n: connected\n\n`);
       if (options.since && options.since !== version) {
-        send({ boards: [], sidebar: true, lostAccess: true, details: [] }, version);
+        send({ boards: [], sidebar: true, lostAccess: true, details: [], inbox: true }, version);
       }
     },
     cancel: () => stop(),

@@ -75,6 +75,18 @@ Each entry is an event that lasts all day and links to its board. The app decide
 
 Everyone who knows the address can read these entries, so [treat it like a password](security.md#calendar-feeds). To make it useless, revoke the token.
 
+## Inbox
+
+The bell at the top of every page opens your inbox and shows how many new items it has. An item appears when somebody else
+
+- assigns you to an entry,
+- comments on an entry that you created, are assigned to, or have commented on,
+- shares a board with you or changes your access to it.
+
+Click an item to open what it is about. That also marks it as read. Several comments on the same entry are one item until you have read it, and an assignment that ends before you have read about it disappears again.
+
+In the settings, you can choose which of these events appear in your inbox. Items are deleted after 90 days, and right away if you can no longer see the entry. Entries from before version 2.9.0 do not always tell who created them. In that case, the owner of the board gets the item.
+
 ## Moving things
 
 Drag cards, columns, boards, and collections by their handle, also between the board and the sidebar tree. You can set the board, column, and position of an entry in its dialog as well.
@@ -157,7 +169,7 @@ This is how people work together on a shared board:
 - Everyone with access, including viewers, can vote for cards and links with the thumb on a card or in its dialog, for example to choose from a list of ideas. Each person has one vote for each entry and can take it back. Cards show how many votes they have, the dialog shows who they are from, and the board can be [sorted](#sorting) by them. A vote ends when the person loses access.
 - **Activity** lists who added, changed, moved, archived, deleted, or commented on something, for 90 days. It starts when a board is shared, and new members only see what happened since they joined.
 
-Matryo sends no notifications.
+The [inbox](#inbox) tells you what concerns you.
 
 ## Appearance
 

@@ -225,6 +225,24 @@ export interface LiveEvent {
   lostAccess: boolean;
   /** Entries whose comments or attached files have changed. */
   details: string[];
+  /** Whether the inbox of the user has changed. */
+  inbox: boolean;
+}
+
+export type InboxKind = 'assigned' | 'commented' | 'shared' | 'access';
+
+export interface InboxItem {
+  id: number;
+  kind: InboxKind;
+  /** Who did it, or who was the last one if it happened several times. */
+  person: string;
+  count: number;
+  entry: { id: string; type: EntryType; title: string; boardId: string };
+  location: string | null;
+  canEdit: boolean;
+  isArchived: boolean;
+  isRead: boolean;
+  createdAt: string;
 }
 
 export interface TrashItem {
@@ -262,6 +280,10 @@ export interface AppSettings {
   cardLayout: CardLayoutPreference;
   /** Whether shortcuts that are a single key are turned on. */
   singleKeyShortcuts: boolean;
+  /** What appears in the inbox. */
+  inboxAssigned: boolean;
+  inboxCommented: boolean;
+  inboxShared: boolean;
 }
 
 export interface LinkPreview {
@@ -535,7 +557,17 @@ export const updateSettingsSchema = z.object({
   fontSize: z.enum(['small', 'medium', 'large']).optional(),
   cardLayout: z.enum(['minimal', 'standard', 'detailed']).optional(),
   singleKeyShortcuts: z.boolean().optional(),
+  inboxAssigned: z.boolean().optional(),
+  inboxCommented: z.boolean().optional(),
+  inboxShared: z.boolean().optional(),
 });
+
+const inboxIdSchema = z.number().int().positive();
+
+export const markAsReadSchema = z.union([
+  z.object({ ids: z.array(inboxIdSchema).min(1).max(100) }),
+  z.object({ upTo: inboxIdSchema }),
+]);
 
 export const previewLinkSchema = z.object({
   url: httpUrlSchema,

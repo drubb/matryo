@@ -97,10 +97,10 @@ describe('live updates', () => {
 
     updateEntry(db, me, innerCard, { title: 'Changed' });
     expect(await mine.take()).toEqual([
-      { boards: [inner, shared], sidebar: false, lostAccess: false, details: [] },
+      { boards: [inner, shared], sidebar: false, lostAccess: false, details: [], inbox: false },
     ]);
     expect(await guests.take()).toEqual([
-      { boards: [inner, shared], sidebar: false, lostAccess: false, details: [] },
+      { boards: [inner, shared], sidebar: false, lostAccess: false, details: [], inbox: false },
     ]);
     // The board around a shared one stays unknown
     updateEntry(db, me, shared, { title: 'Renamed' });
@@ -123,7 +123,7 @@ describe('live updates', () => {
     await guests.take();
     removeBoardMember(db, me, shared, guest.id);
     expect(await guests.take()).toEqual([
-      { boards: [], sidebar: true, lostAccess: true, details: [] },
+      { boards: [], sidebar: true, lostAccess: true, details: [], inbox: true },
     ]);
     updateEntry(db, me, card, { title: 'Later' });
     expect(await guests.take()).toEqual([]);

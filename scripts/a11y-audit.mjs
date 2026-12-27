@@ -603,6 +603,17 @@ async function main() {
       };
       await auditMyWork('/my-work');
 
+      const auditInbox = async (label) => {
+        await page.goto(`${ORIGIN}/inbox`, { waitUntil: 'networkidle2' });
+        await page.evaluate((t) => {
+          document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+        }, theme);
+        await page.waitForSelector('main li');
+        await new Promise((r) => setTimeout(r, 250));
+        totalViolations += await runAuditOnPage(page, pourBundle, `${label} (${theme})`);
+      };
+      await auditInbox('/inbox');
+
       // 5c. Saving what another app has shared
       const auditShare = async (label) => {
         const query = 'title=Shared&url=https://example.com/shared';
@@ -626,6 +637,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/ mobile (${theme})`);
       await auditMyWork('/my-work mobile');
+      await auditInbox('/inbox mobile');
       await auditShare('/share mobile');
       await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
 

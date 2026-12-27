@@ -17,7 +17,7 @@ import {
 } from '../src/lib/server/templates.js';
 import { deleteUser, listUsers, updateUser } from '../src/lib/server/users.js';
 import type { LiveEvent } from '../src/lib/types.js';
-import { addUser, openTestDb } from './helpers.js';
+import { addUser, openTestDb, UNDO_SINCE_V11 } from './helpers.js';
 
 let db: DatabaseSync;
 let me: Actor;
@@ -93,7 +93,7 @@ describe('templates for everyone', () => {
       return taken;
     };
     await take();
-    const update = { boards: [], sidebar: true, lostAccess: false, details: [] };
+    const update = { boards: [], sidebar: true, lostAccess: false, details: [], inbox: false };
 
     const id = save(guest, 'Template');
     expect(await take()).toEqual([]);
@@ -119,7 +119,7 @@ describe('schema v7', () => {
       const old = openTestDb(file).db;
       old.exec(`
         ALTER TABLE templates DROP COLUMN is_shared;
-        DROP TABLE entry_votes; DROP TABLE template_contents; DROP TABLE attachments; DROP TABLE entry_versions;
+        ${UNDO_SINCE_V11}
         DROP TRIGGER comments_fts_insert;
         DROP TRIGGER comments_fts_update;
         DROP TRIGGER comments_fts_delete;

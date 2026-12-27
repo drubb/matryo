@@ -2,7 +2,7 @@
   import { setContext, untrack, type Snippet } from 'svelte';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import { page, updated } from '$app/state';
-  import { LogOut, PanelLeft, PanelLeftClose, X } from '@lucide/svelte';
+  import { Bell, LogOut, PanelLeft, PanelLeftClose, X } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { applyCardLayout } from '#lib/card-layout.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
@@ -45,6 +45,7 @@
     templates: BoardTemplate[];
     labels: Label[];
     trashCount: number;
+    unreadCount: number;
     settings: AppSettings;
     sharedBoardCount: number;
     hasOtherUsers: boolean;
@@ -78,6 +79,19 @@
         .map((b) => b.id),
     ),
   );
+
+  /** Items in the inbox, which can change while the rest of the page stays as it is. */
+  let unread = $derived(data.unreadCount);
+  let isInbox = $derived(page.route.id === '/(app)/inbox');
+
+  async function countUnread() {
+    try {
+      ({ unread } = await apiRequest<{ unread: number }>('/api/inbox'));
+    } catch {
+      // The number is right again after the next update
+    }
+  }
+  $effect(() => liveUpdates.onInbox(() => void countUnread()));
 
   const drag = new SidebarDragController({
     tree: () => data.boardTree,
@@ -361,6 +375,24 @@
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
+        <a
+          href="/inbox"
+          title="Inbox"
+          aria-label={unread > 0 ? `Inbox, ${unread} unread` : 'Inbox'}
+          aria-current={isInbox ? 'page' : undefined}
+          class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-[var(--bg-muted)] {isInbox
+            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          <Bell class="h-4 w-4" />
+          {#if unread > 0}
+            <span
+              class="absolute -top-1 -right-1 min-w-4 rounded-full bg-[var(--accent)] px-1 text-center text-xs leading-4 font-semibold text-[var(--accent-text)] tabular-nums"
+            >
+              {unread > 99 ? '99+' : unread}
+            </span>
+          {/if}
+        </a>
         <ThemeToggle />
         <button
           type="button"

@@ -61,13 +61,13 @@ describe('link entries, settings, and previews', () => {
 
   it('persists font size and card layout settings and fetches built-in YouTube oEmbed previews', async () => {
     const { db, me } = openTestDb();
-    expect(getPublicSettings(db, me)).toEqual({
+    expect(getPublicSettings(db, me)).toMatchObject({
       fontSize: 'large',
       cardLayout: 'standard',
       singleKeyShortcuts: true,
     });
 
-    expect(updateSettings(db, me, { fontSize: 'medium', cardLayout: 'detailed' })).toEqual({
+    expect(updateSettings(db, me, { fontSize: 'medium', cardLayout: 'detailed' })).toMatchObject({
       fontSize: 'medium',
       cardLayout: 'detailed',
       singleKeyShortcuts: true,
@@ -76,7 +76,7 @@ describe('link entries, settings, and previews', () => {
 
     updateSettings(db, me, { fontSize: 'small', cardLayout: 'minimal' });
     updateSettings(db, me, { singleKeyShortcuts: false });
-    expect(getPublicSettings(db, me)).toEqual({
+    expect(getPublicSettings(db, me)).toMatchObject({
       fontSize: 'small',
       cardLayout: 'minimal',
       singleKeyShortcuts: false,

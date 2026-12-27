@@ -22,6 +22,7 @@ class LiveUpdates {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   #detailListeners = new Map<() => void, string>();
+  #inboxListeners = new Set<() => void>();
 
   /** Connects while the tab is visible. `version` belongs to the data the page was loaded with. */
   start(version: string, isBusy: () => boolean): () => void {
@@ -77,7 +78,19 @@ class LiveUpdates {
     return () => this.#detailListeners.delete(reload);
   }
 
+  /** Calls back when the inbox has changed. Returns a function to stop that. */
+  onInbox(reload: () => void): () => void {
+    this.#inboxListeners.add(reload);
+    return () => this.#inboxListeners.delete(reload);
+  }
+
+  /** For changes of the inbox in this tab, which the server does not announce to it. */
+  inboxChanged(): void {
+    for (const reload of this.#inboxListeners) reload();
+  }
+
   #receive(event: LiveEvent): void {
+    if (event.inbox) this.inboxChanged();
     this.#pending ??= { boards: new Set(), all: false, checkAccess: false };
     for (const id of event.boards) this.#pending.boards.add(id);
     this.#pending.all ||= event.sidebar;

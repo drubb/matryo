@@ -176,8 +176,8 @@ export function contentWriter(db: DatabaseSync, actor: Actor, ownerId: number) {
   );
   const insertEntry = db.prepare(
     `INSERT INTO entries (id, column_id, type, title, description, position, url, preview_image,
-       site_name, embed_url, due_date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       site_name, embed_url, due_date, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertLabel = db.prepare(
     'INSERT OR IGNORE INTO entry_labels (entry_id, label_id) VALUES (?, ?)',
@@ -208,6 +208,7 @@ export function contentWriter(db: DatabaseSync, actor: Actor, ownerId: number) {
       entry.siteName ?? null,
       entry.embedUrl ?? null,
       entry.dueDate ?? null,
+      actor.id,
     );
     for (const { name, color } of entry.labels ?? []) {
       const labelId = findLabel(name, color);

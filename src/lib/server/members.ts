@@ -17,6 +17,7 @@ import { removeStalePeople } from './entry-people.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
+import { addInboxItem } from './inbox.js';
 
 interface PersonRow {
   id: number;
@@ -123,6 +124,10 @@ export function setBoardMember(
       `INSERT INTO board_members (board_id, user_id, role) VALUES (?, ?, ?)
        ON CONFLICT (board_id, user_id) DO UPDATE SET role = excluded.role`,
     ).run(boardId, userId, role);
+    if (!own.some((m) => m.role === role)) {
+      const kind = own.length === 0 ? 'shared' : 'access';
+      addInboxItem(db, { userId, actorId: actor.id, kind, entryId: boardId });
+    }
     notifyEntry(db, boardId);
   });
 }

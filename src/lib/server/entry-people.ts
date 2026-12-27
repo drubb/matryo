@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { canAccess, SUBTREE } from './access.js';
+import { notifyInbox } from './events.js';
 
 /** Tables that connect people with entries they can see. */
-type Table = 'entry_assignees' | 'entry_votes';
+type Table = 'entry_assignees' | 'entry_votes' | 'inbox_items';
 
 interface UserRow {
   id: number;
@@ -15,7 +16,7 @@ const canSee = (db: DatabaseSync, user: UserRow, entryId: string) =>
 /** Puts back somebody from the trash if they still exist and can see the entry. */
 export function restorePerson(
   db: DatabaseSync,
-  table: Table,
+  table: Exclude<Table, 'inbox_items'>,
   entryId: string,
   userId: number,
 ): void {
@@ -28,9 +29,12 @@ export function restorePerson(
   );
 }
 
-/** Ends assignments and votes of people who can no longer see an entry or something inside it. */
+/**
+ * Ends assignments and votes of people who can no longer see an entry or something inside it, and
+ * removes what their inbox says about it.
+ */
 export function removeStalePeople(db: DatabaseSync, entryId: string): void {
-  for (const table of ['entry_assignees', 'entry_votes'] satisfies Table[]) {
+  for (const table of ['entry_assignees', 'entry_votes', 'inbox_items'] satisfies Table[]) {
     const rows = db
       .prepare(
         `${SUBTREE}
@@ -40,6 +44,10 @@ export function removeStalePeople(db: DatabaseSync, entryId: string): void {
       )
       .all(entryId) as unknown as Array<UserRow & { entry_id: string }>;
     const remove = db.prepare(`DELETE FROM ${table} WHERE entry_id = ? AND user_id = ?`);
-    for (const row of rows) if (!canSee(db, row, row.entry_id)) remove.run(row.entry_id, row.id);
+    for (const row of rows) {
+      if (canSee(db, row, row.entry_id)) continue;
+      remove.run(row.entry_id, row.id);
+      if (table === 'inbox_items') notifyInbox([row.id]);
+    }
   }
 }

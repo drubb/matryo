@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { personName } from '#lib/people.js';
-import { canAccess } from './access.js';
+import { canAccess, type Actor } from './access.js';
 import { DomainError } from './errors.js';
+import { addInboxItem, withdrawAssignment } from './inbox.js';
 
 interface AssignableUser {
   id: number;
@@ -22,6 +23,7 @@ const canSee = (db: DatabaseSync, user: AssignableUser, entryId: string) =>
  */
 export function setEntryAssignees(
   db: DatabaseSync,
+  actor: Actor,
   entryId: string,
   userIds: number[],
 ): string[] | null {
@@ -46,9 +48,13 @@ export function setEntryAssignees(
       throw new DomainError(400, 'Only people with access to this board can be assigned');
     }
     insert.run(entryId, id);
+    addInboxItem(db, { userId: id, actorId: actor.id, kind: 'assigned', entryId });
     return personName({ username: user.username, displayName: user.display_name });
   });
   const remove = db.prepare('DELETE FROM entry_assignees WHERE entry_id = ? AND user_id = ?');
-  for (const id of removed) remove.run(entryId, id);
+  for (const id of removed) {
+    remove.run(entryId, id);
+    withdrawAssignment(db, id, entryId);
+  }
   return names;
 }

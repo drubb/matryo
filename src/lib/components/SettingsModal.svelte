@@ -13,6 +13,7 @@
   import { applyCardLayout, CARD_LAYOUT_OPTIONS } from '#lib/card-layout.js';
   import ApiTokenSettings from './ApiTokenSettings.svelte';
   import ContentImport from './ContentImport.svelte';
+  import InboxSettings from './InboxSettings.svelte';
 
   let {
     open = false,
@@ -37,10 +38,7 @@
     sharedTemplateCount: number;
     hasOtherUsers: boolean;
     version: string;
-    onSave: (payload: {
-      fontSize?: FontSizePreference;
-      cardLayout?: CardLayoutPreference;
-    }) => Promise<void>;
+    onSave: (payload: Partial<AppSettings>) => Promise<void>;
     onAccountUpdated?: (username: string) => Promise<void> | void;
     onImported?: () => Promise<void> | void;
     onShowShortcuts: () => void;
@@ -455,6 +453,8 @@
           Shortcuts
         </button>
       </section>
+
+      <InboxSettings {settings} {onSave} />
 
       <!-- Account Credentials Form -->
       <form onsubmit={handleAccountSubmit} class="space-y-4 border-t border-[var(--border)] pt-5">

@@ -7,6 +7,7 @@ import { logActivity } from './activity.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
+import { announceComment } from './inbox.js';
 
 interface CommentRow {
   id: string;
@@ -95,6 +96,7 @@ export function addComment(
       body,
     );
     logActivity(db, actor, entry.board_id, 'commented', { id: entryId, ...entry });
+    announceComment(db, actor, entryId);
     notifyEntry(db, entryId, { details: true, sidebar: false });
     return readComment(db, actor, entryId, id);
   });

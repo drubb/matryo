@@ -9,6 +9,7 @@ import { withTransaction } from './db.js';
 import { restorePerson } from './entry-people.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
+import { restoreInboxItems } from './inbox.js';
 import { syncEntryUploads } from './upload-access.js';
 import { uploadNamesIn } from './upload-refs.js';
 import { restoreVersions } from './versions.js';
@@ -39,6 +40,8 @@ interface TrashPayload {
   attachments?: Row[];
   /** Absent in items from before schema v14. */
   votes?: Array<{ entry_id: string; user_id: number }>;
+  /** Absent in items from before schema v15. */
+  inboxItems?: Row[];
 }
 
 interface RawTrashRow {
@@ -133,6 +136,11 @@ function collectSubtree(
       `${subtree} SELECT v.entry_id, v.user_id FROM entry_votes v JOIN subtree s ON s.id = v.entry_id`,
     )
     .all(id) as unknown as TrashPayload['votes'];
+  const inboxItems = db
+    .prepare(
+      `${subtree} SELECT i.* FROM inbox_items i JOIN subtree s ON s.id = i.entry_id ORDER BY i.id`,
+    )
+    .all(id) as Row[];
   return {
     rootId: id,
     entries,
@@ -147,6 +155,7 @@ function collectSubtree(
     versions,
     attachments,
     votes,
+    inboxItems,
     audience: audienceOf(db, boardId),
   };
 }
@@ -394,6 +403,7 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
     );
   }
 
+  restoreInboxItems(db, payload.inboxItems ?? []);
   restoreAttachments(db, payload.attachments ?? []);
 
   // The board may have been shared with more people in the meantime.

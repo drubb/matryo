@@ -208,6 +208,9 @@ const ENDPOINTS: Record<string, Endpoint> = {
   },
   'POST /api/trash/[id]/restore': { scope: 'item', tokens: WRITERS, shared: PRIVATE },
   'GET /api/uploads/[filename]': { scope: 'item', tokens: READERS, shared: READ },
+  'GET /api/inbox': { scope: 'own' },
+  // Items of others stay as they are, see tests/inbox.test.ts
+  'POST /api/inbox/read': { scope: 'own', body: { upTo: 1_000_000 } },
   'GET /api/admin/users': { scope: 'admin' },
   'PATCH /api/admin/users/[id]': { scope: 'admin', body: { role: 'admin' } },
   'DELETE /api/admin/users/[id]': { scope: 'admin' },
@@ -418,6 +421,7 @@ const aliceData = () =>
       'attachments',
       'template_contents',
       'entry_votes',
+      'inbox_items',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 

@@ -10,6 +10,7 @@ import {
   isAllowedEmbedUrl,
   LABEL_COLORS,
   previewImageSchema,
+  updateSettingsSchema,
 } from '#lib/types.js';
 import { cleanFileName, getFilesDir, maxAttachmentBytes } from './attachments.js';
 import {
@@ -103,13 +104,7 @@ const exportAttachmentSchema = z.object({
 export const workspaceExportSchema = z.object({
   version: z.literal(1),
   exportedAt: z.string().optional(),
-  settings: z
-    .object({
-      fontSize: z.enum(['small', 'medium', 'large']).optional(),
-      cardLayout: z.enum(['minimal', 'standard', 'detailed']).optional(),
-      singleKeyShortcuts: z.boolean().optional(),
-    })
-    .optional(),
+  settings: updateSettingsSchema.optional(),
   entries: z.array(exportEntrySchema).min(1),
   columns: z.array(exportColumnSchema),
   templates: z.array(exportTemplateSchema).default([]),
@@ -192,12 +187,12 @@ export function exportWorkspace(
     )
     .all(...own, actor.id) as unknown as WorkspaceExport['comments'];
 
-  // Without votes, since imported boards are private and cannot have any.
+  // Without votes, creators, and the inbox. Imported boards are private, so nobody else is involved.
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
     settings: getPublicSettings(db, actor),
-    entries: entries.map((e) => ({ ...e, id: toApiId(actor, e.id) })),
+    entries: entries.map((e) => ({ ...e, id: toApiId(actor, e.id), created_by: undefined })),
     columns: columns.map((c) => ({ ...c, board_id: toApiId(actor, c.board_id) })),
     templates: templates.map((t) => {
       const columns = contents.get(t.id);

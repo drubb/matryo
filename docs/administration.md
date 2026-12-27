@@ -121,6 +121,10 @@ Everything that was added or changed since the upgrade is lost.
 3. Copy the `matryo.db.bak-v…` file from the time of the upgrade to `matryo.db`.
 4. Start the older version.
 
+### Notes for 2.9.0 (schema version 15)
+
+- Everyone has an inbox now, which starts empty. It fills with what other people do from the upgrade on.
+
 ### Notes for 2.8.0 (schema version 14)
 
 - Cards and links can now have attached files. They are stored in `uploads/files/`, so your backups contain them without a change. Expect `uploads/` to grow, or change the [size limit](installation.md#environment-variables) with `MATRYO_MAX_ATTACHMENT_MB`. The value `0` turns attaching files off.
