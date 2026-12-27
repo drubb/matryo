@@ -423,6 +423,10 @@ async function main() {
         await page.waitForSelector('dialog[open]');
         await new Promise((r) => setTimeout(r, 200));
         totalViolations += await runAuditOnPage(page, pourBundle, `/ ${name} (${theme})`);
+        if (name === 'users modal') {
+          await page.click('button[aria-label="Delete guest"]');
+          totalViolations += await runAuditOnPage(page, pourBundle, `/ delete account (${theme})`);
+        }
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       }
@@ -441,6 +445,16 @@ async function main() {
       }, theme);
       await new Promise((r) => setTimeout(r, 250));
       totalViolations += await runAuditOnPage(page, pourBundle, `/boards/:id (${theme})`);
+
+      await page.click('button[aria-label="Edit title and description"]');
+      await page.waitForSelector('dialog[open] button[title="Delete board"]');
+      await page.click('dialog[open] button[title="Delete board"]');
+      await page.waitForSelector('dialog[open] button[value="confirm"]');
+      totalViolations += await runAuditOnPage(page, pourBundle, `delete board (${theme})`);
+      await page.click('dialog[open] button[value="cancel"]');
+      await page.waitForFunction(() => !document.querySelector('dialog[open] [value="cancel"]'));
+      if (await page.$('dialog[open]')) await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 
       // 4b. Sharing: the dialog for owners, and a board of somebody else
       await page.click('button[aria-label="Share with other people"]');

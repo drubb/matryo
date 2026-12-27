@@ -80,7 +80,7 @@
             <button
               type="button"
               onclick={() => remove(label)}
-              class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
+              class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-text)] hover:opacity-90"
             >
               Delete{label.usageCount > 0 ? ` (used ${label.usageCount}×)` : ''}
             </button>

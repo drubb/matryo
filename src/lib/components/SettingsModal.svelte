@@ -848,7 +848,7 @@
                 type="button"
                 disabled={importing}
                 onclick={confirmImport}
-                class="cursor-pointer rounded-lg bg-[var(--danger)] px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                class="cursor-pointer rounded-lg bg-[var(--danger)] px-3 py-1 text-xs font-medium text-[var(--danger-text)] hover:opacity-90 disabled:opacity-50"
               >
                 {importing ? 'Importing…' : 'Replace & Import'}
               </button>

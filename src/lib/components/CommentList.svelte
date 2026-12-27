@@ -173,7 +173,7 @@
                   disabled={busy}
                   {@attach (el) => el.focus()}
                   onclick={() => remove(comment.id).catch(ignore)}
-                  class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                  class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] hover:opacity-90 disabled:opacity-50"
                 >
                   Delete for good
                 </button>

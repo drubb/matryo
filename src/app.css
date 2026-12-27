@@ -45,6 +45,8 @@
 
   --danger-light: #c92a39;
   --danger-dark: #f26d7a;
+  --danger-text-light: #ffffff;
+  --danger-text-dark: #2b080d;
   --danger-soft-light: #fdecef;
   --danger-soft-dark: #3c1c23;
   --star-light: #b45309;
@@ -73,6 +75,7 @@
   --accent-text: light-dark(var(--accent-text-light), var(--accent-text-dark));
 
   --danger: light-dark(var(--danger-light), var(--danger-dark));
+  --danger-text: light-dark(var(--danger-text-light), var(--danger-text-dark));
   --danger-soft: light-dark(var(--danger-soft-light), var(--danger-soft-dark));
   --star: light-dark(var(--star-light), var(--star-dark));
 
@@ -112,6 +115,7 @@
     --accent-soft: var(--accent-soft-dark);
     --accent-text: var(--accent-text-dark);
     --danger: var(--danger-dark);
+    --danger-text: var(--danger-text-dark);
     --danger-soft: var(--danger-soft-dark);
   }
 }

@@ -195,7 +195,7 @@
                     type="button"
                     disabled={deletingId === tpl.id}
                     onclick={() => handleDelete(tpl)}
-                    class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-white transition-colors hover:opacity-90 disabled:opacity-50"
+                    class="cursor-pointer rounded-lg bg-[var(--danger)] px-2.5 py-1 text-xs font-medium text-[var(--danger-text)] transition-colors hover:opacity-90 disabled:opacity-50"
                   >
                     {deletingId === tpl.id ? 'Deleting…' : 'Delete'}
                   </button>

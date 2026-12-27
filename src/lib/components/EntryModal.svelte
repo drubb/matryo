@@ -816,7 +816,7 @@
             <button
               type="button"
               onclick={closeImmediately}
-              class="cursor-pointer rounded-lg bg-[var(--danger)] px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:opacity-90"
+              class="cursor-pointer rounded-lg bg-[var(--danger)] px-3.5 py-1.5 text-sm font-medium text-[var(--danger-text)] transition-colors hover:opacity-90"
             >
               Discard
             </button>

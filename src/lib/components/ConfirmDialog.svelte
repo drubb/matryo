@@ -78,7 +78,7 @@
         type="submit"
         value="confirm"
         class="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium transition-colors {destructive
-          ? 'bg-[var(--danger)] text-white hover:opacity-90'
+          ? 'bg-[var(--danger)] text-[var(--danger-text)] hover:opacity-90'
           : 'bg-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)]'}"
       >
         {confirmLabel}
