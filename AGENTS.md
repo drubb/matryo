@@ -127,6 +127,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - **Privacy & security:**
   - Never store plaintext passwords, session tokens, or API bearer tokens.
   - Use `requireSession` for everything API tokens must never do, such as managing tokens, accounts, and imports. A new endpoint needs a session until it is added to `api-scopes.ts`, and `tests/access.test.ts` has to list the same scopes.
+  - Every answer without a `Cache-Control` of its own gets `private, no-store` from `hooks.server.ts`. Set another one only for content that may stay on the device. Signing out sends `Clear-Site-Data: "cache"`, which deletes images from the browser.
   - Do not send bookmarked URLs to third-party favicon proxies (`/api/site-icon` downloads `${origin}/favicon.ico`, or else an icon named in the home page's HTML, and redirects the browser there only for private networks; `LinkFallbackPreview.svelte` keeps `referrerpolicy="no-referrer"`).
 - **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files), `uploads/`, and `site-icons/` under `/app/data`. Never commit `data/` or `.env`.
 - **Known static a11y baseline:** `pnpm a11y:static` reports two pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`). Do not introduce new findings. It misreads self-closing icons with an explicit `aria-hidden` as open elements; Lucide icons set that attribute themselves.

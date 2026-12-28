@@ -7,5 +7,6 @@ export const POST: RequestHandler = ({ locals, cookies }) => {
   const db = getDb();
   deleteSessionByHash(db, locals.sessionTokenHash);
   clearSessionCookie(cookies);
-  return json({ ok: true });
+  // Browsers keep images for a year, and the next person on this device must not see them
+  return json({ ok: true }, { headers: { 'Clear-Site-Data': '"cache"' } });
 };

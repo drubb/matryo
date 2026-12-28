@@ -259,7 +259,7 @@ async function request(
   method: Method,
   url: string,
   body?: unknown,
-): Promise<{ status: number; text: string }> {
+): Promise<{ status: number; text: string; headers: Headers }> {
   const full = new URL(url, 'http://localhost');
   const headers = new Headers({ origin: full.origin });
   if (tokens.has(who)) headers.set('authorization', `Bearer ${tokens.get(who)}`);
@@ -290,9 +290,9 @@ async function request(
     const reader = res.body!.getReader();
     const { value } = await reader.read();
     await reader.cancel();
-    return { status: res.status, text: new TextDecoder().decode(value) };
+    return { status: res.status, text: new TextDecoder().decode(value), headers: res.headers };
   }
-  return { status: res.status, text: await res.text() };
+  return { status: res.status, text: await res.text(), headers: res.headers };
 }
 
 const json = async <T>(who: Who, method: Method, url: string, body?: unknown) => {
@@ -537,6 +537,22 @@ describe('access to every endpoint', () => {
       const res = await request('alice', method, itemUrl(route, f), bodyFor(endpoint, f));
       expect(res.status, `${key}: ${res.text}`).toBeLessThan(300);
     }
+  });
+
+  it('tells browsers and proxies what they may keep', async () => {
+    const f = await createFixture();
+    // Only images and site icons may stay on the device, and never in a shared cache
+    const mayStay = new Set(['GET /api/uploads/[filename]', 'GET /api/site-icon']);
+    for (const { key, method, route, endpoint } of [...list('own'), ...list('item')]) {
+      if (method !== 'GET') continue;
+      const res = await request('alice', method, itemUrl(route, f), bodyFor(endpoint, f));
+      const rule = res.headers.get('cache-control');
+      expect(rule, key).toMatch(mayStay.has(key) ? /^private, / : /no-store|no-cache/);
+      const refused = await request('nobody', method, itemUrl(route, f));
+      expect(refused.headers.get('cache-control'), key).toBe('private, no-store');
+    }
+    const signedOut = await request('nobody', 'POST', '/api/auth/login', {});
+    expect(signedOut.headers.get('cache-control')).toBe('private, no-store');
   });
 
   // Tries every endpoint several times, which can take too long for the default on CI machines

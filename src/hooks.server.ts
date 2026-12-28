@@ -62,6 +62,10 @@ function applySecurityHeaders(response: Response): Response {
   if (!headers.has('X-Frame-Options')) {
     headers.set('X-Frame-Options', 'SAMEORIGIN');
   }
+  // Without a rule, browsers show pages from memory or disk with "Back", even after signing out
+  if (!headers.has('Cache-Control')) {
+    headers.set('Cache-Control', 'private, no-store');
+  }
   // Keeps instances out of search engines. A robots.txt that blocks crawlers would hide this header.
   headers.set('X-Robots-Tag', 'noindex, nofollow');
   return response;

@@ -86,6 +86,8 @@ There is a limit for the size of a file, but none for all files together. Keep a
 
 A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection. Boards, API responses, images, and attached files are never part of it.
 
+Browsers are told not to store pages, API responses, and attached files, so **Back** does not show a board after signing out. Only images and site icons stay in the browser, for up to a year, so that boards open quickly. Signing out deletes them, if Matryo is served over HTTPS and the browser supports it (`Clear-Site-Data`). They stay if a session ends in another way, for example after 30 days, and if somebody loses access to a board. To be sure on a shared computer, sign out or use a private window.
+
 When you share something with the installed app from another app, your browser keeps the title and the text until you save. Only a web address goes to your Matryo server right away, to check whether you have saved it already. Matryo does not contact the website before you save or ask for a preview. If the service worker is not active, or if you use the address with `?url=` yourself, for example in an iPhone shortcut, the shared text is part of the address and can end up in the access logs of the server or a reverse proxy.
 
 ## Search engines

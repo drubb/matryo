@@ -1777,6 +1777,43 @@ async function runUploadAndBrowserTests() {
       await api(`/api/entries/${board.id}`, 'DELETE');
     });
 
+    await test('nothing of a board stays in the browser after signing out', async () => {
+      const login = await fetch(`${srv.origin}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: srv.origin },
+        body: JSON.stringify({ username: 'guest', password: PASS }),
+      });
+      const cookie = login.headers.getSetCookie()[0].split(';')[0];
+      const [name, value] = cookie.split('=');
+      const fd = new FormData();
+      fd.append('file', new File([Buffer.alloc(64, 0x42)], 'a.png', { type: 'image/png' }));
+      const upload = await fetch(`${srv.origin}/api/uploads`, {
+        method: 'POST',
+        headers: { Origin: srv.origin, Cookie: cookie },
+        body: fd,
+      });
+      const { url: image } = await upload.json();
+
+      const context = await browser.createBrowserContext();
+      const guest = await context.newPage();
+      guest.setDefaultTimeout(10_000);
+      await guest.setCookie({ name, value, url: srv.origin });
+      const home = await guest.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      assert.equal(home.headers()['cache-control'], 'private, no-store');
+      const loadImage = () => guest.evaluate(async (url) => (await fetch(url)).status, image);
+      assert.equal(await loadImage(), 200);
+
+      // Signs out while the board is only one step back
+      await guest.goto(`${srv.origin}/offline.html`);
+      const signOut = () => fetch('/api/auth/logout', { method: 'POST' }).then((res) => res.status);
+      assert.equal(await guest.evaluate(signOut), 200);
+      assert.equal(await loadImage(), 401);
+      await guest.goBack({ waitUntil: 'networkidle2' });
+      await guest.waitForSelector('#username');
+      assert.equal(new URL(guest.url()).pathname, '/login');
+      await context.close();
+    });
+
     await test('people on a shared board see changes, comments, and assignments live', async () => {
       const login = await fetch(`${srv.origin}/api/auth/login`, {
         method: 'POST',
