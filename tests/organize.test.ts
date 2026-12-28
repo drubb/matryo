@@ -38,7 +38,7 @@ import {
 } from '../src/lib/server/trash.js';
 import { registerUpload } from '../src/lib/server/upload-access.js';
 import { cleanupOrphanedUploads } from '../src/lib/server/uploads.js';
-import { updateEntrySchema } from '../src/lib/types.js';
+import { updateEntrySchema } from '../src/lib/server/schemas.js';
 
 let db: DatabaseSync;
 let me: Actor;

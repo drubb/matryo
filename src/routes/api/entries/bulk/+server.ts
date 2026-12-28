@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { runBulkAction } from '#lib/server/bulk.js';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';
-import { bulkSchema } from '#lib/types.js';
+import { bulkSchema } from '#lib/server/schemas.js';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   try {

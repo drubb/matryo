@@ -11,7 +11,8 @@ import { runBulkAction } from '../src/lib/server/bulk.js';
 import { createLabel } from '../src/lib/server/labels.js';
 import { setBoardMember } from '../src/lib/server/members.js';
 import { listTrash, restoreAllFromTrash } from '../src/lib/server/trash.js';
-import { bulkSchema, type BulkPayload } from '../src/lib/types.js';
+import type { BulkPayload } from '../src/lib/types.js';
+import { bulkSchema } from '../src/lib/server/schemas.js';
 import { addUser, openTestDb } from './helpers.js';
 
 let db: DatabaseSync;

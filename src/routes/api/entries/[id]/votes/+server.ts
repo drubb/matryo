@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';
 import { listVoters, setVotes } from '#lib/server/votes.js';
-import { setVotesSchema } from '#lib/types.js';
+import { setVotesSchema } from '#lib/server/schemas.js';
 
 export const GET: RequestHandler = ({ params, locals }) => {
   try {

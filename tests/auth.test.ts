@@ -22,7 +22,7 @@ import {
   verifySetupCode,
 } from '../src/lib/server/auth.js';
 import { DomainError } from '../src/lib/server/errors.js';
-import { createApiTokenSchema } from '../src/lib/types.js';
+import { createApiTokenSchema } from '../src/lib/server/schemas.js';
 import { insertUser } from '../src/lib/server/workspace.js';
 
 describe('auth', () => {

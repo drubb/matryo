@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { createApiTokenSchema } from '#lib/types.js';
+import { createApiTokenSchema } from '#lib/server/schemas.js';
 import { createApiToken, listApiTokens } from '#lib/server/auth.js';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireSession } from '#lib/server/http.js';

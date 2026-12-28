@@ -2,7 +2,7 @@ import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
-import type { ImportResult, importSchema } from '#lib/types.js';
+import type { ImportResult } from '#lib/types.js';
 import { deriveEmbedUrl } from '#lib/url.js';
 import { VISIBLE_BOARDS, visibleBoardsParams, type Actor } from './access.js';
 import { normalizeUrlForLookup } from './boards.js';
@@ -10,6 +10,7 @@ import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';
 import { listLabels } from './labels.js';
+import type { importSchema } from './schemas.js';
 import { syncEntryUploads } from './upload-access.js';
 import { uploadNamesIn } from './upload-refs.js';
 

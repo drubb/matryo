@@ -4,7 +4,7 @@ import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';
 import { restoreAllFromTrash } from '#lib/server/trash.js';
 import { restoreReferencedUploadsFromTrash } from '#lib/server/uploads.js';
-import { bulkRestoreSchema } from '#lib/types.js';
+import { bulkRestoreSchema } from '#lib/server/schemas.js';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   try {

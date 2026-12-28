@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';
 import { removeBoardMember, setBoardMember } from '#lib/server/members.js';
-import { setMemberSchema } from '#lib/types.js';
+import { setMemberSchema } from '#lib/server/schemas.js';
 
 export const PUT: RequestHandler = async ({ params, request, locals }) => {
   try {

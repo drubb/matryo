@@ -5,7 +5,7 @@ import { getDb } from '#lib/server/db.js';
 import { DomainError } from '#lib/server/errors.js';
 import { handleError, requireUser } from '#lib/server/http.js';
 import { searchEntries } from '#lib/server/search.js';
-import { searchSchema } from '#lib/types.js';
+import { searchSchema } from '#lib/server/schemas.js';
 
 export const GET: RequestHandler = ({ url, locals }) => {
   try {

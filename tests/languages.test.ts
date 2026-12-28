@@ -15,7 +15,7 @@ import {
   withLocale,
 } from '../src/lib/server/locale.js';
 import { updateSettings } from '../src/lib/server/settings.js';
-import { updateSettingsSchema } from '../src/lib/types.js';
+import { updateSettingsSchema } from '../src/lib/server/schemas.js';
 import { openTestDb } from './helpers.js';
 
 type Message = string | Array<{ declarations: string[]; match: Record<string, string> }>;

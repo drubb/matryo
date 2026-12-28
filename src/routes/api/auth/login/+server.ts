@@ -1,7 +1,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { loginSchema } from '#lib/types.js';
+import { loginSchema } from '#lib/server/schemas.js';
 import { getDb } from '#lib/server/db.js';
 import {
   authenticateUser,

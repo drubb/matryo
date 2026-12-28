@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { createLabelSchema } from '#lib/types.js';
+import { createLabelSchema } from '#lib/server/schemas.js';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';
 import { createLabel, listLabels } from '#lib/server/labels.js';

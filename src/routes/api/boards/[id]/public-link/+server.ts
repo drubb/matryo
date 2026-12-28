@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireSession } from '#lib/server/http.js';
 import { getPublicLink, revokePublicLink, setPublicLink } from '#lib/server/public-links.js';
-import { setPublicLinkSchema } from '#lib/types.js';
+import { setPublicLinkSchema } from '#lib/server/schemas.js';
 
 export const GET: RequestHandler = ({ params, locals }) => {
   try {

@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { deleteComment, updateComment } from '#lib/server/comments.js';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';
-import { commentSchema } from '#lib/types.js';
+import { commentSchema } from '#lib/server/schemas.js';
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
   try {

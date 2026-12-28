@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody, requireSession } from '#lib/server/http.js';
 import { countUnread, markAsRead } from '#lib/server/inbox.js';
-import { markAsReadSchema } from '#lib/types.js';
+import { markAsReadSchema } from '#lib/server/schemas.js';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   try {

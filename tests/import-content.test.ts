@@ -11,7 +11,7 @@ import {
 import { listComments } from '../src/lib/server/comments.js';
 import { importContent } from '../src/lib/server/import-content.js';
 import { createLabel, listLabels } from '../src/lib/server/labels.js';
-import { importSchema } from '../src/lib/types.js';
+import { importSchema } from '../src/lib/server/schemas.js';
 import { openTestDb } from './helpers.js';
 
 const trello = {

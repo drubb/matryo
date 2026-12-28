@@ -35,7 +35,7 @@ import {
   resetPassword,
   updateUser,
 } from '../src/lib/server/users.js';
-import { acceptInviteSchema } from '../src/lib/types.js';
+import { acceptInviteSchema } from '../src/lib/server/schemas.js';
 import { actorOf, addUser, openTestDb } from './helpers.js';
 
 const PASSWORD = 'a-long-password';

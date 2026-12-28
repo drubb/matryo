@@ -1,12 +1,12 @@
 import { m } from '#lib/paraglide/messages.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { z } from 'zod';
-import type { bulkSchema } from '#lib/types.js';
 import { ownerIdOf, requireColumn, requireEntry, type Actor } from './access.js';
 import { applyEntryDeletion, applyEntryUpdate, type EntryUpdate } from './boards.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { describeTransfer } from './members.js';
+import type { bulkSchema } from './schemas.js';
 
 /** Higher than any position, so entries go to the end of a column. */
 const END = 1_000_000;

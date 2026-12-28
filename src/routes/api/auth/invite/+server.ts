@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { acceptInviteSchema } from '#lib/types.js';
+import { acceptInviteSchema } from '#lib/server/schemas.js';
 import { setSessionCookie } from '#lib/server/auth.js';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody } from '#lib/server/http.js';

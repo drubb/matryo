@@ -34,7 +34,7 @@ import {
 import { restoreFromTrash } from '../src/lib/server/trash.js';
 import { registerUpload } from '../src/lib/server/upload-access.js';
 import { updateUser } from '../src/lib/server/users.js';
-import { setPublicLinkSchema } from '../src/lib/types.js';
+import { setPublicLinkSchema } from '../src/lib/server/schemas.js';
 import { addUser, openTestDb } from './helpers.js';
 
 let db: DatabaseSync;

@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { createTemplateSchema } from '#lib/types.js';
+import { createTemplateSchema } from '#lib/server/schemas.js';
 import { getDb } from '#lib/server/db.js';
 import { createTemplateFromBoard, listTemplates } from '#lib/server/templates.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';

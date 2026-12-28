@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
 import { handleError, parseBody } from '#lib/server/http.js';
 import { readPublicVoter, setPublicVotes, setVisitorCookie } from '#lib/server/visitor-votes.js';
-import { setVotesSchema } from '#lib/types.js';
+import { setVotesSchema } from '#lib/server/schemas.js';
 
 /** Sets the number of votes from somebody with a public link. */
 export const PUT: RequestHandler = async ({

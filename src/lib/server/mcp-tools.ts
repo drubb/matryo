@@ -2,17 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { entryHref } from '#lib/hrefs.js';
 import { personName } from '#lib/people.js';
-import {
-  commentSchema,
-  dueDateSchema,
-  httpUrlSchema,
-  searchSchema,
-  type BoardTreeNode,
-  type EntrySummary,
-  type EntryType,
-  type Label,
-  type LinkPreview,
-} from '#lib/types.js';
+import type { BoardTreeNode, EntrySummary, EntryType, Label, LinkPreview } from '#lib/types.js';
 import { isPublic, requireColumn, toApiId, toDbId, type Actor } from './access.js';
 import {
   createEntry,
@@ -30,6 +20,7 @@ import { listLabels } from './labels.js';
 import { fetchLinkPreview } from './link-preview.js';
 import { listWork } from './my-work.js';
 import { queuePreviewImageCache } from './preview-images.js';
+import { commentSchema, dueDateSchema, httpUrlSchema, searchSchema } from './schemas.js';
 import { searchEntries } from './search.js';
 
 export interface ToolContext {

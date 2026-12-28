@@ -27,7 +27,7 @@ import { emptyTrash, listTrash, restoreFromTrash } from '../src/lib/server/trash
 import { canReadUpload, registerUpload } from '../src/lib/server/upload-access.js';
 import { deleteUser, listUsers, updateUser } from '../src/lib/server/users.js';
 import { collectMoveBoardOptions } from '../src/lib/dnd.js';
-import { updateEntrySchema } from '../src/lib/types.js';
+import { updateEntrySchema } from '../src/lib/server/schemas.js';
 import { addUser, openTestDb } from './helpers.js';
 
 let db: DatabaseSync;

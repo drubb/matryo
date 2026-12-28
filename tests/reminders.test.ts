@@ -7,7 +7,7 @@ import { setBoardMember } from '../src/lib/server/members.js';
 import { addDays, localTime, sendReminders } from '../src/lib/server/reminders.js';
 import { updateSettings } from '../src/lib/server/settings.js';
 import { restoreFromTrash } from '../src/lib/server/trash.js';
-import { updateSettingsSchema } from '../src/lib/types.js';
+import { updateSettingsSchema } from '../src/lib/server/schemas.js';
 import { addUser, openTestDb } from './helpers.js';
 
 let db: DatabaseSync;

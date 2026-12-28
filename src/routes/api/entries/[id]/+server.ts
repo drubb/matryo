@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { updateEntrySchema } from '#lib/types.js';
+import { updateEntrySchema } from '#lib/server/schemas.js';
 import { getDb } from '#lib/server/db.js';
 import { deleteEntry, getEntry, updateEntry } from '#lib/server/boards.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';

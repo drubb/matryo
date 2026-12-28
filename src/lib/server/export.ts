@@ -5,14 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import {
-  dueDateSchema,
-  httpUrlSchema,
-  isAllowedEmbedUrl,
-  LABEL_COLORS,
-  previewImageSchema,
-  updateSettingsSchema,
-} from '#lib/types.js';
+import { LABEL_COLORS } from '#lib/types.js';
 import { MAX_VOTES } from '#lib/voting.js';
 import { cleanFileName, getFilesDir, maxAttachmentBytes } from './attachments.js';
 import {
@@ -26,6 +19,13 @@ import { DomainError } from './errors.js';
 import { ownBoardsParams, ROOT_BOARD_ID, toApiId, VISIBLE_BOARDS, type Actor } from './access.js';
 import { withTransaction } from './db.js';
 import { notifyEveryone, notifyOwnBoards } from './events.js';
+import {
+  dueDateSchema,
+  httpUrlSchema,
+  isAllowedEmbedUrl,
+  previewImageSchema,
+  updateSettingsSchema,
+} from './schemas.js';
 import { getPublicSettings, updateSettings } from './settings.js';
 import { countSharedTemplates, readTemplateContents, storeTemplateContent } from './templates.js';
 import { canReadUpload, registerUpload, syncEntryUploads } from './upload-access.js';

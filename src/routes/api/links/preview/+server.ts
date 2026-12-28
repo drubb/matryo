@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { previewLinkSchema } from '#lib/types.js';
+import { previewLinkSchema } from '#lib/server/schemas.js';
 import { fetchLinkPreview } from '#lib/server/link-preview.js';
 import { handleError, parseBody } from '#lib/server/http.js';
 

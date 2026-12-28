@@ -2,19 +2,11 @@ import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import {
-  httpUrlSchema,
-  isAllowedEmbedUrl,
-  LABEL_COLORS,
-  previewImageSchema,
-  votingSchema,
-  type BoardVoting,
-  type EntryType,
-  type LabelColor,
-} from '#lib/types.js';
+import { LABEL_COLORS, type BoardVoting, type EntryType, type LabelColor } from '#lib/types.js';
 import type { Actor } from './access.js';
 import { DomainError } from './errors.js';
 import { listLabels, listSharedLabels } from './labels.js';
+import { httpUrlSchema, isAllowedEmbedUrl, previewImageSchema, votingSchema } from './schemas.js';
 import { syncEntryUploads } from './upload-access.js';
 import { uploadNamesIn } from './upload-refs.js';
 import { toVoting, type VotingRow } from './votes.js';
