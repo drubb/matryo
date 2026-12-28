@@ -13,7 +13,7 @@ import {
   type Label,
   type LinkPreview,
 } from '#lib/types.js';
-import { requireColumn, toApiId, toDbId, type Actor } from './access.js';
+import { isPublic, requireColumn, toApiId, toDbId, type Actor } from './access.js';
 import {
   createEntry,
   getBoardDetail,
@@ -114,7 +114,11 @@ function labelIdsByName(context: ToolContext, boardId: string, names: string[]):
   });
 }
 
-function flattenTree(nodes: BoardTreeNode[], path: string[] = []): unknown[] {
+/** Tells assistants that everyone with a link can read a board and what they add to it. */
+const publicNote = ({ db, actor }: ToolContext, apiId: string) =>
+  isPublic(db, toDbId(actor, apiId)) ? { public: true } : {};
+
+function flattenTree(context: ToolContext, nodes: BoardTreeNode[], path: string[] = []): unknown[] {
   return nodes.flatMap((node) => [
     {
       id: node.id,
@@ -122,11 +126,13 @@ function flattenTree(nodes: BoardTreeNode[], path: string[] = []): unknown[] {
       title: node.title,
       ...(path.length > 0 ? { inside: path.join(' › ') } : {}),
       access: node.access,
+      ...publicNote(context, node.id),
       ...(node.owner ? { owner: personName(node.owner) } : {}),
       columns: node.columns.map(({ id: columnId, title }) => ({ id: columnId, title })),
     },
     // Boards are listed within their columns, and those of collections as children
     ...flattenTree(
+      context,
       [...node.columns.flatMap((column) => column.boards), ...node.children],
       [...path, node.title],
     ),
@@ -153,6 +159,7 @@ function describeEntry(context: ToolContext, entry: EntrySummary) {
     id: entry.id,
     type: entry.type,
     title: entry.title,
+    ...publicNote(context, entry.id),
     description: entry.description,
     ...(entry.url ? { url: entry.url } : {}),
     boardId,
@@ -205,7 +212,9 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       'Lists all boards and collections the user can see, with their columns. Boards can be placed inside columns of other boards.',
     input: z.strictObject({}),
-    run: ({ db, actor }) => ({ boards: flattenTree(getBoardTree(db, actor)) }),
+    run: (context) => ({
+      boards: flattenTree(context, getBoardTree(context.db, context.actor)),
+    }),
   }),
   defineTool({
     name: 'get_board',
@@ -227,6 +236,7 @@ export const MCP_TOOLS: McpTool[] = [
         description: board.description,
         location: detail.breadcrumbs.map((item) => item.title).join(' › '),
         access: detail.access,
+        ...(detail.isPublic ? { public: true } : {}),
         link: link(context, { ...board, boardId: board.id }),
         labels: [...labels.values()],
         archivedEntries: detail.archivedCount,

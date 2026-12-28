@@ -15,5 +15,6 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 | 19  | Two-factor sign-in                              | Medium              | M      | None            | Design together with 21 if both are wanted         |
 | 28  | Custom fields for all types of entries          | Medium              | L      | None            | Fields belong to the owner of a board, like labels |
 | 21  | Single sign-on (OIDC)                           | Low to medium       | L      | None            | Mostly for teams                                   |
+| 29  | Personal voting links for visitors              | Low to medium       | M      | None            | One voter for each link, on any number of devices  |
 | 22  | Webhooks                                        | Low                 | M      | Better after 13 | Receivers usually fetch details through the API    |
 | 24  | More languages                                  | Depends on requests | M each | None            | One message file each, regions such as en-GB too   |

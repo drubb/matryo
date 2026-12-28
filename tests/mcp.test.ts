@@ -7,6 +7,7 @@ import { createLabel } from '../src/lib/server/labels.js';
 import { handleMcpMessage } from '../src/lib/server/mcp.js';
 import { MCP_TOOLS } from '../src/lib/server/mcp-tools.js';
 import { setBoardMember } from '../src/lib/server/members.js';
+import { revokePublicLink, setPublicLink } from '../src/lib/server/public-links.js';
 import type { CreateEntryPayload } from '../src/lib/types.js';
 import { addUser, openTestDb } from './helpers.js';
 
@@ -191,6 +192,34 @@ describe('MCP messages', () => {
 });
 
 describe('MCP tools for reading', () => {
+  it('tell which boards are public, also inside of others and for guests', async () => {
+    const outer = getBoardDetail(db, me, shared).breadcrumbs.find((b) => b.title === 'Outer')!.id;
+    const secret = add(me, ROOT_BOARD_ID, { title: 'Not public' });
+    const readFlags = async (actor = me) => {
+      const { boards } = await call('list_boards', {}, actor);
+      return [
+        Object.fromEntries(boards.map((b: { title: string; public?: true }) => [b.title, b.public]))
+          .Shared,
+        (await call('get_board', { boardId: shared }, actor)).public,
+        (await call('get_entry', { entryId: card }, actor)).public,
+      ];
+    };
+    expect(await readFlags()).toEqual([undefined, undefined, undefined]);
+    const { path } = setPublicLink(db, me, outer, { expiresAt: null, allowVotes: false });
+    expect(await readFlags()).toEqual([true, true, true]);
+    expect(await readFlags(guest)).toEqual([true, true, true]);
+    expect((await call('get_board', { boardId: ROOT_BOARD_ID })).public).toBeUndefined();
+    expect((await call('get_entry', { entryId: secret })).public).toBeUndefined();
+    // Assistants get to know that there is a link, but not the link itself
+    const all = JSON.stringify([
+      await call('list_boards'),
+      await call('get_board', { boardId: outer }),
+    ]);
+    expect(all).not.toContain(path.split('/').at(-1));
+    revokePublicLink(db, me, outer);
+    expect(await readFlags()).toEqual([undefined, undefined, undefined]);
+  });
+
   it('show boards and entries', async () => {
     addComment(db, guest, card, 'Paid');
     const label = createLabel(db, me, { name: 'Urgent', color: 'red' }).id;

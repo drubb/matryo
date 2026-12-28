@@ -85,16 +85,20 @@ For public deployments, set `MATRYO_USERNAME` and `MATRYO_PASSWORD` before the f
 | `BACKUP_INTERVAL_HOURS`    | _(unset)_                       | Hours between [scheduled backups](administration.md#scheduled-backups), such as `24`. Without it, there are none.                                                                   |
 | `BACKUP_KEEP`              | `7`                             | How many scheduled backups to keep.                                                                                                                                                 |
 | `BACKUP_DIR`               | `backups/` next to the database | Folder for scheduled backups.                                                                                                                                                       |
-| `ADDRESS_HEADER`           | _(unset)_                       | Header with the client's IP address behind a reverse proxy, such as `x-forwarded-for`. Rate limiting needs it to tell clients apart.                                                |
+| `ADDRESS_HEADER`           | _(unset)_                       | Header with the client's IP address behind a reverse proxy, such as `x-forwarded-for`. Rate limiting and the limits for visitors with a public link need it to tell clients apart.  |
 | `PROTOCOL_HEADER`          | _(unset)_                       | Header with the original protocol behind a reverse proxy, such as `x-forwarded-proto`.                                                                                              |
 
 Set the two header variables only if a proxy in front of Matryo sets these headers. Otherwise, clients could send any value themselves.
 
 ## Reverse proxies and live updates
 
-Live updates use a connection that stays open (server-sent events at `/api/events`). Reverse proxies usually pass it on without changes. If updates arrive late or only after a reload, turn off response buffering for that path. nginx follows the `X-Accel-Buffering: no` header that Matryo sends.
+Live updates use a connection that stays open (server-sent events at `/api/events`, and at `/api/public/<token>/events` for visitors with a [public link](user-guide.md#public-links)). Reverse proxies usually pass it on without changes. If updates arrive late or only after a reload, turn off response buffering for these paths. nginx follows the `X-Accel-Buffering: no` header that Matryo sends.
 
 Use HTTP/2 between browser and proxy if you can. Without it, browsers only allow six connections per site, which limits how many Matryo windows can be visible at the same time.
+
+## Public links behind a proxy with its own sign-in
+
+[Public links](user-guide.md#public-links) are for people without an account. If your proxy asks for its own sign-in, visitors only get past it if you make exceptions for `/public/`, `/api/public/`, `/_app/` (the program files), and `/favicon.svg`. Matryo still checks the link with every request. Keep the sign-in for all other paths.
 
 ## Installing it as an app
 

@@ -66,6 +66,7 @@ src/
     (app)/                 # Workspace layout and board pages for signed-in users
     api/                   # REST endpoints
     login/                 # First-run setup and sign-in page
+    public/                # Boards for visitors with a public link
 static/                    # Static assets
 extension/                 # Chrome extension (Manifest V3)
 tests/                     # Vitest unit tests

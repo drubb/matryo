@@ -36,7 +36,7 @@ Labels are matched by name. If several people use a label called "Urgent", you f
 Cards and links can have files of any type. Use **Attach files** in the dialog of an entry, or drop or paste files into it. They are stored right away, without saving the entry. Images that you drop or paste into the text of a card become part of the text instead.
 
 - Each file can have up to 25 MB, unless your admin has set another limit. An entry can have up to 100 files.
-- Files are only offered as a download and never open inside Matryo, because some types could contain harmful scripts. Everyone who can see the entry can download them, and editors can add and remove them.
+- Files are only offered as a download and never open inside Matryo, because some types could contain harmful scripts. Everyone who can see the entry can download them, including visitors with a [public link](#public-links), and editors can add and remove them.
 - You can undo removing a file right away. Files of deleted entries come back with them from the trash.
 - The search does not cover the names or the content of files.
 
@@ -277,8 +277,8 @@ This opens Safari, so you have to be signed in there. The page also works as a b
 Under **Settings → Data & backup**, you can save your boards as a ZIP file, including images and [attached files](#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
 
 - The ZIP file contains the data in `matryo.json`, and images and files in folders, so you can also open them without Matryo.
-- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes of other people.
-- An import replaces your boards, so other people lose access to boards you shared.
+- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes of other people and visitors.
+- An import replaces your boards, so other people lose access to boards you shared, and [public links](#public-links) stop working for good.
 - Imported comments of other people keep the name but are not linked to an account.
 - Imported templates are private, even if you had made them available to everyone.
 

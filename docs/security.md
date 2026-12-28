@@ -46,7 +46,8 @@ An [AI assistant](user-guide.md#ai-assistants) reaches Matryo at `/api/mcp` with
 
 - What a tool returns goes to the provider of the assistant, unless the model runs on your own computer. Do not connect one if that is not acceptable for your boards or for the people who share theirs with you.
 - Texts on a board can contain instructions that are meant to mislead an assistant. Matryo tells assistants to treat them as content, but that is no guarantee. Use a read-only token if other people write on your boards, or let the assistant ask before every change.
-- There are no tools that delete something, share boards, or move an entry to a board of another person. An assistant that can run programs could still use a **Read and write** token for the rest of the API.
+- Everyone with the link can read what an assistant adds to a board with a [public link](#public-links). Matryo tells assistants which boards are public and asks them to check with you before they add something confidential, but that is no guarantee either.
+- There are no tools that delete something, share boards, manage public links, or move an entry to a board of another person. An assistant that can run programs could still use a **Read and write** token for the rest of the API.
 
 ## Calendar feeds
 
@@ -64,7 +65,7 @@ Whoever has a [public link](user-guide.md#public-links) can view the board and e
 - Only the owner of a board can create, see, and revoke its link. API tokens cannot. Editors cannot create a link, but what they add to a public board becomes public as well. A note above the board tells them.
 - The token is stored in the database as it is, so that the owner can copy the link again. Backups contain it too, but exports do not.
 - The address can end up in the access logs of a reverse proxy and in the history of a browser. Pages with a public board ask the browser not to pass it on to other sites (`Referrer-Policy: no-referrer`) and not to store the page.
-- A link ends when it is revoked, after its last day, or when the board gets another owner. It does not work while the account is disabled or the board is in the trash. An image that a visitor has already loaded can stay in their browser for up to five minutes.
+- A link ends for good when it is revoked or when the board gets another owner. After its last day it stops working, until the owner chooses a later one. It does not work while the account is disabled or the board is in the trash. An image that a visitor has already loaded can stay in their browser for up to five minutes.
 - Pages with a public board ask search engines not to list them, like all others.
 
 A new password does not end public links. Revoke them in the sidebar if you no longer want them.
@@ -77,7 +78,7 @@ Earlier versions of an entry are visible to the owner, and to editors only as fa
 
 ## Attached files
 
-People can attach files of any type. Matryo does not check their content, for example for viruses. It sends them only to people who can see the entry, always as a download with a neutral type, and with a policy that keeps scripts from running (`Content-Security-Policy: default-src 'none'; sandbox`). Names lose characters that could hide what type a file has.
+People can attach files of any type. Matryo does not check their content, for example for viruses. It sends them only to people who can see the entry, including visitors with a [public link](#public-links), always as a download with a neutral type, and with a policy that keeps scripts from running (`Content-Security-Policy: default-src 'none'; sandbox`). Names lose characters that could hide what type a file has.
 
 There is a limit for the size of a file, but none for all files together. Keep an eye on the free space if you invite people you do not know well.
 
