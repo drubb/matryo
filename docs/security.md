@@ -8,7 +8,7 @@ Fixes are published in a new release, so check first whether the problem still o
 
 ## Limits of privacy
 
-The app shows boards only to their owner and the people they are shared with, and admins are no exception. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
+The app shows boards only to their owner, the people they are shared with, and everyone who has a [public link](#public-links) to them. Admins are no exception. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
 
 ## Accounts and sessions
 
@@ -28,7 +28,7 @@ The browser extension and scripts use API tokens (`mtr_…`) instead of a passwo
 | Read only         | Reading boards, entries, comments, attached files, votes, activity, members, labels, templates, images, and the trash, as well as search and the export. For AI assistants, only the tools for reading                  |
 | Read and write    | Also creating, changing, moving, archiving, and deleting columns, entries, comments, labels, and templates, uploading images, attaching files, voting, changing the rules for votes, and restoring items from the trash |
 
-A token never reaches more than its user can, and it stops working while the account is disabled. Everything else needs a browser session: managing accounts and tokens, settings, imports, sharing boards, removing all votes from a board, deleting items from the trash for good, and live updates. [`src/lib/server/api-scopes.ts`](../src/lib/server/api-scopes.ts) lists every endpoint that tokens can use.
+A token never reaches more than its user can, and it stops working while the account is disabled. Everything else needs a browser session: managing accounts and tokens, settings, imports, sharing boards, public links, removing all votes from a board, deleting items from the trash for good, and live updates. [`src/lib/server/api-scopes.ts`](../src/lib/server/api-scopes.ts) lists every endpoint that tokens can use.
 
 The scope **Calendar feed** is different. It creates an [address for calendar apps](#calendar-feeds) and does not work for anything in the table.
 
@@ -53,6 +53,21 @@ An [AI assistant](user-guide.md#ai-assistants) reaches Matryo at `/api/mcp` with
 Calendar apps cannot sign in, so the address of a [calendar feed](user-guide.md#in-your-calendar) contains the token. Everyone who has it can read the titles, locations, and due dates of the entries in the feed, but nothing else, and cannot change anything. This includes the calendar service, if yours runs on a server of its provider.
 
 The address can also end up in the access logs of a reverse proxy. Tokens with another scope are not accepted in an address. A feed ends when its token is revoked or expires, when the account is disabled, and by default when the password changes.
+
+## Public links
+
+Whoever has a [public link](user-guide.md#public-links) can view the board and everything inside it without signing in. The address contains a random token of 192 bits, so nobody can guess it, but it works for everyone it is passed on to.
+
+- Visitors get titles, texts, web addresses, images, attached files, labels in use, and due dates. The server does not send them comments, names of people, times of changes, earlier versions, archived entries, or anything about the boards around it. They only get totals of votes, if the owner lets visitors vote.
+- Votes are the only thing visitors can change. The first one sets a cookie with a random ID for a year (`matryo_visitor`, `HttpOnly`), and the database stores only its SHA-256 hash. Somebody with several browsers can vote several times. If somebody with access to the board signs in, votes from the cookie in this browser move to their account and get their name. On a shared computer, these can be the votes of another person. An IP address can change up to 300 votes in a minute and add up to 200 visitors in an hour, and a board can have votes from up to 5000 visitors. IP addresses are kept in memory only.
+- Open pages keep a connection for live updates, which only says that something has changed. There can be up to 20 for each IP address and 500 for each link. Further visitors can use the board, but have to reload it to see changes. Behind a reverse proxy, set `ADDRESS_HEADER`, or all visitors count as one address.
+- Only the owner of a board can create, see, and revoke its link. API tokens cannot. Editors cannot create a link, but what they add to a public board becomes public as well. A note above the board tells them.
+- The token is stored in the database as it is, so that the owner can copy the link again. Backups contain it too, but exports do not.
+- The address can end up in the access logs of a reverse proxy and in the history of a browser. Pages with a public board ask the browser not to pass it on to other sites (`Referrer-Policy: no-referrer`) and not to store the page.
+- A link ends when it is revoked, after its last day, or when the board gets another owner. It does not work while the account is disabled or the board is in the trash. An image that a visitor has already loaded can stay in their browser for up to five minutes.
+- Pages with a public board ask search engines not to list them, like all others.
+
+A new password does not end public links. Revoke them in the sidebar if you no longer want them.
 
 ## Access checks
 

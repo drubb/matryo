@@ -1,18 +1,20 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
   import { goto, invalidateAll } from '$app/navigation';
-  import { LogOut, UserPlus, Users, X } from '@lucide/svelte';
+  import { Globe, LogOut, UserPlus, Users, X } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { personName } from '#lib/people.js';
   import { toasts } from '#lib/toast.svelte.js';
   import type { BoardMembers, MemberRole, Person } from '#lib/types.js';
   import Modal from './Modal.svelte';
+  import PublicLinkSettings from './PublicLinkSettings.svelte';
 
   let {
     open,
     boardId,
     boardTitle,
     isOwner,
+    isPublic,
     currentUsername,
     onClose,
   }: {
@@ -20,6 +22,8 @@
     boardId: string;
     boardTitle: string;
     isOwner: boolean;
+    /** Whether a public link shows the board. */
+    isPublic: boolean;
     currentUsername: string;
     onClose: () => void;
   } = $props();
@@ -270,6 +274,15 @@
           {/each}
         </ul>
       </section>
+
+      {#if isOwner}
+        <PublicLinkSettings {boardId} />
+      {:else if isPublic}
+        <p class="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]">
+          <Globe class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {m.public_anyone_with_the_link_can_view()}
+        </p>
+      {/if}
 
       {#if canLeave}
         <div class="flex flex-wrap items-center justify-end gap-2">

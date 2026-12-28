@@ -1,13 +1,13 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
   import { onDestroy, tick } from 'svelte';
-  import { Download, LoaderCircle, Paperclip, Trash2 } from '@lucide/svelte';
+  import { LoaderCircle, Paperclip, Trash2 } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { formatFileSize } from '#lib/file-size.js';
   import { liveUpdates } from '#lib/live.js';
-  import { formatTime } from '#lib/time.js';
   import { toasts } from '#lib/toast.svelte.js';
   import type { Attachment } from '#lib/types.js';
+  import AttachmentLink from './AttachmentLink.svelte';
 
   let {
     entryId,
@@ -167,24 +167,7 @@
       >
         {#each attachments as attachment (attachment.id)}
           <li class="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
-            <a
-              href={`/api/attachments/${attachment.id}`}
-              download={attachment.name}
-              title={m.download_name({ name: attachment.name })}
-              class="group flex min-w-0 flex-1 items-center gap-2 rounded text-sm text-[var(--text-primary)] hover:text-[var(--accent)]"
-            >
-              <Download class="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
-              <span class="sr-only">{m.download()}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate group-hover:underline">{attachment.name}</span>
-                <span class="block text-xs text-[var(--text-secondary)]">
-                  {m.size_added_time({
-                    size: formatFileSize(attachment.size),
-                    time: formatTime(attachment.createdAt),
-                  })}
-                </span>
-              </span>
-            </a>
+            <AttachmentLink {attachment} href={`/api/attachments/${attachment.id}`} />
             {#if canWrite}
               <button
                 type="button"

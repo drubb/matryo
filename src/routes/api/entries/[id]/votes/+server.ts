@@ -7,7 +7,7 @@ import { setVotesSchema } from '#lib/types.js';
 
 export const GET: RequestHandler = ({ params, locals }) => {
   try {
-    return json({ voters: listVoters(getDb(), requireUser(locals), params.id) });
+    return json(listVoters(getDb(), requireUser(locals), params.id));
   } catch (err) {
     return handleError(err);
   }
@@ -18,7 +18,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
   try {
     const user = requireUser(locals);
     const { count } = request.body ? await parseBody(request, setVotesSchema) : { count: 1 };
-    return json({ voters: setVotes(getDb(), user, params.id, count) });
+    return json(setVotes(getDb(), user, params.id, count));
   } catch (err) {
     return handleError(err);
   }
@@ -26,7 +26,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
 
 export const DELETE: RequestHandler = ({ params, locals }) => {
   try {
-    return json({ voters: setVotes(getDb(), requireUser(locals), params.id, 0) });
+    return json(setVotes(getDb(), requireUser(locals), params.id, 0));
   } catch (err) {
     return handleError(err);
   }

@@ -22,6 +22,7 @@ import {
   audienceOf,
   canManage,
   entryPointIds,
+  isPublic,
   ownerIdOf,
   ownerOf,
   requireColumn,
@@ -75,6 +76,7 @@ interface RawEntryRow {
   comment_count: number;
   attachment_count: number;
   votes_json: string;
+  visitor_votes: number;
   votes_on: number;
   vote_limit: number | null;
   votes_stack: number;
@@ -115,7 +117,7 @@ function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
     assignees: JSON.parse(row.assignees_json) as Person[],
     commentCount: Number(row.comment_count),
     attachmentCount: Number(row.attachment_count),
-    voteCount: votes.reduce((sum, [, count]) => sum + count, 0),
+    voteCount: votes.reduce((sum, [, count]) => sum + count, Number(row.visitor_votes)),
     myVotes: votes.find(([userId]) => userId === actor.id)?.[1] ?? 0,
     revision: Number(row.revision),
     createdAt: row.created_at,
@@ -152,6 +154,8 @@ const ENTRY_SELECT = `SELECT
    WHERE at.entry_id = e.id AND at.deleted_at IS NULL) AS attachment_count,
   (SELECT json_group_array(json_array(v.user_id, v.count))
    FROM entry_votes v WHERE v.entry_id = e.id) AS votes_json,
+  (SELECT COALESCE(SUM(vv.count), 0) FROM visitor_votes vv
+   WHERE vv.entry_id = e.id) AS visitor_votes,
   (SELECT COUNT(*) FROM entries child JOIN columns cc ON cc.id = child.column_id
    WHERE cc.board_id = e.id AND child.archived_at IS NULL
      AND child.type IN ('card', 'link')) AS card_count,
@@ -204,7 +208,7 @@ export function getEntry(db: DatabaseSync, actor: Actor, entryId: string): Entry
 const COMPACT_TEXT_LENGTH = 400;
 
 /** Shortens long text for board pages, which only ever show the first few lines. */
-function compactEntry(entry: EntrySummary): EntrySummary {
+export function compactEntry(entry: EntrySummary): EntrySummary {
   if (entry.type === 'card') {
     const summary = entry.description ? summarizeMarkdown(entry.description) : null;
     if (summary) summary.plainSnippet = summary.plainSnippet.slice(0, COMPACT_TEXT_LENGTH);
@@ -313,6 +317,16 @@ export function isDescendantOrSelf(
 
 /** Lists the boards around a board (database ID), starting at the highest one the user can see. */
 export function getBreadcrumbs(db: DatabaseSync, actor: Actor, boardId: string): BreadcrumbItem[] {
+  return readPath(db, boardId, entryPointIds(db, actor), (id) => toApiId(actor, id));
+}
+
+/** Lists the boards around a board, starting at the highest one of `entryPoints`. */
+export function readPath(
+  db: DatabaseSync,
+  boardId: string,
+  entryPoints: ReadonlySet<string>,
+  toId: (id: string) => string = (id) => id,
+): BreadcrumbItem[] {
   const rows = db
     .prepare(
       `WITH RECURSIVE ancestors(id, type, column_id, title, col_id, col_title, col_board_id, col_board_type, depth) AS (
@@ -349,7 +363,6 @@ export function getBreadcrumbs(db: DatabaseSync, actor: Actor, boardId: string):
     col_board_type: 'board' | 'collection' | null;
   }>;
 
-  const entryPoints = entryPointIds(db, actor);
   const start = rows.findIndex((r) => entryPoints.has(r.id));
   if (start === -1) return [];
 
@@ -367,11 +380,11 @@ export function getBreadcrumbs(db: DatabaseSync, actor: Actor, boardId: string):
         id: r.col_id,
         title: r.col_title,
         kind: 'column',
-        boardId: toApiId(actor, r.col_board_id),
+        boardId: toId(r.col_board_id),
       });
     }
     items.push({
-      id: toApiId(actor, r.id),
+      id: toId(r.id),
       title: r.title,
       kind: r.type === 'collection' ? 'collection' : 'board',
     });
@@ -438,6 +451,7 @@ export function getBoardDetail(
     canManage: canManage(db, actor, boardId),
     owner: ownerId === null ? null : getPerson(db, ownerId),
     isShared: audienceOf(db, boardId).length > 1,
+    isPublic: isPublic(db, boardId),
     voting: toVoting(boardRow),
     labels: ownerId === null ? null : listSharedLabels(db, actor, ownerId),
   };

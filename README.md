@@ -36,6 +36,7 @@ docker run -d \
 - Archive, a trash that keeps deleted items for 30 days, and undo
 - Duplicates, board templates with or without entries, and favorites
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing
+- Public links that show a board or collection to people without an account, with live updates and, if you like, votes
 - Comments on cards and links
 - Earlier versions of every text, with a comparison
 - An inbox with reminders for due dates, and with assignments, comments, and boards that people share with you

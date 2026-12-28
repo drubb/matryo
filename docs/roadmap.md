@@ -13,7 +13,6 @@ Ideas for future versions, sorted by value. Nothing here is a promise, and the o
 | 13  | OpenAPI for a supported subset                  | Medium              | M      | None            | Request schemas exist already                      |
 | 18  | Recurring cards                                 | Medium              | M      | None            | Can use the job runner of the scheduled backups    |
 | 19  | Two-factor sign-in                              | Medium              | M      | None            | Design together with 21 if both are wanted         |
-| 20  | Public read-only links                          | Medium              | L      | None            | Must also cover access to attached files           |
 | 28  | Custom fields for all types of entries          | Medium              | L      | None            | Fields belong to the owner of a board, like labels |
 | 21  | Single sign-on (OIDC)                           | Low to medium       | L      | None            | Mostly for teams                                   |
 | 22  | Webhooks                                        | Low                 | M      | Better after 13 | Receivers usually fetch details through the API    |

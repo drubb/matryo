@@ -48,7 +48,7 @@ export function getPerson(db: DatabaseSync, id: number): Person {
   return mapPerson(row as unknown as PersonRow);
 }
 
-function requireBoard(db: DatabaseSync, actor: Actor, apiBoardId: string): string {
+export function requireBoard(db: DatabaseSync, actor: Actor, apiBoardId: string): string {
   const boardId = requireEntry(db, actor, apiBoardId, 'viewer', m.board_not_found());
   const isBoard = db
     .prepare(`SELECT 1 AS hit FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
@@ -181,6 +181,11 @@ export function describeTransfer(db: DatabaseSync, entryIds: string[], newOwnerI
      WHERE board_id IN (SELECT id FROM subtree) LIMIT 1`,
   );
   const isShared = entryIds.some((id) => share.get(id));
+  const publicLink = db.prepare(
+    `${SUBTREE} SELECT 1 AS hit FROM public_links
+     WHERE board_id IN (SELECT id FROM subtree) LIMIT 1`,
+  );
+  const isPublic = entryIds.some((id) => publicLink.get(id));
   const name = personName(getPerson(db, newOwnerId));
   return [
     entryIds.length === 1
@@ -188,13 +193,14 @@ export function describeTransfer(db: DatabaseSync, entryIds: string[], newOwnerI
       : m.the_target_board_belongs_to_name_many({ name, count: entryIds.length }),
     m.labels_are_kept_where_name_has_one({ name }),
     ...(isShared ? [m.people_you_shared_it_with_lose_the()] : []),
+    ...(isPublic ? [m.public_links_stop_working()] : []),
   ].join(' ');
 }
 
 /**
  * Adapts an entry and everything in it to a new owner, after it was moved to one of their boards.
- * Labels belong to a user, so they are replaced by labels of the same name. Old shares end, since
- * the new owner did not agree to them. Must run inside a transaction.
+ * Labels belong to a user, so they are replaced by labels of the same name. Old shares and public
+ * links end, since the new owner did not agree to them. Must run inside a transaction.
  */
 export function transferToOwner(db: DatabaseSync, entryId: string, newOwnerId: number): void {
   // The new owner gets the entry as it is now.
@@ -202,6 +208,9 @@ export function transferToOwner(db: DatabaseSync, entryId: string, newOwnerId: n
     `${SUBTREE} DELETE FROM entry_versions WHERE entry_id IN (SELECT id FROM subtree)`,
   ).run(entryId);
   db.prepare(`${SUBTREE} DELETE FROM board_members WHERE board_id IN (SELECT id FROM subtree)`).run(
+    entryId,
+  );
+  db.prepare(`${SUBTREE} DELETE FROM public_links WHERE board_id IN (SELECT id FROM subtree)`).run(
     entryId,
   );
   db.prepare(

@@ -48,6 +48,9 @@ interface TrashPayload {
   }>;
   /** Absent in items from before schema v15. */
   inboxItems?: Row[];
+  /** Absent in items from before schema v18, like the votes of visitors. */
+  publicLinks?: Row[];
+  visitorVotes?: Row[];
 }
 
 interface RawTrashRow {
@@ -147,6 +150,12 @@ function collectSubtree(
       `${subtree} SELECT i.* FROM inbox_items i JOIN subtree s ON s.id = i.entry_id ORDER BY i.id`,
     )
     .all(id) as Row[];
+  const publicLinks = db
+    .prepare(`${subtree} SELECT p.* FROM public_links p JOIN subtree s ON s.id = p.board_id`)
+    .all(id) as Row[];
+  const visitorVotes = db
+    .prepare(`${subtree} SELECT v.* FROM visitor_votes v JOIN subtree s ON s.id = v.entry_id`)
+    .all(id) as Row[];
   return {
     rootId: id,
     entries,
@@ -162,6 +171,8 @@ function collectSubtree(
     attachments,
     votes,
     inboxItems,
+    publicLinks,
+    visitorVotes,
     audience: audienceOf(db, boardId),
   };
 }
@@ -430,6 +441,20 @@ function applyRestore(db: DatabaseSync, actor: Actor, trashId: string): Restored
       c.created_at,
       c.updated_at,
     );
+  }
+
+  const insertPublicLink = db.prepare(
+    `INSERT INTO public_links (board_id, token, expires_at, votes_on, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  for (const p of payload.publicLinks ?? []) {
+    insertPublicLink.run(p.board_id, p.token, p.expires_at, p.votes_on, p.created_at);
+  }
+  const insertVisitorVotes = db.prepare(
+    'INSERT INTO visitor_votes (entry_id, visitor_id, count) VALUES (?, ?, ?)',
+  );
+  for (const v of payload.visitorVotes ?? []) {
+    insertVisitorVotes.run(v.entry_id, v.visitor_id, v.count);
   }
 
   restoreInboxItems(db, payload.inboxItems ?? []);

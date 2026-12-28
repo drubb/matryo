@@ -1448,5 +1448,53 @@
     }
   ],
   "create_account_button": "Create account",
-  "title_in_quotes": "“{title}”"
+  "title_in_quotes": "“{title}”",
+  "public_link": "Public link",
+  "public_boards": "Public boards",
+  "public_anyone_with_the_link_can_view": "Public: anyone with the link can view this board",
+  "anyone_with_the_link_can_view_this": "Anyone with the link can view this board and everything inside it, without an account. That includes attached files, but not comments or the names of people.",
+  "a_public_link_to_board_shows_this": "A public link to “{board}” already shows this board.",
+  "create_public_link": "Create public link",
+  "address_of_the_public_link": "Address of the public link",
+  "open_the_public_link": "Open the public link",
+  "the_public_link_has_expired": "The link has expired. Choose a later day, or none, to use it again.",
+  "copy_public_link": "Copy public link",
+  "copy_public_link_to_title": "Copy public link to {title}",
+  "copied_public_link_to_title": "Copied the public link to “{title}”",
+  "could_not_copy_open_share_to_see": "Could not copy automatically. Open the board and click Share to see the link.",
+  "revoke_public_link": "Revoke public link",
+  "revoke_public_link_to_title": "Revoke public link to {title}",
+  "revoke_public_link_question": "Revoke public link?",
+  "the_public_link_to_title_stops_working": "The public link to “{title}” stops working right away. A new link gets a different address.",
+  "the_link_stops_working_right_away": "Revoke the link? It stops working right away, and a new link gets a different address.",
+  "revoked_public_link_to_title": "Revoked the public link to “{title}”",
+  "failed_to_revoke_the_public_link": "Failed to revoke the public link",
+  "public_links_stop_working": "Public links stop working.",
+  "the_public_link_was_revoked_or_the": "It was revoked or has expired, or what it showed is no longer there. Ask for a new one.",
+  "count_public_links_stop_working": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} of your boards has a public link. It stops working.",
+        "plural=other": "{count} of your boards have public links. They stop working."
+      }
+    }
+  ],
+  "visitors_can_vote": "Visitors can vote",
+  "visitors_can_vote_where_voting_is_on": "On this board and the ones inside it, if voting is turned on there under More → Voting. Visitors see totals, but no names. With another browser, somebody can vote again.",
+  "you_can_vote_for_cards_and_links": "You can vote for cards and links",
+  "this_entry_is_no_longer_available": "This entry is no longer available",
+  "too_many_votes_try_again_later": "Too many votes from your network. Try again later.",
+  "too_many_visitors_have_voted": "This board cannot get votes from more visitors",
+  "count_visitors": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} visitor",
+        "plural=other": "{count} visitors"
+      }
+    }
+  ]
 }

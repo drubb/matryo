@@ -507,6 +507,7 @@ describe('nested kanban boards', () => {
       ALTER TABLE entries_old RENAME TO entries;
       ${dependents.join(';')};
       PRAGMA foreign_keys = ON;
+      DROP TABLE public_links; DROP TABLE visitor_votes;
       PRAGMA user_version = 16;`);
     const toCollection = () =>
       convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' });

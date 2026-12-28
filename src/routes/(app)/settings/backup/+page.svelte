@@ -174,6 +174,11 @@
           {m.you_share_count_boards({ count: sharedBoardCount })}
         </p>
       {/if}
+      {#if data.publicBoards.length > 0}
+        <p class="text-xs leading-relaxed font-semibold text-[var(--text-primary)]">
+          {m.count_public_links_stop_working({ count: data.publicBoards.length })}
+        </p>
+      {/if}
       <div class="flex items-center justify-end gap-2">
         <button
           type="button"

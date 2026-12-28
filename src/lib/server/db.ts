@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 17;
+export const LATEST_SCHEMA_VERSION = 18;
 
 let singleton: DatabaseSync | null = null;
 
@@ -733,6 +733,32 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
     } finally {
       db.exec('PRAGMA foreign_keys = ON;');
     }
+  }
+
+  // Migration v18: links that show a board to everyone who has them
+  if (getSchemaVersion(db) < 18) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE public_links (
+          board_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+          -- Not only a hash, so that the owner can copy the link again
+          token TEXT NOT NULL UNIQUE,
+          expires_at TEXT,
+          -- Whether visitors can vote on boards where voting is turned on
+          votes_on INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        -- Votes of people without an account. The ID is the hash of a random value in their cookie.
+        CREATE TABLE visitor_votes (
+          entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+          visitor_id TEXT NOT NULL,
+          count INTEGER NOT NULL DEFAULT 1,
+          PRIMARY KEY (entry_id, visitor_id)
+        );
+        CREATE INDEX idx_visitor_votes_visitor ON visitor_votes(visitor_id);
+        PRAGMA user_version = 18;
+      `);
+    });
   }
 
   withTransaction(db, () => {

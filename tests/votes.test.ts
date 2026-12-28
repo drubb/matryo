@@ -26,7 +26,7 @@ let cardId: string;
 
 const firstColumn = (id: string) => getBoardDetail(db, me, id).columns[0].id;
 const ON = { enabled: true, limit: null, stackable: false };
-const voters = (id = cardId) => listVoters(db, me, id).map((p) => p.username);
+const voters = (id = cardId) => listVoters(db, me, id).voters.map((p) => p.username);
 
 beforeEach(() => {
   ({ db, me } = openTestDb());
@@ -134,7 +134,7 @@ describe('rules for votes', () => {
     expect(() => setVotes(db, me, cardId, 3)).toThrow('You can use 5 votes');
     setVotes(db, viewer, cardId, 5);
     expect(getEntry(db, me, cardId)).toMatchObject({ voteCount: 7, myVotes: 2 });
-    expect(listVoters(db, me, cardId).map((v) => [v.username, v.count])).toEqual([
+    expect(listVoters(db, me, cardId).voters.map((v) => [v.username, v.count])).toEqual([
       ['me', 2],
       ['viewer', 5],
     ]);
@@ -217,6 +217,7 @@ describe('rules for votes', () => {
       ALTER TABLE entries DROP COLUMN votes_on;
       ALTER TABLE entries DROP COLUMN vote_limit;
       ALTER TABLE entries DROP COLUMN votes_stack;
+      DROP TABLE public_links; DROP TABLE visitor_votes;
       PRAGMA user_version = 15;`);
     migrateAndSeed(db);
     const isOn = (id: string) => getBoardDetail(db, me, id).voting.enabled;

@@ -1,4 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
+import type { BoardVoting, EntrySummary } from './types.js';
 
 /** The highest number of votes that a board can give to each person. */
 export const MAX_VOTES = 100;
@@ -11,6 +12,16 @@ export interface VotingState {
   limit: number | null;
   /** Below zero if the limit was lowered, or if entries with votes have been added. */
   left: number | null;
+}
+
+/** `entries` are the ones directly on the board, without archived ones. */
+export function toVotingState(
+  { enabled, limit, stackable }: BoardVoting,
+  entries: Array<Pick<EntrySummary, 'myVotes'>>,
+): VotingState | undefined {
+  if (!enabled) return undefined;
+  const used = entries.reduce((sum, e) => sum + e.myVotes, 0);
+  return { stackable, limit, left: limit === null ? null : limit - used };
 }
 
 export const canAddVotes = ({ left }: VotingState, votes = 1): boolean =>

@@ -8,6 +8,7 @@ import { listLabels } from '#lib/server/labels.js';
 import { liveVersion } from '#lib/server/events.js';
 import { rememberLocale } from '#lib/server/locale.js';
 import { countSharedBoards, listPeople } from '#lib/server/members.js';
+import { listPublicBoards } from '#lib/server/public-links.js';
 import { countTrash } from '#lib/server/trash.js';
 import { listTemplates } from '#lib/server/templates.js';
 import { getPublicSettings } from '#lib/server/settings.js';
@@ -30,6 +31,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
     },
     boardTree: getBoardTree(db, user),
     favorites: listFavorites(db, user),
+    publicBoards: listPublicBoards(db, user),
     templates: listTemplates(db, user),
     labels: listLabels(db, user),
     trashCount: countTrash(db, user),

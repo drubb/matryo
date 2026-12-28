@@ -2,6 +2,8 @@
   import { m } from '#lib/paraglide/messages.js';
   import {
     CalendarCheck,
+    Copy,
+    Globe,
     LayoutTemplate,
     Search,
     Settings,
@@ -13,8 +15,9 @@
   } from '@lucide/svelte';
   import { isContainerType } from '#lib/board-state.svelte.js';
   import { boardHref, entryHref } from '#lib/hrefs.js';
+  import { formatDay } from '#lib/time.js';
   import type { SidebarDragController } from '#lib/sidebar-dnd.svelte.js';
-  import type { BoardTreeNode, FavoriteItem, SearchResult } from '#lib/types.js';
+  import type { BoardTreeNode, FavoriteItem, PublicBoardItem, SearchResult } from '#lib/types.js';
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import SidebarTree from './SidebarTree.svelte';
 
@@ -25,6 +28,7 @@
     boardTree,
     filteredTree,
     favorites,
+    publicBoards,
     searchResults,
     searching,
     activeBoardId,
@@ -34,6 +38,8 @@
     counts,
     drag,
     onUnfavorite,
+    onCopyPublicLink,
+    onRevokePublicLink,
     onOpenPanel,
     onNavigate = () => {},
   }: {
@@ -41,6 +47,8 @@
     boardTree: BoardTreeNode[];
     filteredTree: BoardTreeNode[];
     favorites: FavoriteItem[];
+    /** The user's own boards that have a public link. */
+    publicBoards: PublicBoardItem[];
     searchResults: SearchResult[];
     searching: boolean;
     /** Null on pages that do not show a board. */
@@ -51,10 +59,16 @@
     counts: Partial<Record<SidebarPanel, number>>;
     drag: SidebarDragController;
     onUnfavorite: (favorite: FavoriteItem) => void;
+    onCopyPublicLink: (board: PublicBoardItem) => void;
+    onRevokePublicLink: (board: PublicBoardItem) => void;
     onOpenPanel: (panel: SidebarPanel) => void;
     /** Called when an action leaves the sidebar, so the mobile drawer can close. */
     onNavigate?: () => void;
   } = $props();
+
+  const uid = $props.id();
+  const publicButtonClass =
+    'inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 hover:bg-[var(--bg-surface)] [@media(hover:none)]:opacity-100';
 
   let isFiltering = $derived(query.trim().length > 0);
 
@@ -261,6 +275,55 @@
       </div>
     {/if}
   {/each}
+  {#if publicBoards.length > 0}
+    <section aria-labelledby={`${uid}-public`} class="mb-4">
+      <h2
+        id={`${uid}-public`}
+        class="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+      >
+        <Globe class="h-3 w-3 shrink-0" aria-hidden="true" />
+        {m.public_boards()}
+      </h2>
+      <ul class="space-y-0.5">
+        {#each publicBoards as board (board.id)}
+          <li
+            class="group flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+          >
+            <a
+              href={boardHref(board.id)}
+              title={[
+                `${board.location} › ${board.title}`,
+                ...(board.expiresAt ? [m.expires_day({ day: formatDay(board.expiresAt) })] : []),
+              ].join(' · ')}
+              onclick={onNavigate}
+              class="flex min-w-0 flex-1 items-center gap-2 py-0.5"
+            >
+              <EntryTypeIcon type={board.type} />
+              <span class="truncate text-sm font-medium">{board.title}</span>
+            </a>
+            <button
+              type="button"
+              onclick={() => onCopyPublicLink(board)}
+              aria-label={m.copy_public_link_to_title({ title: board.title })}
+              title={m.copy_public_link()}
+              class="{publicButtonClass} hover:text-[var(--accent)]"
+            >
+              <Copy class="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onclick={() => onRevokePublicLink(board)}
+              aria-label={m.revoke_public_link_to_title({ title: board.title })}
+              title={m.revoke_public_link()}
+              class="{publicButtonClass} hover:text-[var(--danger)]"
+            >
+              <X class="h-3.5 w-3.5" />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   {#if filteredTree.length === 0}
     <p class="px-2 py-4 text-center text-sm text-[var(--text-muted)]">
       {m.no_matching_boards_or_columns()}

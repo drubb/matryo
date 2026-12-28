@@ -19,7 +19,7 @@
     Workflow,
     X,
   } from '@lucide/svelte';
-  import type { EntrySummary, Label } from '#lib/types.js';
+  import type { EntryLabel, EntrySummary } from '#lib/types.js';
   import { onImageError } from '#lib/image-error.js';
   import type { EntryDropMode } from '#lib/dnd.js';
   import { summarizeMarkdown } from '#lib/markdown-summary.js';
@@ -53,7 +53,7 @@
     onSelect,
   }: {
     entry: EntrySummary;
-    labels: Label[];
+    labels: EntryLabel[];
     /** For people who can only view the board. */
     readOnly?: boolean;
     /** Set while entries can be selected. The card itself does nothing then. */
@@ -132,6 +132,11 @@
       onEdit(entry);
     }
   }
+
+  /** Otherwise there is at most a button for the minimal layout, or nothing at all. */
+  let hasActions = $derived(
+    !readOnly || onToggleFavorite !== undefined || (voting !== undefined && !isContainer),
+  );
 
   let cardCount = $derived(entry.cardCount ?? 0);
   let boardCount = $derived(entry.boardCount ?? 0);
@@ -246,7 +251,11 @@
                   {@attach onImageError(() => (imageBroken = true))}
                 />
               {:else}
-                <LinkFallbackPreview url={entry.url} siteName={entry.siteName} />
+                <LinkFallbackPreview
+                  url={entry.url}
+                  siteName={entry.siteName}
+                  iconUrl={entry.siteIconUrl}
+                />
               {/if}
             </button>
             {#if entry.embedUrl}
@@ -476,9 +485,11 @@
             : null}
         />
 
-        {#if isSelected === undefined}
+        {#if isSelected === undefined && (hasActions || isLink)}
           <div
-            class="entry-actions absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"
+            class="{hasActions
+              ? ''
+              : 'entry-minimal-only'} entry-actions absolute top-2 right-2 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]/95 p-0.5 opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-2 [@media(hover:none)]:justify-end [@media(hover:none)]:gap-1 [@media(hover:none)]:rounded-none [@media(hover:none)]:border-0 [@media(hover:none)]:border-t [@media(hover:none)]:border-[var(--border)] [@media(hover:none)]:bg-transparent [@media(hover:none)]:px-0 [@media(hover:none)]:pt-2 [@media(hover:none)]:pb-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none [@media(hover:none)]:backdrop-blur-none"
           >
             {#if onToggleFavorite}
               <button

@@ -1782,5 +1782,53 @@
     }
   ],
   "create_account_button": "Konto anlegen",
-  "title_in_quotes": "\"{title}\""
+  "title_in_quotes": "\"{title}\"",
+  "public_link": "Öffentlicher Link",
+  "public_boards": "Öffentliche Boards",
+  "public_anyone_with_the_link_can_view": "Öffentlich: Wer den Link hat, kann dieses Board ansehen",
+  "anyone_with_the_link_can_view_this": "Wer den Link hat, kann dieses Board und alles darin ohne Konto ansehen. Dazu gehören angehängte Dateien, aber keine Kommentare oder Namen von Personen.",
+  "a_public_link_to_board_shows_this": "Ein öffentlicher Link auf \"{board}\" zeigt dieses Board bereits.",
+  "create_public_link": "Öffentlichen Link erstellen",
+  "address_of_the_public_link": "Adresse des öffentlichen Links",
+  "open_the_public_link": "Öffentlichen Link öffnen",
+  "the_public_link_has_expired": "Der Link ist abgelaufen. Wähle einen späteren Tag oder keinen, um ihn wieder zu nutzen.",
+  "copy_public_link": "Öffentlichen Link kopieren",
+  "copy_public_link_to_title": "Öffentlichen Link auf {title} kopieren",
+  "copied_public_link_to_title": "Öffentlicher Link auf \"{title}\" kopiert",
+  "could_not_copy_open_share_to_see": "Automatisches Kopieren hat nicht geklappt. Öffne das Board und klicke auf Teilen, um den Link zu sehen.",
+  "revoke_public_link": "Öffentlichen Link widerrufen",
+  "revoke_public_link_to_title": "Öffentlichen Link auf {title} widerrufen",
+  "revoke_public_link_question": "Öffentlichen Link widerrufen?",
+  "the_public_link_to_title_stops_working": "Der öffentliche Link auf \"{title}\" funktioniert sofort nicht mehr. Ein neuer Link bekommt eine andere Adresse.",
+  "the_link_stops_working_right_away": "Den Link widerrufen? Er funktioniert sofort nicht mehr, und ein neuer Link bekommt eine andere Adresse.",
+  "revoked_public_link_to_title": "Öffentlicher Link auf \"{title}\" widerrufen",
+  "failed_to_revoke_the_public_link": "Der öffentliche Link konnte nicht widerrufen werden",
+  "public_links_stop_working": "Öffentliche Links funktionieren dann nicht mehr.",
+  "the_public_link_was_revoked_or_the": "Er wurde widerrufen oder ist abgelaufen, oder das Gezeigte gibt es nicht mehr. Bitte um einen neuen.",
+  "count_public_links_stop_working": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} deiner Boards hat einen öffentlichen Link. Er funktioniert dann nicht mehr.",
+        "plural=other": "{count} deiner Boards haben öffentliche Links. Sie funktionieren dann nicht mehr."
+      }
+    }
+  ],
+  "visitors_can_vote": "Gäste können abstimmen",
+  "visitors_can_vote_where_voting_is_on": "Auf diesem Board und denen darin, wenn dort unter Mehr → Abstimmung Stimmen erlaubt sind. Gäste sehen Summen, aber keine Namen. Mit einem anderen Browser kann jemand noch einmal abstimmen.",
+  "you_can_vote_for_cards_and_links": "Du kannst für Karten und Links abstimmen",
+  "this_entry_is_no_longer_available": "Dieser Eintrag ist nicht mehr verfügbar",
+  "too_many_votes_try_again_later": "Zu viele Stimmen aus deinem Netzwerk. Versuche es später noch einmal.",
+  "too_many_visitors_have_voted": "Dieses Board kann keine Stimmen von weiteren Gästen bekommen",
+  "count_visitors": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Gast",
+        "plural=other": "{count} Gäste"
+      }
+    }
+  ]
 }

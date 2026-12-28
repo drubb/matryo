@@ -1,11 +1,19 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
   import { ChevronRight, Columns3, Ellipsis, Home, Layers, LayoutGrid } from '@lucide/svelte';
+  import { boardHref } from '#lib/hrefs.js';
   import type { BreadcrumbItem } from '#lib/types.js';
   import Dropdown from './Dropdown.svelte';
 
   /** The path to a board. The board itself is left out, because its title follows below. */
-  let { items }: { items: BreadcrumbItem[] } = $props();
+  let {
+    items,
+    hrefOf = boardHref,
+  }: {
+    items: BreadcrumbItem[];
+    /** Address of a board, which is different on public boards. */
+    hrefOf?: (boardId: string) => string;
+  } = $props();
 
   /** With more items than this, only the first one and the last two are shown. */
   const MAX_SHOWN = 4;
@@ -15,11 +23,9 @@
   let shown = $derived(hidden.length > 0 ? [parents[0], ...parents.slice(-2)] : parents);
 
   function itemHref(item: BreadcrumbItem): string {
-    if (item.kind === 'column' && item.boardId) {
-      const base = item.boardId === 'root' ? '/' : `/boards/${encodeURIComponent(item.boardId)}`;
-      return `${base}#col-${item.id}`;
-    }
-    return item.id === 'root' ? '/' : `/boards/${encodeURIComponent(item.id)}`;
+    return item.kind === 'column' && item.boardId
+      ? `${hrefOf(item.boardId)}#col-${item.id}`
+      : hrefOf(item.id);
   }
 
   function itemIcon(item: BreadcrumbItem) {

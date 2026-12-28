@@ -193,3 +193,59 @@ export function entryPointIds(db: DatabaseSync, actor: Actor): Set<string> {
     .all(actor.id) as Array<{ board_id: string }>;
   return new Set([actor.rootBoardId, ...rows.map((r) => r.board_id)]);
 }
+
+/** Condition for `public_links p`. */
+export const PUBLIC_LINK_WORKS = `(p.expires_at IS NULL OR p.expires_at > datetime('now'))`;
+
+/** Whether a public link shows an entry. The link can also be one to a board around it. */
+export function isPublic(db: DatabaseSync, entryId: string): boolean {
+  const row = db
+    .prepare(
+      `${ANCESTORS}
+       SELECT 1 AS hit FROM ancestors a JOIN public_links p ON p.board_id = a.id
+       WHERE ${PUBLIC_LINK_WORKS} LIMIT 1`,
+    )
+    .get(entryId);
+  return row !== undefined;
+}
+
+/** Returns the board a public link shows. Links stop working while the account is disabled. */
+export function requirePublicLink(db: DatabaseSync, token: string): string {
+  const row = db
+    .prepare(
+      // Home never has a link. If one got there anyway, it must not show everything somebody has.
+      `SELECT p.board_id FROM public_links p JOIN entries e ON e.id = p.board_id
+       WHERE p.token = ? AND e.column_id IS NOT NULL AND ${PUBLIC_LINK_WORKS}`,
+    )
+    .get(token) as { board_id: string } | undefined;
+  const ownerId = row ? ownerIdOf(db, row.board_id) : null;
+  const isActive =
+    ownerId !== null &&
+    db.prepare('SELECT 1 AS hit FROM users WHERE id = ? AND disabled_at IS NULL').get(ownerId);
+  if (!row || !isActive) throw new DomainError(404, m.this_link_no_longer_works());
+  return row.board_id;
+}
+
+/**
+ * Checks that a public link shows an entry, which is not the case for anything that was archived
+ * inside the board. Returns the board of the link.
+ */
+export function requirePublicEntry(db: DatabaseSync, token: string, entryId: string): string {
+  const linkBoardId = requirePublicLink(db, token);
+  const row = db
+    .prepare(
+      `WITH RECURSIVE path(id, column_id) AS (
+         SELECT id, column_id FROM entries WHERE id = ?1 AND (archived_at IS NULL OR id = ?2)
+         UNION
+         SELECT e.id, e.column_id
+         FROM path p
+         JOIN columns c ON c.id = p.column_id
+         JOIN entries e ON e.id = c.board_id
+         WHERE p.id != ?2 AND (e.archived_at IS NULL OR e.id = ?2)
+       )
+       SELECT 1 AS hit FROM path WHERE id = ?2`,
+    )
+    .get(entryId, linkBoardId);
+  if (!row) throw new DomainError(404, m.entry_not_found());
+  return linkBoardId;
+}

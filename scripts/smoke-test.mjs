@@ -735,6 +735,18 @@ async function runUploadAndBrowserTests() {
       for (const v of list) cspViolations.push(v);
     };
 
+    const clickButton = async (target, text) => {
+      const button = await target.waitForFunction(
+        (text) =>
+          [...document.querySelectorAll('dialog[open] button')].find(
+            (b) => b.textContent?.trim() === text && !b.disabled,
+          ),
+        {},
+        text,
+      );
+      await button.click();
+    };
+
     await page.goto(`${srv.origin}/login`, { waitUntil: 'networkidle2' });
     await collectCsp();
     await page.type('#username', USER);
@@ -1530,6 +1542,239 @@ async function runUploadAndBrowserTests() {
       await guest.waitForFunction(() => location.pathname === '/');
       assert.equal((await guestApi(`/api/boards/${board.id}`)).status, 404);
       await context.close();
+    });
+
+    await test('a public link shows a board without an account, with votes and live updates, until it is revoked', async () => {
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Public Board',
+      });
+      const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
+      const add = (column, body) => api(`/api/columns/${column}/entries`, 'POST', body);
+      const image = new FormData();
+      const pixel =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      image.append(
+        'file',
+        new File([Buffer.from(pixel, 'base64')], 'pixel.png', { type: 'image/png' }),
+      );
+      const upload = await fetch(`${srv.origin}/api/uploads`, {
+        method: 'POST',
+        headers: { Origin: srv.origin, Cookie: cookie },
+        body: image,
+      });
+      const { url: imageUrl } = await upload.json();
+      const card = await add(columnId, {
+        type: 'card',
+        title: 'Public Card',
+        description: `![A pixel](${imageUrl})\n\nThe whole text`,
+      });
+      const attached = await fetch(`${srv.origin}/api/entries/${card.id}/attachments`, {
+        method: 'POST',
+        headers: { Origin: srv.origin, Cookie: cookie, 'X-File-Name': 'plan.txt' },
+        body: 'the plan',
+      });
+      assert.equal(attached.status, 201);
+      await api(`/api/entries/${card.id}/comments`, 'POST', { body: 'An internal comment' });
+      await add(columnId, { type: 'link', title: 'Public Link', url: 'https://smoke.invalid/' });
+      const inner = await add(columnId, { type: 'collection', title: 'Inner Collection' });
+      const innerColumn = (await api(`/api/boards/${inner.id}`)).columns[0].id;
+      await add(innerColumn, { type: 'card', title: 'Inner Card' });
+
+      const boardUrl = `${srv.origin}/boards/${board.id}`;
+      await page.goto(boardUrl, { waitUntil: 'networkidle2' });
+      await page.click('button[aria-label="Share with other people"]');
+      // Home can never be shared
+      await page.keyboard.press('Escape');
+      await page.goto(srv.origin, { waitUntil: 'networkidle2' });
+      assert.equal(await page.$('button[aria-label="Share with other people"]'), null);
+      const home = await fetch(`${srv.origin}/api/boards/root/public-link`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ expiresAt: null }),
+      });
+      assert.equal(home.status, 400);
+      await page.goto(boardUrl, { waitUntil: 'networkidle2' });
+      await page.click('button[aria-label="Share with other people"]');
+      await clickButton(page, 'Create public link');
+      const field = 'dialog[open] input[aria-label="Address of the public link"]';
+      await page.waitForSelector(field);
+      const address = await page.$eval(field, (el) => el.value);
+      assert.match(address, new RegExp(`^${srv.origin}/public/[\\w-]{32}$`));
+      // Neither the address nor the link changes with the last day, or when the question is declined
+      await page.$eval('dialog[open] input[type="date"]', (el) => {
+        el.value = '2999-12-31';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await clickButton(page, 'Save');
+      await waitFor('the last day is saved', async () => {
+        const { link } = await api(`/api/boards/${board.id}/public-link`);
+        return link.expiresAt !== null && address.endsWith(link.path);
+      });
+      await clickButton(page, 'Revoke public link');
+      await page.waitForFunction(() => document.activeElement?.textContent.trim() === 'Cancel');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(
+        () => document.activeElement?.textContent.trim() === 'Revoke public link',
+      );
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      const publicRow = `section[aria-labelledby$="-public"] a[href="/boards/${board.id}"]`;
+      await page.waitForSelector(publicRow);
+
+      const context = await browser.createBrowserContext();
+      const visitor = await context.newPage();
+      visitor.setDefaultTimeout(10_000);
+      visitor.on('pageerror', (err) => pageErrors.push(err.message));
+      const failed = [];
+      visitor.on('response', (res) => {
+        // The site of the link does not exist, so it has no icon
+        if (res.status() >= 400 && !res.url().endsWith('/icon')) failed.push(res.url());
+      });
+      await visitor.evaluateOnNewDocument(() => {
+        window.__cspViolations = [];
+        document.addEventListener('securitypolicyviolation', (e) => {
+          window.__cspViolations.push(`${e.violatedDirective}: ${e.blockedURI}`);
+        });
+      });
+      await visitor.setViewport({ width: 1280, height: 800 });
+      const res = await visitor.goto(address, { waitUntil: 'networkidle2' });
+      assert.equal(res.status(), 200);
+      assert.equal(res.headers()['referrer-policy'], 'no-referrer');
+      assert.equal(res.headers()['cache-control'], 'no-store');
+      assert.match(res.headers()['x-robots-tag'], /noindex/);
+      const html = await res.text();
+      assert.ok(html.includes('Public Card'));
+      assert.ok(!html.includes('internal comment') && !html.includes(USER));
+      assert.equal(await visitor.$('[data-drag-handle]'), null);
+      const entryButtons = await visitor.$$eval('[id^="entry-"] button', (all) =>
+        all.map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()),
+      );
+      assert.ok(!entryButtons.some((label) => /delete|favorite|vote|edit /i.test(label)));
+
+      await visitor.click(`#entry-${card.id} button`);
+      await visitor.waitForFunction(() =>
+        document.querySelector('dialog[open]')?.innerText.includes('The whole text'),
+      );
+      await visitor.waitForFunction(
+        () => document.querySelector('dialog[open] img')?.naturalWidth === 1,
+      );
+      const download = await visitor.$eval('dialog[open] a[download]', (a) =>
+        fetch(a.href).then((r) => r.text()),
+      );
+      assert.equal(download, 'the plan');
+      assert.ok(
+        !(await visitor.$eval('dialog[open]', (el) => el.innerText)).includes('internal comment'),
+      );
+      await visitor.keyboard.press('Escape');
+      await visitor.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      await visitor.click(`#entry-${inner.id} a, #entry-${inner.id} button`);
+      await visitor.waitForFunction(
+        () => document.querySelector('h1')?.textContent.trim() === 'Inner Collection',
+      );
+      assert.equal(visitor.url(), `${address}/${inner.id}`);
+      assert.ok((await visitor.$eval('main', (el) => el.innerText)).includes('Inner Card'));
+      await visitor.click(`main nav a[href$="/${board.id}"]`);
+      await visitor.waitForSelector(`#entry-${card.id}`);
+      assert.deepEqual(failed, []);
+
+      // Visitors can vote once the owner allows it, and both sides see changes without a reload
+      await visitor.evaluate(() => (window.isSamePage = true));
+      const voteButton = 'button[aria-label="Vote for Public Card"]';
+      assert.equal(await visitor.$(voteButton), null);
+      await api(`/api/boards/${board.id}/voting`, 'PUT', {
+        enabled: true,
+        limit: 2,
+        stackable: false,
+      });
+      // The live update moves the button that is clicked next
+      const hasText = (target, selector, text) =>
+        target.waitForFunction(
+          (selector, text) => document.querySelector(selector)?.innerText.includes(text),
+          {},
+          selector,
+          text,
+        );
+      await hasText(page, 'main', '2 of 2 votes left');
+      await page.click('button[aria-label="Share with other people"]');
+      await page.waitForSelector(field);
+      await page.click('dialog[open] input[type="checkbox"]');
+      await clickButton(page, 'Save');
+      await waitFor('votes are allowed', async () => {
+        const { link } = await api(`/api/boards/${board.id}/public-link`);
+        return link.allowVotes;
+      });
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await visitor.waitForSelector(voteButton);
+      await hasText(visitor, 'main', '2 of 2 votes left');
+      assert.equal((await context.cookies()).length, 0, 'No cookie before the first vote');
+      await visitor.hover(`#entry-${card.id}`);
+      await visitor.click(voteButton);
+      await hasText(visitor, 'main', '1 of 2 votes left');
+      await page.waitForSelector(`#entry-${card.id} [title="1 vote"]`);
+      const [voterCookie] = await context.cookies();
+      assert.equal(voterCookie.httpOnly, true);
+
+      const secondContext = await browser.createBrowserContext();
+      const secondVisitor = await secondContext.newPage();
+      await secondVisitor.goto(address, { waitUntil: 'networkidle2' });
+      await secondVisitor.click(`#entry-${card.id} button`);
+      await secondVisitor.waitForSelector('dialog[open] section[aria-labelledby="public-votes"]');
+      await clickButton(secondVisitor, 'Vote');
+      await visitor.waitForSelector(`#entry-${card.id} [title="2 votes"]`);
+      await page.click('button[aria-label="Edit card Public Card"]');
+      await hasText(page, 'dialog[open]', '2 visitors');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+      // The second visitor still has the card open, which shows its new text and then closes
+      await api(`/api/entries/${card.id}`, 'PATCH', {
+        title: 'Renamed Card',
+        description: 'Another text',
+      });
+      await hasText(secondVisitor, 'dialog[open]', 'Another text');
+      await hasText(visitor, `#entry-${card.id}`, 'Renamed Card');
+      await api(`/api/entries/${card.id}`, 'DELETE');
+      await secondVisitor.waitForFunction(() => !document.querySelector('dialog[open]'));
+      await visitor.waitForFunction((id) => !document.getElementById(`entry-${id}`), {}, card.id);
+      assert.equal(await visitor.evaluate(() => window.isSamePage), true);
+
+      // After signing in, the vote belongs to the account
+      const kept = await add(columnId, { type: 'card', title: 'Kept Card' });
+      await secondVisitor.waitForSelector(`#entry-${kept.id}`);
+      await secondVisitor.hover(`#entry-${kept.id}`);
+      await secondVisitor.click('button[aria-label="Vote for Kept Card"]');
+      const readVotes = () => api(`/api/entries/${kept.id}/votes`);
+      await waitFor('the vote is saved', async () => (await readVotes()).visitors.people === 1);
+      await secondVisitor.goto(`${srv.origin}/login`, { waitUntil: 'networkidle2' });
+      await secondVisitor.type('#username', USER);
+      await secondVisitor.type('#password', PASS);
+      await secondVisitor.click('button[type="submit"]');
+      await waitFor('the vote has moved', async () => (await readVotes()).visitors.people === 0);
+      assert.deepEqual(
+        (await readVotes()).voters.map((v) => v.username),
+        [USER],
+      );
+      await secondContext.close();
+      cspViolations.push(...(await visitor.evaluate(() => window.__cspViolations)));
+
+      // The sidebar ends it, and the visitor finds an explanation
+      await page.hover(publicRow);
+      await page.click('button[aria-label="Revoke public link to Public Board"]');
+      await clickButton(page, 'Revoke');
+      await page.waitForFunction((row) => !document.querySelector(row), {}, publicRow);
+      await hasText(visitor, 'h1', 'This link no longer works');
+      const gone = await visitor.goto(address, { waitUntil: 'networkidle2' });
+      assert.equal(gone.status(), 404);
+      assert.equal(
+        await visitor.$eval('h1', (el) => el.textContent.trim()),
+        'This link no longer works',
+      );
+      await context.close();
+      await collectCsp();
+      await api(`/api/entries/${board.id}`, 'DELETE');
     });
 
     await test('people on a shared board see changes, comments, and assignments live', async () => {

@@ -19,6 +19,7 @@ import { scheduleReminders } from '#lib/server/reminders.js';
 import { scheduleBackups } from '#lib/server/scheduled-backups.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
+import { adoptVisitorVotes, readPublicVoter } from '#lib/server/visitor-votes.js';
 
 type HandleInput = Parameters<Handle>[0];
 
@@ -31,6 +32,8 @@ const PUBLIC_API_PATHS = new Set([
 ]);
 /** Checks the token in its address itself. */
 const CALENDAR_ROUTE = '/api/calendar/[token].ics';
+/** Boards with a public link, and what they need. These check the token in their address themselves. */
+const PUBLIC_BOARD_ROUTES = /^(?:\/api)?\/public\/\[token\]\//;
 const PUBLIC_PAGES = /^\/(?:login|favicon\.svg|(?:invite|reset)\/[^/]+)$/;
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** These check the size of what they receive themselves. */
@@ -99,7 +102,9 @@ async function respond(
   session: ReturnType<typeof getSessionUser>,
 ): Promise<Response> {
   const { pathname } = event.url;
-  const isPublicApi = PUBLIC_API_PATHS.has(pathname) || event.route.id === CALENDAR_ROUTE;
+  const isPublicBoard = PUBLIC_BOARD_ROUTES.test(event.route.id ?? '');
+  const isPublicApi =
+    PUBLIC_API_PATHS.has(pathname) || event.route.id === CALENDAR_ROUTE || isPublicBoard;
 
   event.locals.user = session?.user ?? null;
   event.locals.sessionTokenHash = session?.tokenHash ?? null;
@@ -158,8 +163,13 @@ async function respond(
   }
 
   // Redirect unauthenticated page requests to /login
-  if (!pathname.startsWith('/api/') && !PUBLIC_PAGES.test(pathname) && !event.locals.user) {
+  const isPublicPage = isPublicBoard || PUBLIC_PAGES.test(pathname);
+  if (!pathname.startsWith('/api/') && !isPublicPage && !event.locals.user) {
     throw redirect(303, loginHref(pathname + event.url.search));
+  }
+
+  if (session && !pathname.startsWith('/api/')) {
+    adoptVisitorVotes(db, readPublicVoter(event.cookies, event.locals));
   }
 
   const client = event.request.headers.get('x-matryo-client');

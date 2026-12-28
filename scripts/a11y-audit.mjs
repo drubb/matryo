@@ -284,7 +284,13 @@ async function seedSampleData() {
     isShared: true,
   });
 
+  const { data: publicLink } = await send(`/api/boards/${subBoard.id}/public-link`, 'PUT', cookie, {
+    expiresAt: '2999-12-31T00:00:00Z',
+    allowVotes: true,
+  });
+
   return {
+    publicPath: publicLink.path,
     sharedBoardId: sharedBoard.id,
     invitePath: invite.path,
     cookie,
@@ -529,6 +535,11 @@ async function main() {
       // 4b. Sharing: the dialog for owners, and a board of somebody else
       await page.click('button[aria-label="Share with other people"]');
       await page.waitForSelector('dialog[open] select[aria-label="Access of Guest Person"]');
+      await page.waitForSelector('dialog[open] input[aria-label="Address of the public link"]');
+      await page.evaluate(() => {
+        const buttons = [...document.querySelectorAll('dialog[open] button')];
+        buttons.find((b) => b.textContent.trim() === 'Revoke public link').click();
+      });
       totalViolations += await runAuditOnPage(page, pourBundle, `share modal (${theme})`);
       const closeDialog = async () => {
         await page.keyboard.press('Escape');
@@ -569,6 +580,23 @@ async function main() {
       await page.waitForSelector('select[aria-label="Filter by person"]');
       await page.waitForSelector('select[aria-label="Filter by votes"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `person filter (${theme})`);
+
+      // 4b2. What visitors with a public link see
+      const auditPublic = async (label) => {
+        const setTheme = () =>
+          page.evaluate((t) => {
+            document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', t);
+          }, theme);
+        await page.goto(`${ORIGIN}${seed.publicPath}`, { waitUntil: 'networkidle2' });
+        await setTheme();
+        await new Promise((r) => setTimeout(r, 250));
+        totalViolations += await runAuditOnPage(page, pourBundle, `${label} (${theme})`);
+        await page.goto(`${ORIGIN}/public/gone`, { waitUntil: 'networkidle2' });
+        await setTheme();
+        await new Promise((r) => setTimeout(r, 250));
+        totalViolations += await runAuditOnPage(page, pourBundle, `${label}, revoked (${theme})`);
+      };
+      await auditPublic('/public');
 
       // 4c. Settings
       const audit = async (label) => {
@@ -689,6 +717,7 @@ async function main() {
       await auditMyWork('/my-work mobile');
       await auditInbox('/inbox mobile');
       await auditShare('/share mobile');
+      await auditPublic('/public mobile');
       await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle2' });
 
       await page.click('button[aria-label="Open boards sidebar"]');

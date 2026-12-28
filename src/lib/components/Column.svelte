@@ -5,8 +5,8 @@
     BoardTemplate,
     ColumnWithEntries,
     CreateEntryPayload,
+    EntryLabel,
     EntrySummary,
-    Label,
   } from '#lib/types.js';
   import type { BoardSelection } from '#lib/board-selection.svelte.js';
   import type { ColumnDropTarget, EntryDropMode, EntryDropTarget } from '#lib/dnd.js';
@@ -55,7 +55,7 @@
   }: {
     column: ColumnWithEntries;
     templates?: BoardTemplate[];
-    labels: Label[];
+    labels: EntryLabel[];
     /** For people who can only view the board. */
     readOnly?: boolean;
     /** Set while the board is filtered. Hidden entries keep their place in the column. */

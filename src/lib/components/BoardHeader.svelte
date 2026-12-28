@@ -6,6 +6,7 @@
     BookmarkPlus,
     Columns3,
     Ellipsis,
+    Globe,
     History,
     LayoutGrid,
     ListChecks,
@@ -29,6 +30,7 @@
     labels,
     archivedCount,
     isShared,
+    isPublic,
     voting,
     hasPath,
     filterOpen,
@@ -53,6 +55,8 @@
     labels: Label[];
     archivedCount: number;
     isShared: boolean;
+    /** Whether a public link shows the board. */
+    isPublic: boolean;
     /** Absent where voting is turned off. */
     voting?: VotingState;
     /** Whether the breadcrumb is shown above. */
@@ -213,6 +217,12 @@
           : ''}
       </p>
     {/if}
+    {#if isPublic}
+      <p class="mt-0.5 flex items-start gap-1.5 text-xs text-[var(--text-secondary)]">
+        <Globe class="mt-px h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+        {m.public_anyone_with_the_link_can_view()}
+      </p>
+    {/if}
     {#if board.description}
       <p class="mt-0.5 whitespace-pre-wrap text-sm text-[var(--text-secondary)]">
         {board.description}
@@ -279,7 +289,7 @@
     {#if board.id !== 'root'}
       {@render action(
         Users,
-        isShared ? m.shared() : m.share(),
+        isShared || isPublic ? m.shared() : m.share(),
         owner ? m.show_who_has_access() : m.share_with_other_people(),
         onShare,
       )}

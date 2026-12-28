@@ -197,8 +197,8 @@ export function exportWorkspace(
     )
     .all(...own, actor.id) as unknown as WorkspaceExport['comments'];
 
-  // Without votes of others, creators, and the inbox. Imported boards are private, so nobody else is
-  // involved.
+  // Without votes of others, creators, the inbox, and public links. Imported boards are private, so
+  // nobody else is involved.
   return {
     version: 1,
     exportedAt: new Date().toISOString(),

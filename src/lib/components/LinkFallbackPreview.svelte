@@ -7,9 +7,12 @@
   let {
     url = null,
     siteName = null,
+    iconUrl,
   }: {
     url?: string | null;
     siteName?: string | null;
+    /** Address of the site icon, where it is not the usual one. */
+    iconUrl?: string;
   } = $props();
 
   let faviconBroken = $state(false);
@@ -35,7 +38,7 @@
   let iconOrigin = $state(untrack(() => origin));
   let faviconUrl = $derived(
     iconOrigin && iconOrigin === origin
-      ? `/api/site-icon?origin=${encodeURIComponent(iconOrigin)}`
+      ? (iconUrl ?? `/api/site-icon?origin=${encodeURIComponent(iconOrigin)}`)
       : null,
   );
 

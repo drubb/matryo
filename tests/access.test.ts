@@ -65,6 +65,13 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/auth/reset': { scope: 'public' },
   // The address contains a token of its own, see the test further down
   'GET /api/calendar/[token].ics': { scope: 'public' },
+  // These too. What they show is tested further down, and in tests/public-links.test.ts
+  'GET /api/public/[token]/entries/[id]': { scope: 'public' },
+  'GET /api/public/[token]/entries/[id]/icon': { scope: 'public' },
+  'PUT /api/public/[token]/entries/[id]/votes': { scope: 'public', body: { count: 1 } },
+  'GET /api/public/[token]/events': { scope: 'public' },
+  'GET /api/public/[token]/uploads/[filename]': { scope: 'public' },
+  'GET /api/public/[token]/attachments/[id]': { scope: 'public' },
   'POST /api/auth/logout': { scope: 'own' },
   'PATCH /api/auth/account': { scope: 'own' },
   'GET /api/auth/tokens': { scope: 'own' },
@@ -103,6 +110,14 @@ const ENDPOINTS: Record<string, Endpoint> = {
     shared: [403, 403],
   },
   'DELETE /api/boards/[id]/members/[userId]': { scope: 'item', shared: [403, 403] },
+  // Whoever knows a public link can use it, so only the owner gets to see it
+  'GET /api/boards/[id]/public-link': { scope: 'item', shared: [403, 403] },
+  'PUT /api/boards/[id]/public-link': {
+    scope: 'item',
+    body: { expiresAt: null },
+    shared: [403, 403],
+  },
+  'DELETE /api/boards/[id]/public-link': { scope: 'item', shared: [403, 403] },
   'PUT /api/boards/[id]/voting': {
     scope: 'item',
     tokens: WRITERS,
@@ -447,6 +462,8 @@ const aliceData = () =>
       'entry_votes',
       'inbox_items',
       'push_devices',
+      'public_links',
+      'visitor_votes',
     ].map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()),
   );
 
@@ -743,6 +760,78 @@ describe('access to every endpoint', () => {
     expect(await status()).toBe(200);
     revokeApiToken(db, users.alice.id, own.id);
     expect(await status()).toBe(404);
+  });
+
+  it('shows what a public link is for until it is revoked, and nothing else', async () => {
+    const f = await createFixture();
+    const other = await createFixture();
+    const { path: address } = await json<{ path: string }>(
+      'alice',
+      'PUT',
+      `/api/boards/${f.board}/public-link`,
+      { expiresAt: null },
+    );
+    const token = address.split('/').at(-1)!;
+    const urls = (of: Fixture, secret = token) => [
+      `/api/public/${secret}/entries/${of.entry}`,
+      `/api/public/${secret}/uploads/${of.upload}`,
+      `/api/public/${secret}/attachments/${of.attachment}`,
+    ];
+    const before = aliceData();
+    for (const who of ['nobody', 'bob', 'bob:read'] as const) {
+      for (const url of urls(f)) expect((await request(who, 'GET', url)).status, url).toBe(200);
+      for (const url of [
+        ...urls(other),
+        ...urls(f, 'x'),
+        ...urls(f, f.board),
+        `/api/public/${token}/entries/${other.entry}/icon`,
+        `/api/public/${token}/entries/${f.board}`,
+      ]) {
+        const res = await request(who, 'GET', url);
+        expect(res.status, url).toBe(404);
+        expect(res.text, url).not.toContain('secret');
+      }
+    }
+    const { text } = await request('nobody', 'GET', urls(f)[0]);
+    expect(text).toContain('secret text');
+    expect(text).not.toMatch(/secret comment|alice/i);
+
+    // The link opens nothing in the rest of the API, and guests on the board do not get to know it
+    expect((await request('nobody', 'GET', `/api/boards/${f.board}`)).status).toBe(401);
+    expect((await request('nobody', 'GET', `/api/uploads/${f.upload}`)).status).toBe(401);
+    await share(f, 'editor', 'editor');
+    for (const url of ['/api/boards/tree', `/api/boards/${f.board}`]) {
+      expect((await request('editor', 'GET', url)).text, url).not.toContain(token);
+    }
+    await json('alice', 'DELETE', `/api/boards/${f.board}/members/${users.editor.id}`);
+    expect(aliceData()).toBe(before);
+
+    // Votes need the permission of the owner, and tokens do not vote for the account they belong to
+    const votes = `/api/public/${token}/entries/${f.entry}/votes`;
+    const link = `/api/boards/${f.board}/public-link`;
+    await json('alice', 'PUT', `/api/boards/${f.board}/voting`, {
+      enabled: true,
+      limit: null,
+      stackable: false,
+    });
+    expect((await request('nobody', 'PUT', votes, { count: 1 })).status).toBe(403);
+    await json('alice', 'PUT', link, { expiresAt: null, allowVotes: true });
+    for (const who of ['nobody', 'alice:read'] as const) {
+      expect((await request(who, 'PUT', votes, { count: 1 })).status, who).toBe(200);
+    }
+    const voters = await json('alice', 'GET', `/api/entries/${f.entry}/votes`);
+    expect(voters).toEqual({ voters: [], visitors: { people: 2, votes: 2 } });
+    for (const url of [
+      `/api/public/${token}/entries/${other.entry}/votes`,
+      `/api/public/x/entries/${f.entry}/votes`,
+    ]) {
+      expect((await request('nobody', 'PUT', url, { count: 1 })).status, url).toBe(404);
+    }
+
+    await json('alice', 'DELETE', link);
+    for (const url of urls(f)) expect((await request('nobody', 'GET', url)).status).toBe(404);
+    expect((await request('nobody', 'PUT', votes, { count: 1 })).status).toBe(404);
+    expect((await request('nobody', 'GET', `/api/public/${token}/events`)).status).toBe(404);
   });
 
   it('reserves account management for admins', async () => {

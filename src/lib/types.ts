@@ -101,6 +101,8 @@ export interface EntrySummary {
   isShared?: boolean;
   /** Set on board pages, where `description` is shortened. Load the entry before editing it. */
   summary?: MarkdownSummary | null;
+  /** Set on links on public boards, whose visitors cannot ask for the icon of any site. */
+  siteIconUrl?: string;
 }
 
 /** Numbers on a card that change without a change of the entry itself. */
@@ -124,6 +126,9 @@ export interface Label {
   color: LabelColor;
   usageCount: number;
 }
+
+/** What is needed to show a label. */
+export type EntryLabel = Pick<Label, 'id' | 'name' | 'color'>;
 
 /** A file attached to a card or link. */
 export interface Attachment {
@@ -353,6 +358,12 @@ export interface Voter extends Person {
   count: number;
 }
 
+/** Who voted for an entry. Visitors with a public link have no names, so they are only counted. */
+export interface EntryVoters {
+  voters: Voter[];
+  visitors: { people: number; votes: number };
+}
+
 export interface BoardDetail {
   board: EntrySummary & { type: 'board' | 'collection' };
   breadcrumbs: BreadcrumbItem[];
@@ -365,9 +376,54 @@ export interface BoardDetail {
   owner: Person | null;
   /** Whether anyone besides the owner can open the board. */
   isShared: boolean;
+  /** Whether a public link shows the board, which can be one to a board around it. */
+  isPublic: boolean;
   voting: BoardVoting;
   /** Labels of the owner that are used on boards the user can see. Null on their own boards. */
   labels: Label[] | null;
+}
+
+/** A link that shows a board to everyone who has it. */
+export interface PublicLink {
+  path: string;
+  /** UTC time as YYYY-MM-DD HH:MM:SS, or null if the link works until it is revoked. */
+  expiresAt: string | null;
+  isExpired: boolean;
+  /** Whether visitors can vote on boards where voting is turned on. */
+  allowVotes: boolean;
+}
+
+export interface PublicLinkState {
+  link: PublicLink | null;
+  /** Title of a board around this one whose link shows this board as well. */
+  via: string | null;
+}
+
+/** A board or collection with a public link that works, for the sidebar of its owner. */
+export interface PublicBoardItem {
+  id: string;
+  type: 'board' | 'collection';
+  title: string;
+  location: string;
+  path: string;
+  expiresAt: string | null;
+}
+
+/** What visitors with a public link see of a board. Entries never have people or comments. */
+export interface PublicBoardDetail {
+  board: EntrySummary & { type: 'board' | 'collection' };
+  /** Starts at the board of the link. */
+  breadcrumbs: BreadcrumbItem[];
+  columns: ColumnWithEntries[];
+  /** Only those in use on this board. */
+  labels: EntryLabel[];
+  /** Null unless visitors can vote on this board. Entries have no votes then. */
+  voting: BoardVoting | null;
+}
+
+export interface PublicEntryDetail {
+  entry: EntrySummary;
+  attachments: Attachment[];
 }
 
 export interface FavoriteItem {
@@ -522,6 +578,20 @@ export const updateUserSchema = z
 
 export const setMemberSchema = z.object({ role: z.enum(MEMBER_ROLES) });
 
+/** The moment something stops working. The browser knows when the chosen day ends. */
+const expiresAtSchema = z.iso
+  .datetime({ error: () => m.enter_a_valid_expiry_date() })
+  .refine((val) => new Date(val).getTime() > Date.now(), {
+    error: () => m.the_expiry_date_has_already_passed(),
+  })
+  .nullable()
+  .default(null);
+
+export const setPublicLinkSchema = z.object({
+  expiresAt: expiresAtSchema,
+  allowVotes: z.boolean().default(false),
+});
+
 export const setupSchema = z.object({
   username: newUsernameSchema,
   password: newPasswordSchema,
@@ -572,14 +642,7 @@ export const createApiTokenSchema = z.object({
     .min(1, { error: () => m.name_is_required() })
     .max(60),
   scope: z.enum(API_TOKEN_SCOPES),
-  /** The moment the token stops working. The browser knows when the chosen day ends. */
-  expiresAt: z.iso
-    .datetime({ error: () => m.enter_a_valid_expiry_date() })
-    .refine((val) => new Date(val).getTime() > Date.now(), {
-      error: () => m.the_expiry_date_has_already_passed(),
-    })
-    .nullable()
-    .default(null),
+  expiresAt: expiresAtSchema,
 });
 
 export const createColumnSchema = z.object({

@@ -1,30 +1,25 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
+  import type { Snippet } from 'svelte';
   import { ExternalLink } from '@lucide/svelte';
-  import type { EntryCounts, EntrySummary, Label } from '#lib/types.js';
-  import type { VotingState } from '#lib/voting.js';
-  import AttachmentList from './AttachmentList.svelte';
-  import CommentList from './CommentList.svelte';
+  import type { EntryLabel, EntrySummary } from '#lib/types.js';
   import EntryMeta from './EntryMeta.svelte';
   import EntryTypeIcon from './EntryTypeIcon.svelte';
   import MarkdownPreview from './MarkdownPreview.svelte';
   import Modal from './Modal.svelte';
-  import VoteList from './VoteList.svelte';
 
   /** Shows a card or link to people who cannot edit it. */
   let {
     entry,
-    voting,
     labels,
-    onCountsChanged,
     onClose,
+    children,
   }: {
     entry: EntrySummary | null;
-    /** Absent where voting is turned off. */
-    voting?: VotingState;
-    labels: Label[];
-    onCountsChanged: (entryId: string, counts: EntryCounts) => void;
+    labels: EntryLabel[];
     onClose: () => void;
+    /** What follows the text, such as files and comments. */
+    children: Snippet<[entry: EntrySummary]>;
   } = $props();
 </script>
 
@@ -56,19 +51,7 @@
           {entry.description}
         </p>
       {/if}
-      {#if voting}
-        <VoteList {entry} {voting} onChanged={(counts) => onCountsChanged(entry.id, counts)} />
-      {/if}
-      <AttachmentList
-        entryId={entry.id}
-        canWrite={false}
-        onCountChanged={(attachmentCount) => onCountsChanged(entry.id, { attachmentCount })}
-      />
-      <CommentList
-        entryId={entry.id}
-        canWrite={false}
-        onCountChanged={(commentCount) => onCountsChanged(entry.id, { commentCount })}
-      />
+      {@render children(entry)}
     </div>
   {/if}
 </Modal>

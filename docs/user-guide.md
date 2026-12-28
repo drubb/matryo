@@ -173,7 +173,7 @@ Votes help to choose from a list, for example of ideas or tasks, alone or togeth
 - **Limit the votes of each person** gives everyone the same number of votes for the whole board, up to 100. The number of votes you have left is shown above the board. Without a limit, everyone can give one vote to each entry.
 - **Allow several votes for one entry** lets people use their votes as they like, for example two for one card and one for each of three others. This needs a limit.
 
-Cards and links can get votes, boards and collections cannot. Click the thumb on a card or in its dialog to vote, and again to take the vote back. If several votes are allowed, use **−** and **+** instead. In the minimal card layout on a touch screen, vote in the dialog. Cards show the votes of all people together, and the dialog shows who they are from. The board can be [sorted](#sorting) by votes and filtered for entries with or without them.
+Cards and links can get votes, boards and collections cannot. Click the thumb on a card or in its dialog to vote, and again to take the vote back. If several votes are allowed, use **−** and **+** instead. In the minimal card layout on a touch screen, vote in the dialog. Cards show the votes of all people together, and the dialog shows who they are from. [Visitors](#votes-from-visitors) with a public link can vote too, if you allow it. The board can be [sorted](#sorting) by votes and filtered for entries with or without them.
 
 - Boards and collections inside a board have their own settings and their own votes.
 - Votes on archived and deleted entries do not count, so you can use them again. If you restore such an entry, its votes come back as well.
@@ -196,6 +196,30 @@ Open a board and click **Share** to give other users access to it and everything
 - Deleted items go to the trash of the owner. Whoever deleted them can undo that right away, and restored boards are shared again as before.
 - Labels belong to the owner. Editors can assign the ones that are already used on the boards they can see.
 - Moving something to a board of another user makes that user the owner. Matryo asks before it does that.
+
+### Public links
+
+A public link shows a board or collection to people without an account. Open it, click **Share**, and then **Create public link**. Only the owner can do this, and Home cannot have a public link.
+
+- Everyone who has the link can view the board **and everything inside it**, including nested boards, images, and attached files. The link works in any browser and can be passed on.
+- Visitors can only vote, and only if you [allow it](#votes-from-visitors). They do not see comments, people, the activity log, archived entries, or the boards around it.
+- Changes on the board appear for visitors on their own, within a few seconds.
+- Under **Last day** you can choose when the link ends. Without a day, it works until you revoke it.
+- Your public boards are listed under **Public boards** in the sidebar, where you can copy or revoke their links. The **Share** dialog can do the same.
+- A revoked link never works again. A new one gets a different address.
+- Everyone with access to the board sees above it that it is public, also on the boards inside it.
+
+A link keeps working if you move or archive the board. It ends when the board moves to another user, and it pauses while the board is in the trash. Copies, templates, and exports do not contain it. Read about [what to keep in mind](security.md#public-links) before you share a link.
+
+#### Votes from visitors
+
+Turn on **Visitors can vote** in the **Share** dialog to let people vote without an account. It applies to the board and the boards inside it, but only where [voting](#votes) is turned on. Without it, visitors do not see any votes.
+
+- The rules of the board apply to visitors as well, for example the limit for each person.
+- Visitors see how many votes an entry has, but never who they are from. You see the names of members and the number of visitors.
+- Matryo recognizes visitors by a cookie, which it only sets with the first vote. In another browser, the same person can vote again. Use this for ideas and feedback, not for binding decisions.
+- People who are signed in and have access to the board vote with their account. If they voted in the same browser before they signed in, these votes move to the account, so members of the board then see their name. Votes for the same entry are not added up, and the limit of the board still applies.
+- **Remove all votes** also removes those of visitors. If you revoke the link, they stay.
 
 ## Working together
 

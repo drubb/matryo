@@ -1,33 +1,28 @@
 import { m } from '#lib/paraglide/messages.js';
 import { goto, invalidate, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
-import { ApiError, apiRequest, CLIENT_ID, isWriting } from './api.js';
+import { ApiError, apiRequest, isWriting } from './api.js';
 import { BOARD_DEPENDENCY } from './board-state.svelte.js';
 import { getActiveDrag } from './dnd.js';
+import { followEvents } from './event-stream.js';
 import { toasts } from './toast.svelte.js';
 import type { LiveEvent } from './types.js';
 
 /** How long to wait before looking again whether a reload would disturb something. */
 const BUSY_RETRY_MS = 400;
-/** The browser reconnects on its own, but gives up after an error answer, for example by a proxy. */
-const RECONNECT_MS = 15_000;
 
 /**
  * Keeps the page up to date with changes by other people and in other tabs. Changes made in this
  * tab are not announced to it, since it reloads its data itself.
  */
 class LiveUpdates {
-  #source: EventSource | null = null;
-  #version = '';
   #pending: { boards: Set<string>; all: boolean; checkAccess: boolean } | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   #detailListeners = new Map<() => void, string>();
   #inboxListeners = new Set<() => void>();
 
   /** Connects while the tab is visible. `version` belongs to the data the page was loaded with. */
   start(version: string, isBusy: () => boolean): () => void {
-    this.#version = version;
     const flush = async () => {
       if (!this.#pending) return;
       const isDisturbing =
@@ -39,36 +34,13 @@ class LiveUpdates {
       clearTimeout(this.#timer);
       this.#timer = setTimeout(() => void flush(), delay);
     };
-    const connect = () => {
-      clearTimeout(this.#reconnectTimer);
-      if (document.hidden || this.#source) return;
-      const query = new URLSearchParams({ client: CLIENT_ID, since: this.#version });
-      const source = new EventSource(`/api/events?${query}`);
-      source.onmessage = (message: MessageEvent<string>) => {
-        this.#version = message.lastEventId;
-        this.#receive(JSON.parse(message.data) as LiveEvent);
-        schedule(0);
-      };
-      source.onerror = () => {
-        if (source.readyState !== EventSource.CLOSED) return;
-        this.#source = null;
-        this.#reconnectTimer = setTimeout(connect, RECONNECT_MS);
-      };
-      this.#source = source;
-    };
-    const disconnect = () => {
-      clearTimeout(this.#reconnectTimer);
-      this.#source?.close();
-      this.#source = null;
-    };
-    const onVisibilityChange = () => (document.hidden ? disconnect() : connect());
-
-    connect();
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    const stop = followEvents<LiveEvent>('/api/events', version, (event) => {
+      this.#receive(event);
+      schedule(0);
+    });
     return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
       clearTimeout(this.#timer);
-      disconnect();
+      stop();
       this.#pending = null;
     };
   }

@@ -79,7 +79,11 @@ const mapAttachment = (row: AttachmentRow): Attachment => ({
 });
 
 export function listAttachments(db: DatabaseSync, actor: Actor, apiEntryId: string): Attachment[] {
-  const entryId = requireEntry(db, actor, apiEntryId, 'viewer');
+  return readAttachments(db, requireEntry(db, actor, apiEntryId, 'viewer'));
+}
+
+/** Lists the files of an entry. Callers check access. */
+export function readAttachments(db: DatabaseSync, entryId: string): Attachment[] {
   const rows = db
     .prepare(
       `SELECT * FROM attachments WHERE entry_id = ? AND deleted_at IS NULL
@@ -204,6 +208,17 @@ function readAttachment(db: DatabaseSync, id: string): AttachmentRow | undefined
     AttachmentRow | undefined;
 }
 
+/** Finds a file and the entry it belongs to. Callers check access to the entry. */
+export function findAttachment(
+  db: DatabaseSync,
+  id: string,
+  dir = getFilesDir(),
+): { entryId: string; name: string; path: string } | null {
+  const row = readAttachment(db, id);
+  if (!row || row.deleted_at) return null;
+  return { entryId: row.entry_id, name: row.name, path: path.join(dir, row.file) };
+}
+
 /** Finds a file for somebody who can see the entry. The path is one on the disk of the server. */
 export function openAttachment(
   db: DatabaseSync,
@@ -211,10 +226,10 @@ export function openAttachment(
   id: string,
   dir = getFilesDir(),
 ): { name: string; path: string } {
-  const row = readAttachment(db, id);
-  if (!row || row.deleted_at) throw new DomainError(404, m.file_not_found());
-  requireEntry(db, actor, row.entry_id, 'viewer', m.file_not_found());
-  return { name: row.name, path: path.join(dir, row.file) };
+  const file = findAttachment(db, id, dir);
+  if (!file) throw new DomainError(404, m.file_not_found());
+  requireEntry(db, actor, file.entryId, 'viewer', m.file_not_found());
+  return { name: file.name, path: file.path };
 }
 
 /** Removes a file from its entry, or puts it back. */

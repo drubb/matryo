@@ -27,6 +27,6 @@ export function isoTime(value: string): string {
   return parseTime(value).toISOString();
 }
 
-function parseTime(value: string): Date {
+export function parseTime(value: string): Date {
   return new Date(`${value.replace(' ', 'T')}Z`);
 }

@@ -25,6 +25,7 @@
     CurrentUser,
     FavoriteItem,
     Label,
+    PublicBoardItem,
     SearchResult,
   } from '#lib/types.js';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -43,6 +44,7 @@
     user: CurrentUser;
     boardTree: BoardTreeNode[];
     favorites: FavoriteItem[];
+    publicBoards: PublicBoardItem[];
     templates: BoardTemplate[];
     labels: Label[];
     trashCount: number;
@@ -71,6 +73,12 @@
       (f) => f.title.toLowerCase().includes(q) || f.location.toLowerCase().includes(q),
     );
   });
+  let filteredPublicBoards = $derived.by(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return data.publicBoards.filter((b) => b.title.toLowerCase().includes(q));
+  });
+  /** The board whose public link is about to be revoked. */
+  let revoking = $state.raw<PublicBoardItem | null>(null);
   let activeBoardId = $derived<string | null>(page.data.boardDetail?.board.id ?? null);
   let ancestorIds = $derived(
     new Set(
@@ -204,6 +212,28 @@
     }
   }
 
+  async function copyPublicLink(board: PublicBoardItem) {
+    try {
+      await navigator.clipboard.writeText(location.origin + board.path);
+      toasts.show(m.copied_public_link_to_title({ title: board.title }), 'success');
+    } catch {
+      // Browsers only allow this with HTTPS
+      toasts.show(m.could_not_copy_open_share_to_see(), 'error');
+    }
+  }
+
+  async function revokePublicLink(board: PublicBoardItem) {
+    try {
+      await apiRequest(`/api/boards/${encodeURIComponent(board.id)}/public-link`, {
+        method: 'DELETE',
+      });
+      toasts.show(m.revoked_public_link_to_title({ title: board.title }), 'success');
+    } catch (err) {
+      toasts.showError(err, m.failed_to_revoke_the_public_link());
+    }
+    await invalidateAll();
+  }
+
   async function deleteTemplate(template: BoardTemplate) {
     try {
       await apiRequest(`/api/templates/${encodeURIComponent(template.id)}`, { method: 'DELETE' });
@@ -270,6 +300,7 @@
     boardTree={data.boardTree}
     filteredTree={filteredBoardTree}
     favorites={filteredFavorites}
+    publicBoards={filteredPublicBoards}
     {searchResults}
     {searching}
     {activeBoardId}
@@ -283,6 +314,8 @@
     }}
     {drag}
     onUnfavorite={unfavorite}
+    onCopyPublicLink={copyPublicLink}
+    onRevokePublicLink={(board) => (revoking = board)}
     onOpenPanel={(panel) => (openPanel = panel)}
     {onNavigate}
   />
@@ -487,6 +520,20 @@
   confirmLabel={m.move()}
   onConfirm={() => transferPrompt.current?.answer(true)}
   onCancel={() => transferPrompt.current?.answer(false)}
+/>
+
+<ConfirmDialog
+  open={revoking !== null}
+  title={m.revoke_public_link_question()}
+  message={m.the_public_link_to_title_stops_working({ title: revoking?.title ?? '' })}
+  confirmLabel={m.revoke()}
+  destructive
+  onConfirm={() => {
+    const board = revoking;
+    revoking = null;
+    if (board) void revokePublicLink(board);
+  }}
+  onCancel={() => (revoking = null)}
 />
 
 <Toast />

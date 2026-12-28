@@ -10,6 +10,11 @@ export function uploadNamesIn(...texts: Array<string | null | undefined>): Set<s
   return names;
 }
 
+/** Points references at another address that serves the same files. */
+export function moveUploadRefs(text: string, base: string): string {
+  return text.replace(UPLOAD_REF_RE, (_ref, name: string) => `${base}/${name}`);
+}
+
 /** Points references at renamed files. */
 export function renameUploadRefs(text: string, names: ReadonlyMap<string, string>): string {
   return text.replace(UPLOAD_REF_RE, (ref, name: string) => {

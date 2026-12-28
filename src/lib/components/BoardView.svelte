@@ -30,15 +30,17 @@
     Person,
     UpdateEntryPayload,
   } from '#lib/types.js';
-  import { canAddVotes, type VotingState } from '#lib/voting.js';
+  import { canAddVotes, toVotingState } from '#lib/voting.js';
   import ActivityModal from './ActivityModal.svelte';
   import AddColumn from './AddColumn.svelte';
   import ArchiveModal from './ArchiveModal.svelte';
+  import AttachmentList from './AttachmentList.svelte';
   import BoardFilterBar from './BoardFilterBar.svelte';
   import BoardHeader from './BoardHeader.svelte';
   import Breadcrumbs from './Breadcrumbs.svelte';
   import BulkEditModal from './BulkEditModal.svelte';
   import Column from './Column.svelte';
+  import CommentList from './CommentList.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import ConvertModal from './ConvertModal.svelte';
   import CreateEntryForm from './CreateEntryForm.svelte';
@@ -48,6 +50,7 @@
   import SaveTemplateModal from './SaveTemplateModal.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import ShareModal from './ShareModal.svelte';
+  import VoteList from './VoteList.svelte';
   import VotingModal from './VotingModal.svelte';
 
   let {
@@ -92,12 +95,7 @@
     ).values(),
   ]);
   let owner = $derived(initialDetail.owner);
-  let voting = $derived.by((): VotingState | undefined => {
-    const { enabled, limit, stackable } = initialDetail.voting;
-    if (!enabled) return undefined;
-    const used = allEntries.reduce((sum, e) => sum + e.myVotes, 0);
-    return { stackable, limit, left: limit === null ? null : limit - used };
-  });
+  let voting = $derived(toVotingState(initialDetail.voting, allEntries));
   let readOnly = $derived(initialDetail.access === 'viewer');
   /** While entries are selected, nothing else on the board can be changed. */
   let isLocked = $derived(readOnly || selection.active);
@@ -418,9 +416,10 @@
     votingOpen = false;
     pendingConfirm = {
       title: m.remove_all_votes_question(),
-      message: initialDetail.isShared
-        ? m.remove_all_votes_of_everyone_message({ title: board.title })
-        : m.remove_all_votes_message({ title: board.title }),
+      message:
+        initialDetail.isShared || initialDetail.isPublic
+          ? m.remove_all_votes_of_everyone_message({ title: board.title })
+          : m.remove_all_votes_message({ title: board.title }),
       confirmLabel: m.remove_votes(),
       action: async () => {
         try {
@@ -548,6 +547,7 @@
     {labels}
     archivedCount={initialDetail.archivedCount}
     isShared={initialDetail.isShared}
+    isPublic={initialDetail.isPublic}
     {voting}
     hasPath={initialDetail.breadcrumbs.length > 1}
     filterOpen={filter.open}
@@ -754,17 +754,32 @@
 
 <EntryDetailsModal
   entry={readOnly ? editingEntry : null}
-  {voting}
   {labels}
-  onCountsChanged={setCounts}
   onClose={() => (editingEntry = null)}
-/>
+>
+  {#snippet children(entry)}
+    {#if voting}
+      <VoteList {entry} {voting} onChanged={(counts) => setCounts(entry.id, counts)} />
+    {/if}
+    <AttachmentList
+      entryId={entry.id}
+      canWrite={false}
+      onCountChanged={(attachmentCount) => setCounts(entry.id, { attachmentCount })}
+    />
+    <CommentList
+      entryId={entry.id}
+      canWrite={false}
+      onCountChanged={(commentCount) => setCounts(entry.id, { commentCount })}
+    />
+  {/snippet}
+</EntryDetailsModal>
 
 <ShareModal
   open={shareOpen}
   boardId={board.id}
   boardTitle={board.title}
   isOwner={initialDetail.access === 'owner'}
+  isPublic={initialDetail.isPublic}
   currentUsername={username}
   onClose={() => (shareOpen = false)}
 />

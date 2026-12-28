@@ -417,7 +417,7 @@ export function getUserByApiToken(
   return { user: { ...mapSessionUser(row), tokenName: row.token_name }, scope: row.scope };
 }
 
-function shouldUseSecureCookie(): boolean {
+export function shouldUseSecureCookie(): boolean {
   return process.env.COOKIE_SECURE === 'true';
 }
 
