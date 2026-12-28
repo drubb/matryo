@@ -628,15 +628,9 @@
             readOnly={isLocked}
             isSelected={selection.active ? selection.has(entry) : undefined}
             onSelect={(e, selected) => selection.set([e], selected)}
-            isDragging={drag.draggedEntryId === entry.id}
+            {drag}
             isKeyboardDragging={kbDnd.isActive('entry', entry.id)}
             highlighted={highlightedId === entry.id}
-            dropMode={drag.entryDropTarget?.entryId === entry.id ? drag.entryDropTarget.mode : null}
-            canAcceptNest={drag.draggedEntryId !== entry.id}
-            onDragStart={drag.onEntryDragStart}
-            onDragEnd={drag.clear}
-            onDragOver={drag.onEntryDragOver}
-            onDrop={drag.onEntryDrop}
             onToggleKeyboardDrag={(e) => {
               filter.clear();
               keyboardDrag.startEntry(e);
@@ -675,30 +669,17 @@
           readOnly={isLocked}
           selection={selection.active ? selection : undefined}
           isVisible={filter.active ? filter.matches : undefined}
-          draggedEntryId={drag.draggedEntryId}
+          {drag}
           keyboardDraggedEntryId={kbDnd.active?.kind === 'entry' ? kbDnd.active.id : null}
-          entryDropTarget={drag.entryDropTarget}
-          draggedColumnId={drag.draggedColumnId}
           isKeyboardDragging={kbDnd.isActive('column', column.id)}
-          columnDropTarget={drag.columnDropTarget}
           highlighted={highlightedId === column.id}
           highlightedEntryId={highlightedId}
-          onColumnDragStart={drag.onColumnDragStart}
-          onColumnDragEnd={drag.clear}
-          onColumnDragOver={drag.onColumnDragOver}
-          onColumnDrop={drag.onColumnDrop}
           onToggleColumnKeyboardDrag={keyboardDrag.startColumn}
-          onEntryDragStart={drag.onEntryDragStart}
-          onEntryDragEnd={drag.clear}
-          onEntryDragOver={drag.onEntryDragOver}
-          onEntryDrop={drag.onEntryDrop}
           onToggleEntryKeyboardDrag={(entry) => {
             // Positions only make sense to step through when every entry is visible.
             filter.clear();
             keyboardDrag.startEntry(entry);
           }}
-          onColumnAreaDragOver={drag.onColumnAreaDragOver}
-          onColumnAreaDrop={drag.onColumnAreaDrop}
           onRenameColumn={(id, title) => boardState.renameColumn(id, title)}
           onToggleFavoriteColumn={(c) => boardState.toggleFavoriteColumn(c)}
           onDeleteColumn={deleteColumn}

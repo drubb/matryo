@@ -8,8 +8,8 @@
     EntryLabel,
     EntrySummary,
   } from '#lib/types.js';
+  import type { BoardDragDrop } from '#lib/board-dnd.svelte.js';
   import type { BoardSelection } from '#lib/board-selection.svelte.js';
-  import type { ColumnDropTarget, EntryDropMode, EntryDropTarget } from '#lib/dnd.js';
   import { touchDrag } from '#lib/touch-drag.js';
   import type { VotingState } from '#lib/voting.js';
   import EntryCard from './EntryCard.svelte';
@@ -22,26 +22,13 @@
     readOnly = false,
     isVisible,
     selection,
-    draggedEntryId = null,
+    drag,
     keyboardDraggedEntryId = null,
-    entryDropTarget = null,
-    draggedColumnId = null,
     isKeyboardDragging = false,
-    columnDropTarget = null,
     highlighted = false,
     highlightedEntryId = null,
-    onColumnDragStart,
-    onColumnDragEnd,
-    onColumnDragOver,
-    onColumnDrop,
     onToggleColumnKeyboardDrag,
-    onEntryDragStart,
-    onEntryDragEnd,
-    onEntryDragOver,
-    onEntryDrop,
     onToggleEntryKeyboardDrag,
-    onColumnAreaDragOver,
-    onColumnAreaDrop,
     onRenameColumn,
     onToggleFavoriteColumn,
     onDeleteColumn,
@@ -62,35 +49,23 @@
     isVisible?: (entry: EntrySummary) => boolean;
     /** Set while entries can be selected. */
     selection?: BoardSelection;
-    draggedEntryId: string | null;
+    /** Absent where nothing can be dragged. */
+    drag?: BoardDragDrop;
     keyboardDraggedEntryId?: string | null;
-    entryDropTarget: EntryDropTarget | null;
-    draggedColumnId: string | null;
     isKeyboardDragging?: boolean;
-    columnDropTarget: ColumnDropTarget | null;
     highlighted?: boolean;
     highlightedEntryId?: string | null;
-    onColumnDragStart: (columnId: string, e: DragEvent) => void;
-    onColumnDragEnd: () => void;
-    onColumnDragOver: (columnId: string, side: 'left' | 'right', e: DragEvent) => void;
-    onColumnDrop: (columnId: string, side: 'left' | 'right', e: DragEvent) => void;
     onToggleColumnKeyboardDrag?: (column: ColumnWithEntries) => void;
-    onEntryDragStart: (entry: EntrySummary, e: DragEvent) => void;
-    onEntryDragEnd: () => void;
-    onEntryDragOver: (entry: EntrySummary, mode: EntryDropMode, e: DragEvent) => void;
-    onEntryDrop: (entry: EntrySummary, mode: EntryDropMode, e: DragEvent) => void;
     onToggleEntryKeyboardDrag?: (entry: EntrySummary) => void;
-    onColumnAreaDragOver: (columnId: string, e: DragEvent) => void;
-    onColumnAreaDrop: (columnId: string, e: DragEvent) => void;
-    onRenameColumn: (columnId: string, title: string) => Promise<unknown>;
+    onRenameColumn?: (columnId: string, title: string) => Promise<unknown>;
     onToggleFavoriteColumn?: (column: ColumnWithEntries) => void;
-    onDeleteColumn: (column: ColumnWithEntries) => void;
-    onCreateEntry: (columnId: string, payload: CreateEntryPayload) => Promise<void>;
+    onDeleteColumn?: (column: ColumnWithEntries) => void;
+    onCreateEntry?: (columnId: string, payload: CreateEntryPayload) => Promise<void>;
     onToggleFavoriteEntry?: (entry: EntrySummary) => void;
     voting?: VotingState;
     onVote?: (entry: EntrySummary, count: number) => void;
     onEditEntry: (entry: EntrySummary) => void;
-    onDeleteEntry: (entry: EntrySummary) => void;
+    onDeleteEntry?: (entry: EntrySummary) => void;
     onOpenBoard: (boardId: string) => void;
   } = $props();
 
@@ -122,11 +97,11 @@
     editingTitle = false;
     const clean = draftTitle.trim();
     if (!clean || clean === column.title) return;
-    await onRenameColumn(column.id, clean);
+    await onRenameColumn?.(column.id, clean);
   }
 
   function handleHeaderDragOver(e: DragEvent) {
-    if (readOnly) return;
+    if (readOnly || !drag) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-column')) {
       e.preventDefault();
       e.stopPropagation();
@@ -134,47 +109,49 @@
       const rect = el.getBoundingClientRect();
       const side = e.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
       e.dataTransfer.dropEffect = 'move';
-      onColumnDragOver(column.id, side, e);
+      drag.onColumnDragOver(column.id, side);
     }
   }
 
   function handleHeaderDrop(e: DragEvent) {
-    if (readOnly) return;
+    if (readOnly || !drag) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-column')) {
       e.preventDefault();
       e.stopPropagation();
       const el = e.currentTarget as HTMLElement;
       const rect = el.getBoundingClientRect();
       const side = e.clientX < rect.left + rect.width / 2 ? 'left' : 'right';
-      onColumnDrop(column.id, side, e);
+      void drag.onColumnDrop(column.id, side, e);
     }
   }
 
   function handleAreaDragOver(e: DragEvent) {
-    if (readOnly) return;
+    if (readOnly || !drag) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-entry')) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
-      onColumnAreaDragOver(column.id, e);
+      drag.onColumnAreaDragOver(column.id);
     } else if (e.dataTransfer?.types.includes('application/x-matryo-column')) {
       handleHeaderDragOver(e);
     }
   }
 
   function handleAreaDrop(e: DragEvent) {
-    if (readOnly) return;
+    if (readOnly || !drag) return;
     if (e.dataTransfer?.types.includes('application/x-matryo-entry')) {
       e.preventDefault();
-      onColumnAreaDrop(column.id, e);
+      void drag.onColumnAreaDrop(column.id, e);
     } else if (e.dataTransfer?.types.includes('application/x-matryo-column')) {
       handleHeaderDrop(e);
     }
   }
 
   let isAppendTarget = $derived(
-    entryDropTarget?.columnId === column.id && entryDropTarget.entryId === null,
+    drag?.entryDropTarget?.columnId === column.id && drag.entryDropTarget.entryId === null,
   );
-  let colSide = $derived(columnDropTarget?.columnId === column.id ? columnDropTarget.side : null);
+  let colSide = $derived(
+    drag?.columnDropTarget?.columnId === column.id ? drag.columnDropTarget.side : null,
+  );
 </script>
 
 <div class="relative flex h-full w-[18.5rem] shrink-0 flex-col">
@@ -189,7 +166,7 @@
     aria-label={column.title}
     ondragover={handleAreaDragOver}
     ondrop={handleAreaDrop}
-    class="flex max-h-full flex-col rounded-2xl border bg-[var(--bg-column)] transition-all {draggedColumnId ===
+    class="flex max-h-full flex-col rounded-2xl border bg-[var(--bg-column)] transition-all {drag?.draggedColumnId ===
     column.id
       ? 'opacity-45'
       : ''} {isKeyboardDragging
@@ -204,15 +181,15 @@
     <div
       role="group"
       aria-label={m.title_header({ title: column.title })}
-      draggable={!editingTitle && !readOnly}
+      draggable={!editingTitle && !readOnly && drag !== undefined}
       ondragstart={(e) => {
         if (editingTitle) {
           e.preventDefault();
           return;
         }
-        onColumnDragStart(column.id, e);
+        drag?.onColumnDragStart(column.id, e);
       }}
-      ondragend={onColumnDragEnd}
+      ondragend={drag?.clear}
       class="group flex items-center gap-1 px-2.5 pt-2.5 pb-1.5"
     >
       {#if !readOnly}<button
@@ -308,7 +285,7 @@
 
       {#if !readOnly}<button
           type="button"
-          onclick={() => onDeleteColumn(column)}
+          onclick={() => onDeleteColumn?.(column)}
           aria-label={m.delete_column_title({ title: column.title })}
           title={m.delete_column()}
           class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] opacity-0 transition-all group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
@@ -331,17 +308,9 @@
           {readOnly}
           isSelected={selection?.has(entry)}
           onSelect={(e, selected) => selection?.set([e], selected)}
-          isDragging={draggedEntryId === entry.id}
+          {drag}
           isKeyboardDragging={keyboardDraggedEntryId === entry.id}
           highlighted={highlightedEntryId === entry.id}
-          dropMode={entryDropTarget?.columnId === column.id && entryDropTarget.entryId === entry.id
-            ? entryDropTarget.mode
-            : null}
-          canAcceptNest={draggedEntryId !== entry.id}
-          onDragStart={onEntryDragStart}
-          onDragEnd={onEntryDragEnd}
-          onDragOver={onEntryDragOver}
-          onDrop={onEntryDrop}
           onToggleKeyboardDrag={onToggleEntryKeyboardDrag}
           onToggleFavorite={onToggleFavoriteEntry}
           {voting}
@@ -352,7 +321,7 @@
         />
       {/each}
 
-      {#if isAppendTarget && (column.entries.length === 0 || entryDropTarget?.entryId === null)}
+      {#if isAppendTarget}
         <div
           class="my-1.5 rounded-xl border border-dashed border-[var(--accent)] bg-[var(--accent-soft)]/60 py-3 text-center text-xs font-medium text-[var(--accent)]"
         >
@@ -362,7 +331,7 @@
     </div>
 
     <!-- Quick add footer -->
-    {#if !readOnly}
+    {#if !readOnly && onCreateEntry}
       <div class="p-2 pt-1">
         <CreateEntryForm {templates} onCreate={(payload) => onCreateEntry(column.id, payload)} />
       </div>

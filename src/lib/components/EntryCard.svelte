@@ -20,6 +20,7 @@
     X,
   } from '@lucide/svelte';
   import type { EntryLabel, EntrySummary } from '#lib/types.js';
+  import type { BoardDragDrop } from '#lib/board-dnd.svelte.js';
   import { onImageError } from '#lib/image-error.js';
   import type { EntryDropMode } from '#lib/dnd.js';
   import { summarizeMarkdown } from '#lib/markdown-summary.js';
@@ -34,15 +35,9 @@
     labels,
     readOnly = false,
     isSelected,
-    isDragging = false,
+    drag,
     isKeyboardDragging = false,
     highlighted = false,
-    dropMode = null,
-    canAcceptNest = false,
-    onDragStart,
-    onDragEnd,
-    onDragOver,
-    onDrop,
     onToggleKeyboardDrag,
     onToggleFavorite,
     voting,
@@ -58,24 +53,19 @@
     readOnly?: boolean;
     /** Set while entries can be selected. The card itself does nothing then. */
     isSelected?: boolean;
-    isDragging?: boolean;
+    /** Absent where nothing can be dragged. */
+    drag?: BoardDragDrop;
     isKeyboardDragging?: boolean;
     highlighted?: boolean;
-    dropMode?: EntryDropMode | null;
-    canAcceptNest?: boolean;
-    onDragStart: (entry: EntrySummary, e: DragEvent) => void;
-    onDragEnd: () => void;
-    onDragOver: (entry: EntrySummary, mode: EntryDropMode, e: DragEvent) => void;
-    onDrop: (entry: EntrySummary, mode: EntryDropMode, e: DragEvent) => void;
     onToggleKeyboardDrag?: (entry: EntrySummary) => void;
     onToggleFavorite?: (entry: EntrySummary) => void;
     /** Set on shared boards. */
     /** Absent where voting is turned off. */
     voting?: VotingState;
     onVote?: (entry: EntrySummary, count: number) => void;
-    onEdit: (entry: EntrySummary) => void;
-    onDelete: (entry: EntrySummary) => void;
-    onOpenBoard: (boardId: string) => void;
+    onEdit?: (entry: EntrySummary) => void;
+    onDelete?: (entry: EntrySummary) => void;
+    onOpenBoard?: (boardId: string) => void;
     onSelect?: (entry: EntrySummary, selected: boolean) => void;
   } = $props();
 
@@ -83,6 +73,10 @@
   let isCollection = $derived(entry.type === 'collection');
   let isContainer = $derived(isBoard || isCollection);
   let isLink = $derived(entry.type === 'link');
+  let isDragging = $derived(drag?.draggedEntryId === entry.id);
+  let dropMode = $derived(
+    drag?.entryDropTarget?.entryId === entry.id ? drag.entryDropTarget.mode : null,
+  );
   // Board pages send a finished summary. Entries that were just created or edited have none yet.
   let mdSummary = $derived(
     entry.type !== 'card'
@@ -102,34 +96,34 @@
     const el = e.currentTarget as HTMLElement;
     const rect = el.getBoundingClientRect();
     const ratio = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
-    if (isContainer && canAcceptNest && ratio >= 0.2 && ratio <= 0.8) {
+    if (isContainer && !isDragging && ratio >= 0.2 && ratio <= 0.8) {
       return 'nest';
     }
     return ratio < 0.5 ? 'before' : 'after';
   }
 
   function handleDragOver(e: DragEvent) {
-    if (readOnly || !e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
+    if (readOnly || !drag || !e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
     e.preventDefault();
     e.stopPropagation();
     const mode = computeMode(e);
     e.dataTransfer.dropEffect = 'move';
-    onDragOver(entry, mode, e);
+    drag.onEntryDragOver(entry, mode);
   }
 
   function handleDrop(e: DragEvent) {
-    if (readOnly || !e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
+    if (readOnly || !drag || !e.dataTransfer?.types.includes('application/x-matryo-entry')) return;
     e.preventDefault();
     e.stopPropagation();
     const mode = computeMode(e);
-    onDrop(entry, mode, e);
+    void drag.onEntryDrop(entry, mode, e);
   }
 
   function handleMainClick() {
     if (isContainer) {
-      onOpenBoard(entry.id);
+      onOpenBoard?.(entry.id);
     } else {
-      onEdit(entry);
+      onEdit?.(entry);
     }
   }
 
@@ -175,9 +169,9 @@
   <div
     id={`entry-${entry.id}`}
     role="listitem"
-    draggable={!playing && !readOnly}
-    ondragstart={(e) => onDragStart(entry, e)}
-    ondragend={onDragEnd}
+    draggable={!playing && !readOnly && drag !== undefined}
+    ondragstart={(e) => drag?.onEntryDragStart(entry, e)}
+    ondragend={drag?.clear}
     ondragover={handleDragOver}
     ondrop={handleDrop}
     class="entry-card group relative rounded-xl transition-all {isDragging
@@ -233,7 +227,7 @@
               type="button"
               onclick={(e) => {
                 e.stopPropagation();
-                onEdit(entry);
+                onEdit?.(entry);
               }}
               aria-label={readOnly
                 ? m.show_details_of_link_title({ title: entry.title })
@@ -541,7 +535,7 @@
                 type="button"
                 onclick={(e) => {
                   e.stopPropagation();
-                  onEdit(entry);
+                  onEdit?.(entry);
                 }}
                 aria-label={m.show_details_of_link_title({ title: entry.title })}
                 title={m.show_details()}
@@ -554,7 +548,7 @@
                 type="button"
                 onclick={(e) => {
                   e.stopPropagation();
-                  onEdit(entry);
+                  onEdit?.(entry);
                 }}
                 aria-label={m.edit_type_title({ type: entry.type, title: entry.title })}
                 title={m.edit_type({ type: entry.type })}
@@ -566,7 +560,7 @@
                 type="button"
                 onclick={(e) => {
                   e.stopPropagation();
-                  onDelete(entry);
+                  onDelete?.(entry);
                 }}
                 aria-label={m.delete_type_title({ type: entry.type, title: entry.title })}
                 title={m.delete_type({ type: entry.type })}

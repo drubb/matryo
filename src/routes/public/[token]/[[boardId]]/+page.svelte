@@ -84,37 +84,6 @@
     await tick();
     if (document.activeElement === document.body) button?.focus();
   }
-
-  // Cards and columns need these, but never call them where nothing can be changed.
-  const never = () => {};
-  const neverAsync = async () => {};
-  const cardHandlers = {
-    onDragStart: never,
-    onDragEnd: never,
-    onDragOver: never,
-    onDrop: never,
-    onDelete: never,
-  };
-  const columnHandlers = {
-    draggedEntryId: null,
-    draggedColumnId: null,
-    entryDropTarget: null,
-    columnDropTarget: null,
-    onColumnDragStart: never,
-    onColumnDragEnd: never,
-    onColumnDragOver: never,
-    onColumnDrop: never,
-    onEntryDragStart: never,
-    onEntryDragEnd: never,
-    onEntryDragOver: never,
-    onEntryDrop: never,
-    onColumnAreaDragOver: never,
-    onColumnAreaDrop: never,
-    onRenameColumn: neverAsync,
-    onDeleteColumn: never,
-    onCreateEntry: neverAsync,
-    onDeleteEntry: never,
-  };
 </script>
 
 <svelte:head><title>{board.title}</title></svelte:head>
@@ -174,7 +143,6 @@
         >
           {#each entries as entry (entry.id)}
             <EntryCard
-              {...cardHandlers}
               {entry}
               {labels}
               readOnly
@@ -191,7 +159,6 @@
         >
           {#each columns as column (column.id)}
             <Column
-              {...columnHandlers}
               {column}
               {labels}
               readOnly

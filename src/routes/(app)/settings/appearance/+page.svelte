@@ -88,7 +88,6 @@
       tasksDone: 2,
     },
   };
-  const nothing = () => {};
 </script>
 
 <div class="space-y-6">
@@ -142,17 +141,7 @@
     </div>
   </fieldset>
   <div aria-hidden="true" inert class="max-w-72">
-    <EntryCard
-      entry={SAMPLE}
-      labels={SAMPLE_LABELS}
-      onDragStart={nothing}
-      onDragEnd={nothing}
-      onDragOver={nothing}
-      onDrop={nothing}
-      onEdit={nothing}
-      onDelete={nothing}
-      onOpenBoard={nothing}
-    />
+    <EntryCard entry={SAMPLE} labels={SAMPLE_LABELS} />
   </div>
   <hr class="border-[var(--border)]" />
   <fieldset class="min-w-0">
