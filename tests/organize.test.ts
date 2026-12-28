@@ -5,18 +5,16 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   convertContainer,
-  createColumn,
   createEntry,
-  deleteColumn,
   deleteEntry,
   getBoardDetail,
   getBoardTree,
   getEntry,
   listArchivedEntries,
-  listFavorites,
-  updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import { createColumn, deleteColumn, updateColumn } from '../src/lib/server/columns.js';
+import { listFavorites } from '../src/lib/server/favorites.js';
 import { searchEntries } from '../src/lib/server/search.js';
 import { backupBeforeImport } from '../src/lib/server/db.js';
 import { ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.js';

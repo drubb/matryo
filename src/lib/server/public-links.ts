@@ -12,7 +12,7 @@ import {
   VISIBLE_BOARDS,
   type Actor,
 } from './access.js';
-import { locationOf } from './boards.js';
+import { locationOf } from './board-path.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';

@@ -4,15 +4,14 @@ import { canAccess, ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.j
 import {
   convertContainer,
   createEntry,
-  deleteColumn,
   deleteEntry,
   getBoardDetail,
   getBoardTree,
   getEntry,
-  listFavorites,
-  updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import { deleteColumn, updateColumn } from '../src/lib/server/columns.js';
+import { listFavorites } from '../src/lib/server/favorites.js';
 import { searchEntries } from '../src/lib/server/search.js';
 import { importWorkspace, exportWorkspace } from '../src/lib/server/export.js';
 import { createLabel, listLabels } from '../src/lib/server/labels.js';

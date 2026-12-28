@@ -1,12 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.js';
-import {
-  createColumn,
-  createEntry,
-  getBoardDetail,
-  updateEntry,
-} from '../src/lib/server/boards.js';
+import { createEntry, getBoardDetail, updateEntry } from '../src/lib/server/boards.js';
+import { createColumn } from '../src/lib/server/columns.js';
 import { runBulkAction } from '../src/lib/server/bulk.js';
 import { createLabel } from '../src/lib/server/labels.js';
 import { setBoardMember } from '../src/lib/server/members.js';

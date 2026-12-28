@@ -4,13 +4,13 @@ import { entryHref } from '#lib/hrefs.js';
 import { personName } from '#lib/people.js';
 import type { BoardTreeNode, EntrySummary, EntryType, Label, LinkPreview } from '#lib/types.js';
 import { isPublic, requireColumn, toApiId, toDbId, type Actor } from './access.js';
+import { locationOf } from './board-path.js';
 import {
   createEntry,
   getBoardDetail,
   getBoardTree,
   getEntry,
   isContainerType,
-  locationOf,
   updateEntry,
 } from './boards.js';
 import { listAttachments } from './attachments.js';

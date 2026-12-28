@@ -59,7 +59,9 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/users.ts`, `links.ts`, `workspace.ts` — User management, one-time invite and reset links, and creating an account with its Home.
 - `src/lib/server/auth.ts` — First-run setup, login, sessions, account updates, rate limiting, and SHA-256-hashed `mtr_` API tokens, several per user.
 - `src/lib/server/schemas.ts` — Zod schemas that check requests and imports. `src/lib/types.ts` has the types that server and client share.
-- `src/lib/server/boards.ts` — Boards, columns, entries, archive. `search.ts`, `labels.ts`, and `trash.ts` (30 days) sit next to it.
+- `src/lib/server/boards.ts` — Boards, entries, archive. `columns.ts`, `favorites.ts`, `search.ts`, `labels.ts`, and `trash.ts` (30 days) sit next to it.
+- `src/lib/server/board-path.ts` — Where an entry is (`locationOf`, `getBreadcrumbs`, `isArchived`). It must not import `boards.ts`, since `inbox.ts` and others that `boards.ts` needs use it too.
+- `src/lib/server/link-lookup.ts` — Finds links that are saved already (`normalizeUrlForLookup`), for the hint about duplicates and for imports.
 - `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background when a link is saved, after an import, and once per server start.
 - `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
 - `scripts/create-backup.mjs` — Creates a backup, for `scripts/backup.mjs` and for the scheduled ones in `src/lib/server/scheduled-backups.ts`. The names of the backup folders are the only record of when one was made. `jobs.ts` runs recurring tasks (`startJob`).

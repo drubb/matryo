@@ -12,7 +12,7 @@ import {
   visibleBoardsParams,
   type Actor,
 } from './access.js';
-import { locationOf } from './boards.js';
+import { locationOf } from './board-path.js';
 import { withTransaction } from './db.js';
 import { notifyInbox } from './events.js';
 import { queuePush } from './push.js';

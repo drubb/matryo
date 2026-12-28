@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { updateColumnSchema } from '#lib/server/schemas.js';
 import { getDb } from '#lib/server/db.js';
-import { deleteColumn, updateColumn } from '#lib/server/boards.js';
+import { deleteColumn, updateColumn } from '#lib/server/columns.js';
 import { handleError, parseBody, requireUser } from '#lib/server/http.js';
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {

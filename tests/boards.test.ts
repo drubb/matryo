@@ -4,19 +4,21 @@ import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
 import { openTestDb } from './helpers.js';
 import {
   convertContainer,
-  createColumn,
   createEntry,
-  deleteColumn,
   deleteEntry,
   DomainError,
   getBoardDetail,
   getBoardTree,
-  getColumnCascadeStats,
   getEntryCascadeStats,
-  listFavorites,
-  updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import {
+  createColumn,
+  deleteColumn,
+  getColumnCascadeStats,
+  updateColumn,
+} from '../src/lib/server/columns.js';
+import { listFavorites } from '../src/lib/server/favorites.js';
 import { searchEntries } from '../src/lib/server/search.js';
 import { exportWorkspace, importWorkspace } from '../src/lib/server/export.js';
 import { filterBoardTree } from '../src/lib/sidebar-filter.js';

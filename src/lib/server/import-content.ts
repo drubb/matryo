@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import type { ImportResult } from '#lib/types.js';
 import { deriveEmbedUrl } from '#lib/url.js';
 import { VISIBLE_BOARDS, visibleBoardsParams, type Actor } from './access.js';
-import { normalizeUrlForLookup } from './boards.js';
+import { normalizeUrlForLookup } from './link-lookup.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry } from './events.js';

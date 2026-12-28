@@ -10,7 +10,8 @@ import type {
 } from '#lib/types.js';
 import { requirePublicEntry, requirePublicLink } from './access.js';
 import { findAttachment, readAttachments } from './attachments.js';
-import { compactEntry, isContainerType, readPath } from './boards.js';
+import { readPath } from './board-path.js';
+import { compactEntry, isContainerType } from './boards.js';
 import { DomainError } from './errors.js';
 import { siteOrigin } from './site-icons.js';
 import { moveUploadRefs, uploadNamesIn } from './upload-refs.js';

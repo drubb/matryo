@@ -7,7 +7,8 @@ import {
   visibleBoardsParams,
   type Actor,
 } from './access.js';
-import { isArchived, isContainerType, locationOf } from './boards.js';
+import { isArchived, locationOf } from './board-path.js';
+import { isContainerType } from './boards.js';
 
 interface Hit {
   id: string;

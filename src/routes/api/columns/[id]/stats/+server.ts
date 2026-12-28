@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getDb } from '#lib/server/db.js';
-import { getColumnCascadeStats } from '#lib/server/boards.js';
+import { getColumnCascadeStats } from '#lib/server/columns.js';
 import { handleError, requireUser } from '#lib/server/http.js';
 
 export const GET: RequestHandler = ({ params, locals }) => {

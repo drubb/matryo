@@ -4,14 +4,13 @@ import { ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.js';
 import { listActivity, purgeOldActivity } from '../src/lib/server/activity.js';
 import { createSession, getSessionUser } from '../src/lib/server/auth.js';
 import {
-  createColumn,
   createEntry,
   deleteEntry,
   getBoardDetail,
   getEntry,
-  updateColumn,
   updateEntry,
 } from '../src/lib/server/boards.js';
+import { createColumn, updateColumn } from '../src/lib/server/columns.js';
 import {
   addComment,
   deleteComment,

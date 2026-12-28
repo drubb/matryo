@@ -8,7 +8,7 @@ import {
   visibleBoardsParams,
   type Actor,
 } from './access.js';
-import { isArchived, locationOf } from './boards.js';
+import { isArchived, locationOf } from './board-path.js';
 
 interface RawWorkRow {
   id: string;

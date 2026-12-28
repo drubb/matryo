@@ -6,14 +6,10 @@ import type {
   BoardDetail,
   BoardTreeColumn,
   BoardTreeNode,
-  BreadcrumbItem,
   ArchivedEntry,
   CascadeStats,
-  ColumnWithEntries,
-  DuplicateLinkMatch,
   EntrySummary,
   EntryType,
-  FavoriteItem,
   MemberRole,
   Person,
 } from '#lib/types.js';
@@ -21,7 +17,6 @@ import {
   accessTo,
   audienceOf,
   canManage,
-  entryPointIds,
   isPublic,
   ownerIdOf,
   ownerOf,
@@ -31,17 +26,17 @@ import {
   ROOT_BOARD_ID,
   toApiId,
   VISIBLE_BOARDS,
-  VISIBLE_ENTRY,
   visibleBoardsParams,
   type Actor,
 } from './access.js';
 import { clearActivity, logActivity } from './activity.js';
 import { setEntryAssignees } from './assignees.js';
+import { getBreadcrumbs, isArchived, isDescendantOrSelf, locationOf } from './board-path.js';
+import { COLUMN_SELECT, mapColumn, type RawColumnRow } from './columns.js';
 import { removeStalePeople } from './entry-people.js';
 import { contentWriter, readEntryContent, type ContentColumn } from './content.js';
 import { withTransaction } from './db.js';
 import { summarizeMarkdown } from '#lib/markdown-summary.js';
-import { stripQueryParams } from '#lib/url.js';
 import { DomainError } from './errors.js';
 import { notifyEntry, notifyUser } from './events.js';
 import { withdrawReminders } from './inbox.js';
@@ -85,16 +80,6 @@ interface RawEntryRow {
   card_count?: number;
   board_count?: number;
   is_shared?: number;
-}
-
-interface RawColumnRow {
-  id: string;
-  board_id: string;
-  title: string;
-  position: number;
-  is_favorite: number;
-  created_at: string;
-  updated_at: string;
 }
 
 export function isContainerType(type: EntryType): type is 'board' | 'collection' {
@@ -165,40 +150,11 @@ const ENTRY_SELECT = `SELECT
   EXISTS (SELECT 1 FROM board_members m WHERE m.board_id = e.id) AS is_shared
 FROM entries e`;
 
-const COLUMN_SELECT = `SELECT
-  c.*,
-  EXISTS (SELECT 1 FROM favorite_columns f WHERE f.user_id = ? AND f.column_id = c.id) AS is_favorite
-FROM columns c`;
-
-function mapColumn(
-  actor: Actor,
-  row: RawColumnRow,
-  entries: EntrySummary[] = [],
-): ColumnWithEntries {
-  return {
-    id: row.id,
-    boardId: toApiId(actor, row.board_id),
-    title: row.title,
-    position: row.position,
-    isFavorite: Boolean(row.is_favorite),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    entries,
-  };
-}
-
 function readEntry(db: DatabaseSync, actor: Actor, id: string): EntrySummary {
   const row = db
     .prepare(`${ENTRY_SELECT} WHERE e.id = ?`)
     .get(actor.id, id) as unknown as RawEntryRow;
   return mapEntry(actor, row);
-}
-
-function readColumn(db: DatabaseSync, actor: Actor, id: string): ColumnWithEntries {
-  const row = db
-    .prepare(`${COLUMN_SELECT} WHERE c.id = ?`)
-    .get(actor.id, id) as unknown as RawColumnRow;
-  return mapColumn(actor, row);
 }
 
 export function getEntry(db: DatabaseSync, actor: Actor, entryId: string): EntrySummary {
@@ -256,30 +212,6 @@ function resolveNewColumns(
     : getTemplateColumns(db, actor, templateId);
 }
 
-/** Titles of the boards around a column, as far as the user can see them, and of the column. */
-export function locationOf(
-  db: DatabaseSync,
-  actor: Actor,
-  boardId: string,
-  columnTitle: string | null,
-): string {
-  const crumbs = getBreadcrumbs(db, actor, boardId);
-  const parts = crumbs.map((c) => c.title);
-  // Collections hide their internal column
-  if (columnTitle && crumbs.at(-1)?.kind !== 'collection') {
-    parts.push(columnTitle);
-  }
-  return parts.join(' › ');
-}
-
-function reindexColumns(db: DatabaseSync, boardId: string): void {
-  const cols = db
-    .prepare('SELECT id FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC')
-    .all(boardId) as Array<{ id: string }>;
-  const update = db.prepare(`UPDATE columns SET position = ? WHERE id = ? AND position != ?`);
-  cols.forEach((c, idx) => update.run(idx, c.id, idx));
-}
-
 function reindexEntries(db: DatabaseSync, columnId: string): void {
   const entries = db
     .prepare(
@@ -288,108 +220,6 @@ function reindexEntries(db: DatabaseSync, columnId: string): void {
     .all(columnId) as Array<{ id: string }>;
   const update = db.prepare(`UPDATE entries SET position = ? WHERE id = ? AND position != ?`);
   entries.forEach((e, idx) => update.run(idx, e.id, idx));
-}
-
-const MAX_BREADCRUMB_DEPTH = 1000;
-
-export function isDescendantOrSelf(
-  db: DatabaseSync,
-  targetBoardId: string,
-  entryId: string,
-): boolean {
-  // Use UNION (deduplicating visited rows) with no depth cap so arbitrarily deep
-  // trees are checked completely while cycles still terminate safely.
-  const row = db
-    .prepare(
-      `WITH RECURSIVE ancestors(id, column_id) AS (
-         SELECT id, column_id FROM entries WHERE id = ?
-         UNION
-         SELECT e.id, e.column_id
-         FROM ancestors a
-         JOIN columns c ON c.id = a.column_id
-         JOIN entries e ON e.id = c.board_id
-       )
-       SELECT 1 AS hit FROM ancestors WHERE id = ? LIMIT 1`,
-    )
-    .get(targetBoardId, entryId) as { hit: number } | undefined;
-  return Boolean(row);
-}
-
-/** Lists the boards around a board (database ID), starting at the highest one the user can see. */
-export function getBreadcrumbs(db: DatabaseSync, actor: Actor, boardId: string): BreadcrumbItem[] {
-  return readPath(db, boardId, entryPointIds(db, actor), (id) => toApiId(actor, id));
-}
-
-/** Lists the boards around a board, starting at the highest one of `entryPoints`. */
-export function readPath(
-  db: DatabaseSync,
-  boardId: string,
-  entryPoints: ReadonlySet<string>,
-  toId: (id: string) => string = (id) => id,
-): BreadcrumbItem[] {
-  const rows = db
-    .prepare(
-      `WITH RECURSIVE ancestors(id, type, column_id, title, col_id, col_title, col_board_id, col_board_type, depth) AS (
-         SELECT
-           e.id, e.type, e.column_id, e.title,
-           c.id, c.title, c.board_id, cb.type,
-           0
-         FROM entries e
-         LEFT JOIN columns c ON c.id = e.column_id
-         LEFT JOIN entries cb ON cb.id = c.board_id
-         WHERE e.id = ?
-         UNION ALL
-         SELECT
-           parent.id, parent.type, parent.column_id, parent.title,
-           pc.id, pc.title, pc.board_id, pcb.type,
-           a.depth + 1
-         FROM ancestors a
-         JOIN entries parent ON parent.id = a.col_board_id
-         LEFT JOIN columns pc ON pc.id = parent.column_id
-         LEFT JOIN entries pcb ON pcb.id = pc.board_id
-         WHERE a.depth < ${MAX_BREADCRUMB_DEPTH}
-       )
-       SELECT id, type, title, col_id, col_title, col_board_id, col_board_type
-       FROM ancestors
-       ORDER BY depth DESC`,
-    )
-    .all(boardId) as Array<{
-    id: string;
-    type: 'board' | 'collection';
-    title: string;
-    col_id: string | null;
-    col_title: string | null;
-    col_board_id: string | null;
-    col_board_type: 'board' | 'collection' | null;
-  }>;
-
-  const start = rows.findIndex((r) => entryPoints.has(r.id));
-  if (start === -1) return [];
-
-  const items: BreadcrumbItem[] = [];
-  for (const [index, r] of rows.slice(start).entries()) {
-    // Only show column breadcrumb when its owner is a board (collections hide their internal column)
-    if (
-      index > 0 &&
-      r.col_id &&
-      r.col_title &&
-      r.col_board_id &&
-      r.col_board_type !== 'collection'
-    ) {
-      items.push({
-        id: r.col_id,
-        title: r.col_title,
-        kind: 'column',
-        boardId: toId(r.col_board_id),
-      });
-    }
-    items.push({
-      id: toId(r.id),
-      title: r.title,
-      kind: r.type === 'collection' ? 'collection' : 'board',
-    });
-  }
-  return items;
 }
 
 export function getBoardDetail(
@@ -578,165 +408,6 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
   for (const node of shared) setAccess(node, null, getPerson(db, ownerIdOf(db, node.id)!));
   shared.sort((a, b) => a.title.localeCompare(b.title));
   return [home, ...shared];
-}
-
-export function createColumn(
-  db: DatabaseSync,
-  actor: Actor,
-  apiBoardId: string,
-  title: string,
-): ColumnWithEntries {
-  return withTransaction(db, () => {
-    const boardId = requireEntry(db, actor, apiBoardId, 'editor', m.board_not_found());
-    const board = db
-      .prepare(`SELECT id, type FROM entries WHERE id = ? AND type IN ('board', 'collection')`)
-      .get(boardId) as { id: string; type: 'board' | 'collection' } | undefined;
-    if (!board) {
-      throw new DomainError(404, m.board_not_found());
-    }
-    if (board.type === 'collection') {
-      throw new DomainError(400, m.collections_do_not_have_columns());
-    }
-
-    const maxPos = db
-      .prepare('SELECT COALESCE(MAX(position), -1) AS max_pos FROM columns WHERE board_id = ?')
-      .get(boardId) as { max_pos: number };
-
-    const id = crypto.randomUUID();
-    const pos = Number(maxPos.max_pos) + 1;
-    db.prepare(`INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`).run(
-      id,
-      boardId,
-      title.trim(),
-      pos,
-    );
-    logActivity(db, actor, boardId, 'created', { id, type: 'column', title: title.trim() });
-    notifyEntry(db, boardId);
-
-    return readColumn(db, actor, id);
-  });
-}
-
-export function updateColumn(
-  db: DatabaseSync,
-  actor: Actor,
-  columnId: string,
-  input: { title?: string; position?: number; isFavorite?: boolean },
-): ColumnWithEntries {
-  return withTransaction(db, () => {
-    // Favorites are personal, so everyone who sees the column can set them.
-    const changesColumn = input.title !== undefined || input.position !== undefined;
-    const boardId = requireColumn(db, actor, columnId, changesColumn ? 'editor' : 'viewer');
-
-    const { title: oldTitle } = db
-      .prepare('SELECT title FROM columns WHERE id = ?')
-      .get(columnId) as { title: string };
-
-    if (input.title !== undefined) {
-      db.prepare(`UPDATE columns SET title = ?, updated_at = datetime('now') WHERE id = ?`).run(
-        input.title.trim(),
-        columnId,
-      );
-    }
-
-    if (input.isFavorite !== undefined) {
-      db.prepare(
-        input.isFavorite
-          ? 'INSERT OR IGNORE INTO favorite_columns (user_id, column_id) VALUES (?, ?)'
-          : 'DELETE FROM favorite_columns WHERE user_id = ? AND column_id = ?',
-      ).run(actor.id, columnId);
-    }
-
-    if (input.position !== undefined) {
-      const siblings = db
-        .prepare('SELECT id FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC')
-        .all(boardId) as Array<{ id: string }>;
-      const filtered = siblings.filter((s) => s.id !== columnId);
-      const targetIndex = Math.max(0, Math.min(input.position, filtered.length));
-      filtered.splice(targetIndex, 0, { id: columnId });
-
-      const updatePos = db.prepare(
-        `UPDATE columns SET position = ? WHERE id = ? AND position != ?`,
-      );
-      filtered.forEach((s, idx) => updatePos.run(idx, s.id, idx));
-    }
-
-    if (changesColumn) notifyEntry(db, boardId);
-    else notifyUser(actor.id, [boardId]);
-    const column = readColumn(db, actor, columnId);
-    if (column.title !== oldTitle) {
-      const subject = { id: columnId, type: 'column', title: column.title } as const;
-      logActivity(db, actor, boardId, 'renamed', subject, { from: oldTitle });
-    }
-    return column;
-  });
-}
-
-export function getColumnCascadeStats(
-  db: DatabaseSync,
-  actor: Actor,
-  columnId: string,
-): CascadeStats {
-  requireColumn(db, actor, columnId, 'viewer');
-
-  const row = db
-    .prepare(
-      `WITH RECURSIVE descendants(id, type) AS (
-         SELECT id, type FROM entries WHERE column_id = ?
-         UNION
-         SELECT e.id, e.type
-         FROM descendants d
-         JOIN columns c ON c.board_id = d.id
-         JOIN entries e ON e.column_id = c.id
-       )
-       SELECT
-         COALESCE(SUM(CASE WHEN type IN ('card', 'link') THEN 1 ELSE 0 END), 0) AS cards,
-         COALESCE(SUM(CASE WHEN type IN ('board', 'collection') THEN 1 ELSE 0 END), 0) AS boards
-       FROM descendants`,
-    )
-    .get(columnId) as { cards: number; boards: number };
-
-  return { cards: Number(row.cards), boards: Number(row.boards) };
-}
-
-/** Moves a column and everything in it to the trash. Returns the trash item ID. */
-export function deleteColumn(db: DatabaseSync, actor: Actor, columnId: string): string {
-  return withTransaction(db, () => {
-    requireColumn(db, actor, columnId, 'editor');
-    const col = db
-      .prepare(
-        `SELECT c.title, c.position, c.board_id, b.type AS board_type
-         FROM columns c
-         JOIN entries b ON b.id = c.board_id
-         WHERE c.id = ?`,
-      )
-      .get(columnId) as {
-      title: string;
-      position: number;
-      board_id: string;
-      board_type: EntryType;
-    };
-    if (col.board_type === 'collection') {
-      throw new DomainError(400, m.cannot_delete_a_collection_column());
-    }
-    const owner = ownerOf(db, col.board_id)!;
-    const trashId = moveToTrash(db, owner.id, actor.id, {
-      kind: 'column',
-      id: columnId,
-      type: 'column',
-      title: col.title,
-      location: locationOf(db, owner, col.board_id, null),
-      boardId: col.board_id,
-      columnId: null,
-      position: col.position,
-    });
-    const subject = { id: columnId, type: 'column', title: col.title } as const;
-    logActivity(db, actor, col.board_id, 'deleted', subject);
-    notifyEntry(db, col.board_id, { inside: true });
-    db.prepare('DELETE FROM columns WHERE id = ?').run(columnId);
-    reindexColumns(db, col.board_id);
-    return trashId;
-  });
 }
 
 export function createEntry(
@@ -1288,75 +959,6 @@ export function convertContainer(
   });
 }
 
-/** Makes addresses comparable that lead to the same page. */
-export function normalizeUrlForLookup(rawUrl: string): string {
-  const stripped = stripQueryParams(rawUrl);
-  try {
-    const u = new URL(stripped);
-    u.hash = '';
-    if (u.pathname.length > 1) {
-      u.pathname = u.pathname.replace(/\/+$/, '');
-    }
-    return u.toString();
-  } catch {
-    return stripped;
-  }
-}
-
-export function findLinksByUrl(
-  db: DatabaseSync,
-  actor: Actor,
-  rawUrl: string,
-): DuplicateLinkMatch[] {
-  const targetNorm = normalizeUrlForLookup(rawUrl);
-  const rows = db
-    .prepare(
-      `${VISIBLE_BOARDS}
-       SELECT e.id, e.title, e.url, c.board_id, c.title AS col_title
-       FROM entries e
-       JOIN columns c ON c.id = e.column_id
-       WHERE c.board_id IN (SELECT id FROM visible_boards)
-         AND e.type = 'link' AND e.url IS NOT NULL`,
-    )
-    .all(...visibleBoardsParams(actor)) as Array<{
-    id: string;
-    title: string;
-    url: string;
-    board_id: string;
-    col_title: string;
-  }>;
-
-  const matches: DuplicateLinkMatch[] = [];
-  for (const r of rows) {
-    if (r.url === rawUrl || normalizeUrlForLookup(r.url) === targetNorm) {
-      matches.push({
-        id: r.id,
-        title: r.title,
-        url: r.url,
-        boardId: toApiId(actor, r.board_id),
-        location: locationOf(db, actor, r.board_id, r.col_title),
-      });
-    }
-  }
-  return matches;
-}
-
-/** True if the entry or any board or collection around it is archived. */
-export function isArchived(db: DatabaseSync, entryId: string): boolean {
-  const row = db
-    .prepare(
-      `WITH RECURSIVE chain(id, archived_at, column_id) AS (
-         SELECT id, archived_at, column_id FROM entries WHERE id = ?
-         UNION
-         SELECT p.id, p.archived_at, p.column_id
-         FROM chain JOIN columns c ON c.id = chain.column_id JOIN entries p ON p.id = c.board_id
-       )
-       SELECT 1 AS hit FROM chain WHERE archived_at IS NOT NULL LIMIT 1`,
-    )
-    .get(entryId);
-  return row !== undefined;
-}
-
 export function listArchivedEntries(
   db: DatabaseSync,
   actor: Actor,
@@ -1372,88 +974,6 @@ export function listArchivedEntries(
     )
     .all(boardId) as Array<{ id: string; type: EntryType; title: string; archived_at: string }>;
   return rows.map((r) => ({ id: r.id, type: r.type, title: r.title, archivedAt: r.archived_at }));
-}
-
-export function listFavorites(db: DatabaseSync, actor: Actor): FavoriteItem[] {
-  const entryRows = db
-    .prepare(
-      `${VISIBLE_BOARDS}
-       SELECT e.id, e.type, e.title, e.url, c.board_id AS parent_board_id, c.title AS parent_col_title
-       FROM favorite_entries f
-       JOIN entries e ON e.id = f.entry_id
-       LEFT JOIN columns c ON c.id = e.column_id
-       WHERE f.user_id = ? AND ${VISIBLE_ENTRY}
-       ORDER BY e.title COLLATE NOCASE ASC`,
-    )
-    .all(...visibleBoardsParams(actor), actor.id) as Array<{
-    id: string;
-    type: EntryType;
-    title: string;
-    url: string | null;
-    parent_board_id: string | null;
-    parent_col_title: string | null;
-  }>;
-
-  const colRows = db
-    .prepare(
-      `${VISIBLE_BOARDS}
-       SELECT c.id, c.title, c.board_id
-       FROM favorite_columns f
-       JOIN columns c ON c.id = f.column_id
-       JOIN entries b ON b.id = c.board_id
-       WHERE f.user_id = ? AND b.type = 'board' AND b.id IN (SELECT id FROM visible_boards)
-       ORDER BY c.title COLLATE NOCASE ASC`,
-    )
-    .all(...visibleBoardsParams(actor), actor.id) as Array<{
-    id: string;
-    title: string;
-    board_id: string;
-  }>;
-
-  const items: FavoriteItem[] = [];
-
-  for (const r of entryRows) {
-    if (isArchived(db, r.id)) continue;
-    if (isContainerType(r.type)) {
-      items.push({
-        kind: r.type,
-        id: toApiId(actor, r.id),
-        title: r.title,
-        boardId: toApiId(actor, r.id),
-        location: locationOf(db, actor, r.id, null),
-      });
-    } else if (r.parent_board_id) {
-      items.push({
-        kind: r.type,
-        id: r.id,
-        title: r.title,
-        boardId: toApiId(actor, r.parent_board_id),
-        url: r.url,
-        location: locationOf(db, actor, r.parent_board_id, r.parent_col_title),
-      });
-    }
-  }
-
-  for (const c of colRows) {
-    if (isArchived(db, c.board_id)) continue;
-    items.push({
-      kind: 'column',
-      id: c.id,
-      title: c.title,
-      boardId: toApiId(actor, c.board_id),
-      location: locationOf(db, actor, c.board_id, c.title),
-    });
-  }
-
-  const order: Record<FavoriteItem['kind'], number> = {
-    board: 0,
-    collection: 1,
-    column: 2,
-    card: 3,
-    link: 4,
-  };
-  items.sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title));
-  return items;
 }
 
 /** Moves an entry and everything nested in it to the trash. Returns the trash item ID. */

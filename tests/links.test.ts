@@ -6,12 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { migrateAndSeed } from '../src/lib/server/db.js';
 import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
 import { actorOf, openTestDb } from './helpers.js';
-import {
-  createEntry,
-  findLinksByUrl,
-  getBoardDetail,
-  listFavorites,
-} from '../src/lib/server/boards.js';
+import { createEntry, getBoardDetail } from '../src/lib/server/boards.js';
+import { listFavorites } from '../src/lib/server/favorites.js';
+import { findLinksByUrl } from '../src/lib/server/link-lookup.js';
 import { getPublicSettings, updateSettings } from '../src/lib/server/settings.js';
 import {
   extractYouTubeEmbedUrl,
