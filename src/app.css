@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/ibm-plex-sans/standard.css';
+@import '@fontsource-variable/ibm-plex-sans/standard-italic.css';
 
 :root {
   color-scheme: light dark;
@@ -226,6 +228,7 @@ body {
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-family:
+    'IBM Plex Sans Variable',
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -233,6 +236,8 @@ body {
     'Segoe UI',
     Roboto,
     sans-serif;
+  /* Slightly narrow, so that more of a title fits on a card. Long texts have the normal width. */
+  font-stretch: 90%;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -337,6 +342,7 @@ button:hover > .label-chip.border {
 
 /* Markdown rendered content & theme-adaptive Highlight.js palette */
 .md-prose {
+  font-stretch: 100%;
   @apply text-sm leading-relaxed;
   color: var(--text-primary);
   word-break: break-word;

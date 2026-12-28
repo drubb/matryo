@@ -69,4 +69,4 @@ docker run -d \
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). The font IBM Plex Sans has its own license, the [SIL Open Font License](static/licenses/ibm-plex-sans.txt).

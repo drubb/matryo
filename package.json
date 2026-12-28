@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@fontsource-variable/ibm-plex-sans": "^6.0.1",
     "@inlang/paraglide-js": "^3.5.1",
     "@inlang/paraglide-js-svelte": "^1.0.6",
     "@inlang/plugin-message-format": "^4.6.4",
