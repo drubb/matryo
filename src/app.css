@@ -103,32 +103,6 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) {
-    --bg-app: var(--bg-app-dark);
-    --bg-sidebar: var(--bg-sidebar-dark);
-    --bg-surface: var(--bg-surface-dark);
-    --bg-column: var(--bg-column-dark);
-    --bg-card: var(--bg-card-dark);
-    --bg-card-hover: var(--bg-card-hover-dark);
-    --bg-board-tile: var(--bg-board-tile-dark);
-    --bg-muted: var(--bg-muted-dark);
-    --border: var(--border-dark);
-    --border-strong: var(--border-strong-dark);
-    --border-board: var(--border-board-dark);
-    --text-primary: var(--text-primary-dark);
-    --text-secondary: var(--text-secondary-dark);
-    --text-muted: var(--text-muted-dark);
-    --accent: var(--accent-dark);
-    --accent-hover: var(--accent-hover-dark);
-    --accent-soft: var(--accent-soft-dark);
-    --accent-text: var(--accent-text-dark);
-    --danger: var(--danger-dark);
-    --danger-text: var(--danger-text-dark);
-    --danger-soft: var(--danger-soft-dark);
-  }
-}
-
 html {
   font-size: 125%;
 }

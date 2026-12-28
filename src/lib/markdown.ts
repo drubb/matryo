@@ -140,7 +140,9 @@ const markedInstance = new Marked({
       const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
       const isExternal = /^https?:\/\//i.test(safeHref);
       const externalAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
-      const srHint = isExternal ? '<span class="sr-only"> (opens in new tab)</span>' : '';
+      const srHint = isExternal
+        ? `<span class="sr-only"> ${escapeHtml(m.opens_in_new_tab_in_brackets())}</span>`
+        : '';
       return `<a href="${escapeHtml(safeHref)}"${titleAttr}${externalAttrs}>${text}${srHint}</a>`;
     },
   },

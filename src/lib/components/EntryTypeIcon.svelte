@@ -13,7 +13,7 @@
     card: { icon: FileText, label: m.card() },
   };
 
-  let { icon: Icon, label } = $derived(isHome ? { icon: Home, label: 'Home' } : ICONS[type]);
+  let { icon: Icon, label } = $derived(isHome ? { icon: Home, label: m.home() } : ICONS[type]);
 </script>
 
 <span class="inline-flex shrink-0" title={label}>
