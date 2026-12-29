@@ -222,12 +222,15 @@ describe('import from Trello', () => {
   });
 
   it('copes with an empty board and strange values', () => {
-    const file = { lists: [], cards: [{ id: 1, name: null, due: 'never', idLabels: 'x' }] };
+    const strange = { id: 1, name: null, due: 'never', idLabels: 'x' };
+    const file = { lists: [], cards: [strange, null, { id: 'c', name: 'Good', idList: 'gone' }] };
     const { boardId } = load(JSON.stringify(file));
     expect(getBoardDetail(db, me, boardId)).toMatchObject({
       board: { title: 'Trello board' },
       columns: [{ title: 'Cards', entries: [{ title: 'Untitled', dueDate: null }] }],
     });
+    // Its list is missing, so it is in the archive
+    expect(listArchivedEntries(db, me, boardId)).toMatchObject([{ title: 'Good' }]);
   });
 });
 
@@ -323,8 +326,17 @@ it('explains files it cannot use', () => {
   expect(() => parseImportFile('{"username": "ann", "boards": [{"name": "Garden"}]}')).toThrow(
     'export of your Trello account',
   );
+  const otherApp = { title: 'Other', lists: [{ title: 'A' }], cards: [{ title: 'One' }, null] };
+  expect(() => parseImportFile(JSON.stringify(otherApp))).toThrow(
+    'not an export of a Trello board',
+  );
+  expect(parseImportFile('{"name": "Empty", "lists": [], "cards": []}').payload.board.title).toBe(
+    'Empty',
+  );
   expect(() => parseImportFile('null')).toThrow('not an export of a Trello board');
-  expect(() => parseImportFile('{"version":1,"entries":[],"columns":[]}')).toThrow('Import JSON');
+  expect(() => parseImportFile('{"version":1,"entries":[],"columns":[]}')).toThrow(
+    'Import ZIP or JSON',
+  );
   expect(() => parseImportFile('<!DOCTYPE NETSCAPE-Bookmark-file-1><DL></DL>')).toThrow(
     'no bookmarks',
   );

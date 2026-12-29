@@ -144,6 +144,11 @@ export function parseTrelloBoard(
   if (!isRecord(json) || !Array.isArray(json.lists) || !Array.isArray(json.cards)) {
     throw new Error(m.this_json_file_is_not_from_trello());
   }
+  // Other apps have lists and cards, too, but would become a board full of untitled cards
+  const isCard = (c: Json) => typeof c.name === 'string' && typeof c.idList === 'string';
+  if (json.cards.length > 0 && !records(json.cards).some(isCard)) {
+    throw new Error(m.this_json_file_is_not_from_trello());
+  }
   const lists = records(json.lists).toSorted(byPosition);
   const open = lists.filter((l) => !l.closed);
   const columns = (open.length > 0 ? open : lists.slice(0, 1)).map((l) => ({

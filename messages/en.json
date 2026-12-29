@@ -1178,7 +1178,7 @@
   ],
   "attachments": "Attachments",
   "this_is_neither_trello_nor_bookmarks": "This is neither a Trello board nor a bookmarks file.",
-  "this_is_an_export_from_matryo": "This is an export from Matryo. Use “Import JSON” for it.",
+  "this_is_an_export_from_matryo": "This is an export from Matryo. Use “Import ZIP or JSON” for it.",
   "this_json_file_is_not_from_trello": "This JSON file is not an export of a Trello board.",
   "this_file_contains_no_bookmarks": "This file contains no bookmarks for web pages.",
   "convert_title_into_a_collection": [
