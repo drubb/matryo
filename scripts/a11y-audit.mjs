@@ -636,6 +636,31 @@ async function main() {
             document.querySelector('main')?.textContent.includes('1 link'),
           );
           await audit('import from other apps');
+          await page.type(
+            'input[aria-label="API key for Trello"]',
+            '0123456789abcdef0123456789abcdef',
+          );
+          await page.click('form:has(input[aria-label="API key for Trello"]) button');
+          await page.waitForFunction(() =>
+            [...document.querySelectorAll('main button')].some(
+              (b) => b.textContent.trim() === 'Import directly from Trello',
+            ),
+          );
+          await page.evaluate(() =>
+            [...document.querySelectorAll('main button')]
+              .find((b) => b.textContent.trim() === 'Import directly from Trello')
+              .click(),
+          );
+          await page.waitForSelector('main form input[type="password"]');
+          await audit('import from Trello');
+          // The other theme starts without a key again
+          await page.evaluate(() =>
+            fetch('/api/admin/trello-key', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{"key":null}',
+            }),
+          );
         } else if (section === 'users') {
           await page.waitForSelector('button[aria-label="Delete guest"]');
           await page.click('button[aria-label="Delete guest"]');

@@ -83,6 +83,11 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'GET /api/export': { scope: 'own', tokens: READERS },
   'POST /api/import': { scope: 'own' },
   'POST /api/import/content': { scope: 'own' },
+  // Not reachable without a valid token, so no test contacts Trello
+  'POST /api/import/trello/boards': { scope: 'own' },
+  'POST /api/import/trello/board': { scope: 'own' },
+  'POST /api/import/trello/page': { scope: 'own' },
+  'POST /api/import/trello/file': { scope: 'own' },
   'GET /api/search': { scope: 'own', tokens: READERS },
   'GET /api/search/labels': { scope: 'own', tokens: READERS },
   // Every tool has a test of its own in `mcp.test.ts`
@@ -241,6 +246,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/admin/users/[id]/reset-link': { scope: 'admin' },
   'POST /api/admin/invites': { scope: 'admin', body: {} },
   'DELETE /api/admin/invites/[id]': { scope: 'admin' },
+  'PUT /api/admin/trello-key': { scope: 'admin', body: { key: null } },
 };
 
 const PNG = Buffer.from(

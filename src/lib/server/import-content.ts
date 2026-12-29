@@ -48,6 +48,7 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
     const labelIds = new Map(listLabels(db, actor).map((l) => [l.name.toLowerCase(), l.id]));
     let entries = 0;
     let skippedLinks = 0;
+    const refs = new Map<string, string>();
 
     const insertEntry = db.prepare(
       `INSERT INTO entries (id, column_id, type, title, description, position, url, embed_url,
@@ -107,6 +108,7 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
         Number(item.archived ?? false),
       );
       entries++;
+      if (item.ref) refs.set(item.ref, id);
       for (const { name, color } of item.labels ?? []) {
         const key = name.toLowerCase();
         let labelId = labelIds.get(key);
@@ -154,6 +156,6 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
       throw new DomainError(409, m.you_have_saved_all_of_these_links());
     }
     notifyEntry(db, boardId);
-    return { boardId, entries, skippedLinks };
+    return { boardId, entries, skippedLinks, refs: Object.fromEntries(refs) };
   });
 }

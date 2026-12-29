@@ -1,7 +1,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { toIsoDate } from './due-date.js';
 import type { LabelColor } from './label-colors.js';
-import type { ImportEntryPayload, ImportPayload } from './types.js';
+import type { ImportEntryPayload, ImportPayload, TrelloBoardAnswer } from './types.js';
 import { hostnameOf, safeHttpUrl } from './url.js';
 
 /** The limits of the server for single entries. What is longer is spread over other fields. */
@@ -18,6 +18,21 @@ export interface ParsedImport {
   payload: Omit<ImportPayload, 'skipExistingLinks'>;
   /** Things the file contains that have no place in Matryo, in words. */
   leftOut: string[];
+  /** Uploaded files that are still at Trello. Only boards that were read with a token have them. */
+  files: TrelloFile[];
+}
+
+export interface TrelloFile {
+  /** The `ref` of the entry the file belongs to. */
+  ref: string;
+  entryTitle: string;
+  cardId: string;
+  attachmentId: string;
+  name: string;
+  /** The link in the text of the entry, which goes away once the file is stored. */
+  url: string;
+  /** Why Matryo cannot store the file, so that the link stays. */
+  problem: string | null;
 }
 
 /** Reads a file from another app. Throws an error with a message for the user. */
@@ -105,7 +120,23 @@ function localDay(value: unknown): string | null {
 /** Characters that would end the text of a Markdown link. */
 const escapeLinkText = (value: string) => value.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ');
 
-function parseTrelloBoard(json: unknown): ParsedImport {
+/** Trello lets people change the name, which can lose the part that says what kind of file it is. */
+function trelloFileName(attachment: Json): string {
+  const name = text(attachment.name).trim();
+  const original = text(attachment.fileName).trim();
+  if (!name) return original || 'file';
+  const extension = /\.[a-z0-9]{1,10}$/i.exec(original)?.[0] ?? '';
+  return name.toLowerCase().endsWith(extension.toLowerCase()) ? name : name + extension;
+}
+
+/**
+ * Reads the JSON export of a board, or what the server read from Trello in the same format.
+ * `limits` are for the second one, whose files Matryo can store.
+ */
+export function parseTrelloBoard(
+  json: unknown,
+  limits?: Pick<TrelloBoardAnswer, 'maxFileBytes' | 'maxFiles'>,
+): ParsedImport {
   if (!isRecord(json) || !Array.isArray(json.lists) || !Array.isArray(json.cards)) {
     throw new Error(m.this_json_file_is_not_from_trello());
   }
@@ -140,15 +171,19 @@ function parseTrelloBoard(json: unknown): ParsedImport {
   );
 
   let uploads = 0;
+  const files: TrelloFile[] = [];
   for (const card of records(json.cards).toSorted(byPosition)) {
     const id = text(card.id);
     const column = columnOf.get(text(card.idList));
+    const uploaded: Array<{ attachment: Json; url: string; line: string }> = [];
     const attachments = records(card.attachments).flatMap((a) => {
       const url = safeHttpUrl(a.url);
       if (!url) return [];
-      if (a.isUpload) uploads++;
-      return [`- [${escapeLinkText(text(a.name).trim() || url)}](<${url}>)`];
+      const line = `- [${escapeLinkText(text(a.name).trim() || url)}](<${url}>)`;
+      if (a.isUpload) uploaded.push({ attachment: a, url, line });
+      return [line];
     });
+    uploads += uploaded.length;
     const due = localDay(card.due);
     const blocks = [
       text(card.desc),
@@ -174,7 +209,33 @@ function parseTrelloBoard(json: unknown): ParsedImport {
       m.untitled(),
       blocks,
     );
+    if (limits) {
+      let stored = 0;
+      for (const { attachment, url, line } of uploaded) {
+        const problem =
+          limits.maxFileBytes === 0
+            ? m.attaching_files_is_turned_off()
+            : Number(attachment.bytes) > limits.maxFileBytes
+              ? m.files_can_have_up_to_size({ size: Math.floor(limits.maxFileBytes / 1024 / 1024) })
+              : !texts.description?.includes(line)
+                ? m.the_text_of_this_card_is_too_long()
+                : stored >= limits.maxFiles
+                  ? m.an_entry_can_have_up_to_files({ max: limits.maxFiles })
+                  : null;
+        if (!problem) stored++;
+        files.push({
+          ref: id,
+          entryTitle: texts.title,
+          cardId: id,
+          attachmentId: text(attachment.id),
+          name: trelloFileName(attachment),
+          url,
+          problem,
+        });
+      }
+    }
     (column ?? columns[0]).entries.push({
+      ...(files.at(-1)?.ref === id ? { ref: id } : {}),
       type: url ? 'link' : 'card',
       ...texts,
       ...(url ? { url } : {}),
@@ -216,6 +277,7 @@ function parseTrelloBoard(json: unknown): ParsedImport {
     m.trello_board(),
     isShort ? [about] : [],
   );
+  const linked = limits ? files.filter((f) => f.problem).length : uploads;
   return {
     source: 'trello',
     payload: {
@@ -226,7 +288,8 @@ function parseTrelloBoard(json: unknown): ParsedImport {
         columns: columns.map(({ title, entries }) => ({ title, entries })),
       },
     },
-    leftOut: uploads > 0 ? [m.count_uploads_became_links({ count: uploads })] : [],
+    leftOut: linked > 0 ? [m.count_uploads_became_links({ count: linked })] : [],
+    files,
   };
 }
 
@@ -329,6 +392,7 @@ function parseBookmarks(html: string): ParsedImport {
     payload: { board: { type: 'collection', title, description, entries: root.entries } },
     leftOut:
       otherAddresses > 0 ? [m.count_bookmarks_without_web_address({ count: otherAddresses })] : [],
+    files: [],
   };
 }
 

@@ -5,6 +5,7 @@
   import { Download, Upload } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import ContentImport from '#lib/components/ContentImport.svelte';
+  import TrelloKeySettings from '#lib/components/TrelloKeySettings.svelte';
   import { formatFileSize } from '#lib/file-size.js';
 
   let { data } = $props();
@@ -218,5 +219,8 @@
     </p>
   {/if}
 
-  <ContentImport onImported={() => invalidateAll()} />
+  <ContentImport trelloApiKey={data.trelloApiKey} onImported={() => invalidateAll()} />
+  {#if data.user.role === 'admin'}
+    <TrelloKeySettings apiKey={data.trelloApiKey} />
+  {/if}
 </section>

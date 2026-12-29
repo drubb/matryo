@@ -541,4 +541,25 @@ export interface ImportResult {
   boardId: string;
   entries: number;
   skippedLinks: number;
+  /** IDs of the new entries that had a `ref`. */
+  refs: Record<string, string>;
+}
+
+export interface TrelloBoardSummary {
+  id: string;
+  name: string;
+}
+
+export interface TrelloBoardAnswer {
+  /** In the format of the JSON export of Trello, but without cards and comments. */
+  board: Record<string, unknown>;
+  /** What Matryo can store. With 0 bytes, attaching files is turned off. */
+  maxFileBytes: number;
+  maxFiles: number;
+}
+
+export interface TrelloPage {
+  items: Array<Record<string, unknown>>;
+  /** Where the next page starts, or null after the last one. */
+  next: string | null;
 }

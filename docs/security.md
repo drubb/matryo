@@ -123,6 +123,14 @@ If the service worker is not active, or if you use the address with `?url=` your
 
 Matryo asks search engines not to list any of its pages, including the sign-in page and invite and reset links (`X-Robots-Tag: noindex, nofollow`). This does not hide a public instance from people or scanners that look for it. If it does not need to be public, put it behind a VPN or access control in your reverse proxy. Do not block crawlers with a `robots.txt`, because they would then never see the header.
 
+## Import from Trello
+
+The [direct import](apps-and-import.md#from-trello-or-your-browser) needs a token, which Trello creates for you. It can read all boards of your Trello account until it expires after one day, but cannot change anything. To end it earlier, remove the application in the settings of your Trello account.
+
+- The token stays in the memory of the page until you leave or reload it, so that you can import several boards. Matryo sends it to your server with each request, never as part of an address, and the server passes it on to `api.trello.com` only. It is neither stored nor written to the log.
+- Trello sees the IP address of your server, which boards and files it reads, and when. Without the direct import, Matryo never contacts Trello.
+- Matryo also sends an API key, which tells Trello which installation a request comes from. An admin of your server [creates it at Trello](administration.md#direct-import-from-trello). It is not a secret, and gives access to nothing without a token.
+
 ## Push messages
 
 Push messages only reach a phone or computer through the service of the browser's vendor, for example Google for Chrome, Mozilla for Firefox, Microsoft for Edge, and Apple for Safari. Matryo contacts these services only for devices on which somebody has turned messages on.

@@ -2923,6 +2923,141 @@ async function runUploadAndBrowserTests() {
       await collectCsp();
     });
 
+    await test('a Trello board is imported with a token, and its files follow', async () => {
+      const id = (n) => String(n).padStart(24, '0');
+      const file = (n, name) => ({
+        id: id(n),
+        name,
+        fileName: name,
+        url: `https://trello.com/1/cards/${id(2)}/attachments/${id(n)}/download/${name}`,
+        bytes: 5,
+        isUpload: true,
+      });
+      const answers = {
+        boards: {
+          boards: [
+            { id: id(1), name: 'Smoke Trello' },
+            { id: id(6), name: 'Second board' },
+          ],
+        },
+        board: {
+          maxFileBytes: 1024,
+          maxFiles: 100,
+          board: {
+            name: 'Smoke Trello',
+            lists: [{ id: id(3), name: 'To do', pos: 1 }],
+          },
+        },
+      };
+      const pages = {
+        cards: [
+          {
+            id: id(2),
+            name: 'With files',
+            idList: id(3),
+            pos: 1,
+            attachments: [file(4, 'good.txt'), file(5, 'bad.txt')],
+          },
+        ],
+        comments: [],
+      };
+      const sent = [];
+      let expired = false;
+      const answerTrello = (request) => {
+        const name = /\/api\/import\/trello\/(\w+)$/.exec(request.url())?.[1];
+        if (!name) return void request.continue();
+        const body = JSON.parse(request.postData());
+        sent.push({ name, body });
+        const fails = name === 'file' && body.name === 'bad.txt';
+        const found =
+          name === 'page'
+            ? { items: pages[body.kind], next: null }
+            : (answers[name] ?? { stored: true });
+        void request.respond({
+          status: expired ? 403 : fails ? 404 : 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            expired ? { error: 'Expired' } : fails ? { error: 'Not there' } : found,
+          ),
+        });
+      };
+      const shows = (text) =>
+        page.waitForFunction(
+          (text) => document.querySelector('main').textContent.replace(/\s+/g, ' ').includes(text),
+          {},
+          text,
+        );
+      // An admin has to add a key first
+      await openSettings('backup');
+      const hasImport = () =>
+        page.$$eval('main button', (buttons) =>
+          buttons.some((b) => b.textContent.trim() === 'Import directly from Trello'),
+        );
+      assert.equal(await hasImport(), false);
+      const keyField = 'input[aria-label="API key for Trello"]';
+      await page.type(keyField, 'too-short');
+      await clickText('Save', 'main');
+      await shows('An API key of Trello has 32 characters');
+      await page.$eval(keyField, (input) => input.select());
+      await page.type(keyField, '0123456789abcdef0123456789abcdef');
+      await clickText('Save', 'main');
+      await shows('The API key was saved.');
+      await waitFor('the import from Trello appears', hasImport);
+
+      // The answers are made up, so that no test contacts Trello
+      await page.setRequestInterception(true);
+      page.on('request', answerTrello);
+      await clickText('Import directly from Trello', 'main');
+      const link = await page.$eval(
+        'main a[href^="https://trello.com/1/authorize"]',
+        (a) => a.href,
+      );
+      const params = Object.fromEntries(new URL(link).searchParams);
+      assert.equal(params.scope, 'read');
+      assert.equal(params.key, '0123456789abcdef0123456789abcdef');
+      assert.equal(params.expiration, '1day');
+      await page.type('main form input[type="password"]', 'smoke-token-0123456789');
+      await clickText('Show boards', 'main');
+      await page.waitForSelector('main form select');
+      await clickText('Continue', 'main');
+      await shows('Smoke Trello (1 column, 1 card)');
+      await shows('2 attached files are copied from Trello after the import.');
+      await clickText('Import', 'main');
+      await shows('Attached 1 file.');
+      await shows('1 file is still a link to Trello: bad.txt on With files: Not there');
+
+      // The next board does not need the token again, unless it has expired
+      await clickText('Import directly from Trello', 'main');
+      await page.waitForSelector('main form select');
+      assert.equal(await page.$eval('main form select', (s) => s.value), id(6));
+      assert.equal(sent.filter((s) => s.name === 'boards').length, 1);
+      expired = true;
+      await clickText('Continue', 'main');
+      await page.waitForSelector('main form input[type="password"]');
+      await shows('Expired');
+      assert.equal(await page.$eval('main form input[type="password"]', (i) => i.value), '');
+      await clickText('Cancel', 'main');
+      page.off('request', answerTrello);
+      await page.setRequestInterception(false);
+
+      const added = (await api('/api/boards/root')).columns[0].entries.at(-1);
+      const [card] = (await api(`/api/boards/${added.id}`)).columns[0].entries;
+      const files = sent.filter((s) => s.name === 'file').map((s) => s.body);
+      assert.deepEqual(
+        files.map((f) => [f.name, f.entryId, f.token]),
+        ['good.txt', 'bad.txt'].map((name) => [name, card.id, 'smoke-token-0123456789']),
+      );
+      const stored = await page.evaluate(() =>
+        JSON.stringify({ ...localStorage, ...sessionStorage }),
+      );
+      assert.ok(!stored.includes('smoke-token'));
+      await clickText('Remove key', 'main');
+      await shows('The API key was removed.');
+      await waitFor('the import from Trello is gone', async () => !(await hasImport()));
+      await api('/api/entries/bulk', 'POST', { action: 'delete', ids: [added.id] });
+      await collectCsp();
+    });
+
     await test('the app is in German for German browsers, or when it is chosen', async () => {
       const context = await browser.createBrowserContext();
       const german = await context.newPage();

@@ -363,6 +363,8 @@ export const updateEntrySchema = z
   );
 
 export const importEntrySchema = z.object({
+  /** Any name for the entry. The answer says which entry it became. */
+  ref: z.string().min(1).max(100).optional(),
   type: z.enum(['card', 'link', 'collection']),
   title: z.string().trim().min(1).max(200),
   description: z.string().max(50000).default(''),
@@ -410,6 +412,38 @@ export const importSchema = z.object({
   }),
   /** Leaves out links whose address is saved already on a board the user can see. */
   skipExistingLinks: z.boolean().default(false),
+});
+
+/** Only characters that are safe in a header. */
+const trelloTokenSchema = z
+  .string()
+  .trim()
+  .regex(/^[\w-]{20,200}$/, { error: () => m.trello_does_not_accept_this_token() });
+/** These become part of an address at Trello, so nothing else may get through. */
+const trelloIdSchema = z.string().regex(/^[0-9a-f]{24}$/);
+
+/** The secret next to it at Trello is longer, so it cannot be saved by mistake. */
+export const trelloKeySchema = z.object({
+  key: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-f]{32}$/i, { error: () => m.an_api_key_of_trello_has_32_characters() })
+    .nullable(),
+});
+export const trelloBoardsSchema = z.object({ token: trelloTokenSchema });
+export const trelloBoardSchema = z.object({ token: trelloTokenSchema, boardId: trelloIdSchema });
+export const trelloPageSchema = trelloBoardSchema.extend({
+  kind: z.enum(['cards', 'comments']),
+  before: trelloIdSchema.nullable(),
+});
+export const trelloFileSchema = z.object({
+  token: trelloTokenSchema,
+  entryId: z.string().min(1),
+  cardId: trelloIdSchema,
+  attachmentId: trelloIdSchema,
+  name: z.string().max(1000),
+  /** Finds the link in the text of the entry. The server never opens it. */
+  url: z.string().min(1).max(10_000),
 });
 
 export const MAX_BULK_ENTRIES = 500;

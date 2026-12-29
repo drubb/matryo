@@ -87,6 +87,18 @@ If your backups are in another folder of the host (`BACKUP_DIR`), add `-v /mnt/o
 
 Without Docker, stop Matryo, delete `matryo.db-wal` and `matryo.db-shm`, copy `matryo.db` and `uploads/` from the backup into the data folder, and start it again.
 
+## Direct import from Trello
+
+People can [import boards directly from Trello](apps-and-import.md#from-trello-or-your-browser), including attached files, once an admin has added an API key. One key is enough for everyone on the server. Without one, only the import of JSON files is offered.
+
+1. Open **Settings → Data & backup → API key for Trello** and follow the link to Trello.
+2. Create a Power-Up. It only registers your server at Trello, so you do not have to program or publish anything. People see its name when they allow access.
+3. Open its tab **Trello Auth**, generate an API key, and save it in Matryo. Do not use the secret next to it, which Matryo does not need.
+
+The key belongs to the Trello account that created it. If the Power-Up is deleted, the direct import stops working until you add a new key. Imported boards and files stay. The server has to reach `api.trello.com`.
+
+Files larger than `MATRYO_MAX_ATTACHMENT_MB` stay links to Trello. The default of 25 MB is enough for boards of free Trello accounts, whose files can have up to 10 MB. Paid plans allow 250 MB, so set it to `250` to import all of their files, and keep an eye on the free space. If a reverse proxy stops requests after a short time, the page can report a large file as failed although the server still attaches it.
+
 ## Upgrading
 
 The version you are running is shown in the settings, below the list of sections. The GitHub icon next to it opens the list of releases.

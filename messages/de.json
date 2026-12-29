@@ -287,7 +287,7 @@
   "import_failed": "Import fehlgeschlagen",
   "from_other_apps": "Aus anderen Apps",
   "add_a_trello_board_json_or_the": "Füge ein Trello-Board (JSON) oder die Lesezeichen deines Browsers (HTML) als neues Board oder neue Sammlung auf Home hinzu. Alles, was du hast, bleibt unverändert.",
-  "import_from_trello_or_bookmarks": "Trello oder Lesezeichen importieren",
+  "import_a_trello_or_bookmarks_file": "Trello- oder Lesezeichendatei importieren",
   "trello_or_bookmarks_file": "Datei von Trello oder mit Lesezeichen",
   "not_included": "Nicht enthalten",
   "left_out": "Ausgelassen",
@@ -1832,5 +1832,69 @@
         "plural=other": "{count} Gäste"
       }
     }
-  ]
+  ],
+  "import_directly_from_trello": "Direkt aus Trello importieren",
+  "trello_creates_a_token_that_can_read": "Trello erstellt ein Token, das einen Tag lang alle deine Boards lesen, aber nichts ändern kann. Erlaube dort den Zugriff und kopiere das Token dann in dieses Feld. Matryo vergisst es, wenn du diese Seite verlässt.",
+  "create_a_token_at_trello": "Token bei Trello erstellen",
+  "token_from_trello": "Token von Trello",
+  "show_boards": "Boards anzeigen",
+  "read_board": "Weiter",
+  "this_token_can_read_no_boards": "Dieses Token kann keine offenen Boards lesen",
+  "count_files_follow_after_the_import": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} angehängte Datei wird nach dem Import von Trello kopiert.",
+        "plural=other": "{count} angehängte Dateien werden nach dem Import von Trello kopiert."
+      }
+    }
+  ],
+  "attaching_files_progress": "Dateien werden von Trello kopiert: {handled} von {total}",
+  "keep_this_page_open_until_all_files": "Lass diese Seite geöffnet, bis alle Dateien da sind. Bis dahin sind sie Links zu Trello.",
+  "stop_attaching_files": "Anhalten",
+  "stopping_after_this_file": "Hält nach dieser Datei an",
+  "files_are_still_coming_leave": "Es werden noch Dateien von Trello kopiert. Wenn du diese Seite verlässt, bleiben die übrigen Links zu Trello. Trotzdem verlassen?",
+  "attached_count_files": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Datei angehängt.",
+        "plural=other": "{count} Dateien angehängt."
+      }
+    }
+  ],
+  "count_files_are_still_links_to_trello": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Datei ist weiterhin ein Link zu Trello:",
+        "plural=other": "{count} Dateien sind weiterhin Links zu Trello:"
+      }
+    }
+  ],
+  "file_of_card_and_reason": "{name} an {card}: {reason}",
+  "you_stopped_before_this_file": "Vor dieser Datei angehalten",
+  "the_text_of_this_card_is_too_long": "Der Text dieser Karte ist zu lang",
+  "trello_did_not_answer": "Trello hat nicht wie erwartet geantwortet. Versuche es später noch einmal.",
+  "trello_gets_too_many_requests": "Trello erhält gerade zu viele Anfragen. Versuche es in ein paar Sekunden noch einmal.",
+  "trello_cannot_find_this": "Trello kann das nicht finden, oder dieses Token hat keinen Zugriff darauf",
+  "trello_does_not_accept_this_token": "Trello akzeptiert dieses Token nicht. Vielleicht ist es abgelaufen, also erstelle ein neues.",
+  "trello_needs_an_api_key": "Dieser Server hat keinen API-Schlüssel für Trello. Importiere stattdessen eine JSON-Datei.",
+  "this_trello_board_is_too_large": "Dieses Trello-Board ist zu groß für den Import",
+  "this_file_is_attached_already": "Diese Datei ist bereits angehängt",
+  "read_from_trello_so_far": "Bisher gelesen: {cards} Karten, {comments} Kommentare",
+  "api_key_for_trello": "API-Schlüssel für Trello",
+  "everyone_here_can_import_from_trello": "Alle auf diesem Server können Boards direkt aus Trello importieren. Der Schlüssel ist nicht geheim und gibt ohne Token auf nichts Zugriff.",
+  "direct_import_needs_an_api_key": "Mit einem API-Schlüssel können alle auf diesem Server Boards direkt aus Trello importieren, auch mit angehängten Dateien. Nur Admins sehen diesen Abschnitt.",
+  "create_a_power_up_at_trello": "Power-Up bei Trello erstellen",
+  "generate_an_api_key_in_trello_auth": "Öffne dort den Tab Trello Auth und erzeuge einen API-Schlüssel. Du musst das Power-Up nicht veröffentlichen.",
+  "copy_the_api_key_not_the_secret": "Kopiere den API-Schlüssel in dieses Feld, nicht das Secret.",
+  "an_api_key_of_trello_has_32_characters": "Ein API-Schlüssel von Trello hat 32 Zeichen, nur Ziffern und die Buchstaben a bis f",
+  "remove_api_key": "Schlüssel entfernen",
+  "the_api_key_was_saved": "Der API-Schlüssel wurde gespeichert.",
+  "the_api_key_was_removed": "Der API-Schlüssel wurde entfernt.",
+  "use_another_token": "Anderes Token verwenden"
 }

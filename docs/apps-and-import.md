@@ -69,16 +69,21 @@ Under **Settings → Data & backup**, you can save your boards as a ZIP file, in
 
 ### From Trello or your browser
 
-**Settings → Data & backup → Import from Trello or bookmarks** adds content from other apps as a new board or collection in the first column of Home, or at its end if Home is a collection. Nothing else changes, and deleting the new board takes it all back.
+**Settings → Data & backup → From other apps** adds content from other apps as a new board or collection in the first column of Home, or at its end if Home is a collection. Nothing else changes, and deleting the new board takes it all back.
 
-- **Trello:** Open the menu of the board and choose **Print, export, and share → Export as JSON**. Every member of a board can do that.
-- **Bookmarks:** Export them in the bookmark manager of your browser. Chrome, Edge, Firefox, and Safari all save the same kind of HTML file.
+There are two ways to import a Trello board:
+
+- **Import directly from Trello** also copies the attached files. It is there once an admin has [added an API key](administration.md#direct-import-from-trello). Create a token with the link in the dialog, allow the access at Trello, and copy the token into Matryo. Then choose one of your open boards. For further boards, you do not need to enter the token again until you leave the page. The token can read all boards of your Trello account for one day, but cannot change them. [Matryo does not store it](security.md#import-from-trello).
+- **Import a Trello or bookmarks file** needs no token, and works with old exports, closed boards, and servers that cannot reach Trello. Open the menu of the board at Trello and choose **Print, export, and share → Export as JSON**. Every member of a board can do that.
+
+For bookmarks, use the second way as well. Export them in the bookmark manager of your browser. Chrome, Edge, Firefox, and Safari all save the same kind of HTML file.
 
 From Trello, Matryo takes over lists, cards with their descriptions, labels, due dates, comments, and archived cards. Checklists become task lists in the text of a card, and a longer description of the board becomes a card, too.
 
-- Attached files stay with Trello, because its export only contains their addresses. The card gets a link to them. For cards on private boards, the link asks for a Trello account.
+- Attached files are links to Trello at first. With a token, Matryo then copies one after the other and removes its link. Keep the page open until it is finished. If you stop or a file fails, its link stays, and the page lists it with the reason.
+- Files also stay links if they are larger than your server allows, if a card has more than 100 of them, or if its text is too long for one entry. So do all files from a JSON file, which only contains their addresses. For cards on private boards, these links ask for a Trello account.
 - Members, votes, custom fields, stickers, and backgrounds are left out.
-- Trello only exports the last 1000 actions on a board. Older comments are missing from the file.
+- A JSON file only has the last 1000 actions on a board, so older comments are missing. With a token, Matryo reads all comments. Trello needs up to eight seconds for 1000 of them.
 - Cards from archived lists go to the archive of the new board. Cards that are marked as complete get no due date, only a note of it, since Matryo would show them as overdue.
 - Labels you have already are used if they have the same name.
 

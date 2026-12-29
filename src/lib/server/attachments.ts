@@ -168,13 +168,17 @@ export async function receiveFile(
   return size;
 }
 
-/** Stores a file and attaches it to a card or link. */
+/**
+ * Stores a file and attaches it to a card or link. `onStored` makes further changes in the same
+ * transaction, and nothing is attached if it throws.
+ */
 export async function addAttachment(
   db: DatabaseSync,
   actor: Actor,
   apiEntryId: string,
   file: { name: string; body: Request['body']; declaredSize?: number },
   dir = getFilesDir(),
+  onStored?: () => void,
 ): Promise<Attachment> {
   requireTarget(db, actor, apiEntryId);
   const maxBytes = maxAttachmentBytes();
@@ -194,6 +198,7 @@ export async function addAttachment(
         'INSERT INTO attachments (id, entry_id, file, name, size) VALUES (?, ?, ?, ?, ?)',
       ).run(id, target.id, fileId, cleanFileName(file.name), size);
       announce(db, actor, target, 'attached');
+      onStored?.();
       return mapAttachment(readAttachment(db, id)!);
     });
   } catch (err) {
