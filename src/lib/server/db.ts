@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 18;
+export const LATEST_SCHEMA_VERSION = 19;
 
 let singleton: DatabaseSync | null = null;
 
@@ -757,6 +757,18 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         );
         CREATE INDEX idx_visitor_votes_visitor ON visitor_votes(visitor_id);
         PRAGMA user_version = 18;
+      `);
+    });
+  }
+
+  // Migration v19: finds the boards inside a board without reading all of its cards. The sidebar
+  // walks through every board that way (VISIBLE_BOARDS), several times for each page.
+  if (getSchemaVersion(db) < 19) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_entries_containers ON entries(column_id)
+          WHERE type IN ('board', 'collection');
+        PRAGMA user_version = 19;
       `);
     });
   }

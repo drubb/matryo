@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LATEST_SCHEMA_VERSION, migrateAndSeed } from '../src/lib/server/db.js';
-import { ROOT_BOARD_ID } from '../src/lib/server/access.js';
+import { ROOT_BOARD_ID, VISIBLE_BOARDS, visibleBoardsParams } from '../src/lib/server/access.js';
 import { openTestDb } from './helpers.js';
 import {
   convertContainer,
@@ -756,6 +756,14 @@ describe('nested kanban boards', () => {
     const results = searchEntries(db, me, 'alpha');
     expect(results.length).toBe(2);
     expect(results[0].id).toBe(titleCard.id);
+  });
+
+  it('finds nested boards without reading the cards next to them', () => {
+    const { db, me } = openTestDb();
+    const plan = db
+      .prepare(`EXPLAIN QUERY PLAN ${VISIBLE_BOARDS} SELECT id FROM visible_boards`)
+      .all(...visibleBoardsParams(me)) as Array<{ detail: string }>;
+    expect(plan.map((step) => step.detail).join('\n')).toContain('idx_entries_containers');
   });
 
   it('refuses to open a database from a newer schema version', () => {
