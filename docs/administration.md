@@ -97,7 +97,7 @@ Without Docker, stop Matryo, delete `matryo.db-wal` and `matryo.db-shm`, copy `m
 
 ## Upgrading
 
-The version you are running is shown in the settings, below the list of sections.
+The version you are running is shown in the settings, below the list of sections. The GitHub icon next to it opens the list of releases.
 
 Create a backup and read the [release notes](https://github.com/drubb/matryo/releases), then replace the container. The data stays in the volume.
 
