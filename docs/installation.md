@@ -94,6 +94,8 @@ Set the two header variables only if a proxy in front of Matryo sets these heade
 
 Live updates use a connection that stays open (server-sent events at `/api/events`, and at `/api/public/<token>/events` for visitors with a [public link](user-guide.md#public-links)). Reverse proxies usually pass it on without changes. If updates arrive late or only after a reload, turn off response buffering for these paths. nginx follows the `X-Accel-Buffering: no` header that Matryo sends.
 
+Matryo compresses pages and data itself (Brotli or gzip), so the proxy does not have to. If it does so anyway, leave out `text/event-stream`, or live updates arrive late.
+
 Use HTTP/2 between browser and proxy if you can. Without it, browsers only allow six connections per site, which limits how many Matryo windows can be visible at the same time.
 
 ## Public links behind a proxy with its own sign-in

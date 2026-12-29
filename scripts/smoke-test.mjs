@@ -188,6 +188,26 @@ async function runHttpTests() {
       Cookie: cookie,
     };
 
+    await test('pages and data are compressed, but live updates are not', async () => {
+      const get = async (path, encodings) => {
+        const headers = { Cookie: cookie, 'Accept-Encoding': encodings };
+        const res = await fetch(srv1.origin + path, { headers });
+        assert.equal(res.status, 200, path);
+        return res;
+      };
+      for (const path of ['/', '/__data.json', '/api/boards/root']) {
+        for (const encoding of ['br', 'gzip']) {
+          const res = await get(path, encoding);
+          assert.equal(res.headers.get('content-encoding'), encoding, path);
+          assert.match(await res.text(), /To Do/, path);
+        }
+        assert.equal((await get(path, 'identity')).headers.get('content-encoding'), null, path);
+      }
+      const stream = await get('/api/events', 'br, gzip');
+      assert.equal(stream.headers.get('content-encoding'), null);
+      await stream.body.cancel();
+    });
+
     await test('cross-origin mutating requests are rejected with 403', async () => {
       const res = await fetch(`${srv1.origin}/api/boards/root/columns`, {
         method: 'POST',

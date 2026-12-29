@@ -4,6 +4,7 @@ import { baseLocale } from '#lib/paraglide/runtime.js';
 import { json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { scopeAllows } from '#lib/server/api-scopes.js';
+import { compressResponse } from '#lib/server/compression.js';
 import { getDb } from '#lib/server/db.js';
 import {
   ensureSetupCode,
@@ -96,7 +97,11 @@ export const handle: Handle = ({ event, resolve }) => {
   const usesToken = !session && event.request.headers.has('authorization');
   const locale = usesToken ? baseLocale : localeOfRequest(db, session?.user ?? null, event.request);
   const format = usesToken ? baseLocale : formatLocaleOfRequest(event.request, locale);
-  return withLocale(locale, () => respond(event, resolve, db, session), format);
+  return withLocale(
+    locale,
+    async () => compressResponse(event.request, await respond(event, resolve, db, session)),
+    format,
+  );
 };
 
 async function respond(
