@@ -85,13 +85,10 @@
       : (entry.summary ?? (entry.description ? summarizeMarkdown(entry.description) : null)),
   );
   let playing = $state(false);
-  let imageBroken = $state(false);
-
-  $effect(() => {
-    // Reset broken state if preview image URL updates
-    void entry.previewImage;
-    imageBroken = false;
-  });
+  let image = $derived(entry.previewImage || mdSummary?.firstImageUrl || null);
+  // The address, so that another image gets its own chance
+  let brokenImage = $state<string | null>();
+  let imageBroken = $derived(brokenImage === image);
 
   function computeMode(e: DragEvent): EntryDropMode {
     const el = e.currentTarget as HTMLElement;
@@ -243,7 +240,7 @@
                   loading="lazy"
                   class="h-full w-full object-cover transition-opacity hover:opacity-95"
                   referrerpolicy="no-referrer"
-                  {@attach onImageError(() => (imageBroken = true))}
+                  {@attach onImageError(() => (brokenImage = image))}
                 />
               {:else}
                 <LinkFallbackPreview
@@ -383,7 +380,7 @@
               </div>
 
               {#if mdSummary}
-                {#if mdSummary.firstImageUrl}
+                {#if mdSummary.firstImageUrl && !imageBroken}
                   <div
                     class="entry-extra mt-2 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
                   >
@@ -392,7 +389,8 @@
                       alt=""
                       loading="lazy"
                       referrerpolicy="no-referrer"
-                      class="max-h-36 w-full object-cover"
+                      class="h-36 w-full object-cover"
+                      {@attach onImageError(() => (brokenImage = image))}
                     />
                   </div>
                 {/if}

@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-import { Marked } from 'marked';
+import { Marked, Renderer } from 'marked';
 import hljs from 'highlight.js/lib/common';
 import twig from 'highlight.js/lib/languages/twig';
 import dockerfile from 'highlight.js/lib/languages/dockerfile';
@@ -133,6 +133,10 @@ const markedInstance = new Marked({
         `<pre><code class="hljs language-${escapeHtml(resolvedLang)}">${html}</code></pre>`,
         `</div>`,
       ].join('');
+    },
+    image(token) {
+      // First, since some browsers start loading as soon as they know the address
+      return Renderer.prototype.image.call(this, token).replace(/^<img /, '<img loading="lazy" ');
     },
     link({ href, title, tokens }) {
       const text = this.parser.parseInline(tokens);

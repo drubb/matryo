@@ -1312,6 +1312,22 @@ async function runUploadAndBrowserTests() {
       assert.equal(saved.previewImage, previewImage);
     });
 
+    await test('a card shows no empty box for an image that is missing', async () => {
+      const card = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'card',
+        title: 'Missing Image',
+        description: '![](/api/uploads/11111111-1111-4111-8111-111111111111.png) Text',
+      });
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      await page.$eval(`#entry-${card.id}`, (el) => el.scrollIntoView());
+      await page.waitForFunction(
+        (sel) => !document.querySelector(sel),
+        {},
+        `#entry-${card.id} img`,
+      );
+      await api(`/api/entries/${card.id}`, 'DELETE');
+    });
+
     await test('a card shows the globe when the site icon is invisible', async () => {
       const add = async (origin, path) => {
         storeSiteIcon(
@@ -1701,6 +1717,18 @@ async function runUploadAndBrowserTests() {
         {},
         `#entry-${card.id} img`,
       );
+      // The space for it is there before it loads
+      const heights = await visitor.$eval(`#entry-${card.id} img`, (img) => {
+        const loaded = img.offsetHeight;
+        img.src = 'data:,';
+        return [loaded, img.offsetHeight];
+      });
+      assert.equal(heights[0], heights[1]);
+      await visitor.waitForFunction(
+        (sel) => !document.querySelector(sel),
+        {},
+        `#entry-${card.id} img`,
+      );
       await visitor.click(`#entry-${card.id} button`);
       await visitor.waitForFunction(() =>
         document.querySelector('dialog[open]')?.innerText.includes('The whole text'),
@@ -1708,6 +1736,7 @@ async function runUploadAndBrowserTests() {
       await visitor.waitForFunction(
         () => document.querySelector('dialog[open] img')?.naturalWidth === 1000,
       );
+      assert.equal(await visitor.$eval('dialog[open] img', (img) => img.loading), 'lazy');
       const download = await visitor.$eval('dialog[open] a[download]', (a) =>
         fetch(a.href).then((r) => r.text()),
       );
