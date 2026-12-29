@@ -1562,5 +1562,6 @@
   "remove_api_key": "Remove key",
   "the_api_key_was_saved": "The API key was saved.",
   "the_api_key_was_removed": "The API key was removed.",
-  "use_another_token": "Use another token"
+  "use_another_token": "Use another token",
+  "this_is_an_export_of_your_trello_account": "This is an export of your Trello account, which contains no cards. Export a single board, or import directly from Trello."
 }

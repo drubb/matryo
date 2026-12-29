@@ -1896,5 +1896,6 @@
   "remove_api_key": "Schlüssel entfernen",
   "the_api_key_was_saved": "Der API-Schlüssel wurde gespeichert.",
   "the_api_key_was_removed": "Der API-Schlüssel wurde entfernt.",
-  "use_another_token": "Anderes Token verwenden"
+  "use_another_token": "Anderes Token verwenden",
+  "this_is_an_export_of_your_trello_account": "Das ist ein Export deines Trello-Kontos, der keine Karten enthält. Exportiere ein einzelnes Board oder importiere direkt aus Trello."
 }

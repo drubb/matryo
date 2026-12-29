@@ -137,6 +137,10 @@ export function parseTrelloBoard(
   json: unknown,
   limits?: Pick<TrelloBoardAnswer, 'maxFileBytes' | 'maxFiles'>,
 ): ParsedImport {
+  // Trello offers the data of an account as JSON, too, which only lists the names of the boards
+  if (isRecord(json) && Array.isArray(json.boards) && !Array.isArray(json.cards)) {
+    throw new Error(m.this_is_an_export_of_your_trello_account());
+  }
   if (!isRecord(json) || !Array.isArray(json.lists) || !Array.isArray(json.cards)) {
     throw new Error(m.this_json_file_is_not_from_trello());
   }

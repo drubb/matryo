@@ -320,6 +320,9 @@ it('explains files it cannot use', () => {
   expect(() => parseImportFile('hello')).toThrow('neither a Trello board nor');
   expect(() => parseImportFile('<!DOCTYPE html><html></html>')).toThrow('neither');
   expect(() => parseImportFile('{"cards": 1}')).toThrow('not an export of a Trello board');
+  expect(() => parseImportFile('{"username": "ann", "boards": [{"name": "Garden"}]}')).toThrow(
+    'export of your Trello account',
+  );
   expect(() => parseImportFile('null')).toThrow('not an export of a Trello board');
   expect(() => parseImportFile('{"version":1,"entries":[],"columns":[]}')).toThrow('Import JSON');
   expect(() => parseImportFile('<!DOCTYPE NETSCAPE-Bookmark-file-1><DL></DL>')).toThrow(
