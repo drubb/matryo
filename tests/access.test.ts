@@ -533,7 +533,8 @@ describe('access to every endpoint', () => {
     expect(aliceData()).toBe(before);
   });
 
-  it('gives owners access to their own items', async () => {
+  // Tries every endpoint, which can take too long for the default on CI machines
+  it('gives owners access to their own items', { timeout: 30_000 }, async () => {
     for (const { key, method, route, endpoint } of list('item')) {
       const f = await createFixture();
       if (NEEDS_MEMBER.has(key)) await share(f, 'admin', 'viewer');
