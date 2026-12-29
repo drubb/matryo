@@ -101,7 +101,7 @@
       {/each}
     </select>
   {:else}
-    <p>{m.trello_creates_a_token_that_can_read()}</p>
+    <p>{m.the_link_asks_trello_for_a_token()}</p>
     <a
       href={tokenHref}
       target="_blank"

@@ -1500,7 +1500,7 @@
     }
   ],
   "import_directly_from_trello": "Import directly from Trello",
-  "trello_creates_a_token_that_can_read": "Trello creates a token that can read all of your boards for one day, but cannot change anything. Allow the access there, then copy the token into this field. Matryo forgets it when you leave this page.",
+  "the_link_asks_trello_for_a_token": "The link asks Trello for a token that can read all of your boards, but cannot change anything, and expires after one day. Allow the access there, then copy the token into this field. Matryo forgets it when you leave this page.",
   "create_a_token_at_trello": "Create a token at Trello",
   "token_from_trello": "Token from Trello",
   "show_boards": "Show boards",

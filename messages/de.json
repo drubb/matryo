@@ -1834,7 +1834,7 @@
     }
   ],
   "import_directly_from_trello": "Direkt aus Trello importieren",
-  "trello_creates_a_token_that_can_read": "Trello erstellt ein Token, das einen Tag lang alle deine Boards lesen, aber nichts ändern kann. Erlaube dort den Zugriff und kopiere das Token dann in dieses Feld. Matryo vergisst es, wenn du diese Seite verlässt.",
+  "the_link_asks_trello_for_a_token": "Der Link bittet Trello um ein Token, das alle deine Boards lesen, aber nichts ändern kann und nach einem Tag abläuft. Erlaube dort den Zugriff und kopiere das Token dann in dieses Feld. Matryo vergisst es, wenn du diese Seite verlässt.",
   "create_a_token_at_trello": "Token bei Trello erstellen",
   "token_from_trello": "Token von Trello",
   "show_boards": "Boards anzeigen",

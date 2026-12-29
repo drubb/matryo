@@ -73,8 +73,8 @@ Under **Settings → Data & backup**, you can save your boards as a ZIP file, in
 
 There are two ways to import a Trello board:
 
-- **Import directly from Trello** also copies the attached files. It is there once an admin has [added an API key](administration.md#direct-import-from-trello). Create a token with the link in the dialog, allow the access at Trello, and copy the token into Matryo. Then choose one of your open boards. For further boards, you do not need to enter the token again until you leave the page. The token can read all boards of your Trello account for one day, but cannot change them. [Matryo does not store it](security.md#import-from-trello).
-- **Import a Trello or bookmarks file** needs no token, and works with old exports, closed boards, and servers that cannot reach Trello. Open the menu of the board at Trello and choose **Print, export, and share → Export as JSON**. Every member of a board can do that.
+- **Import directly from Trello** also copies the attached files. It is there once an admin has [added an API key](administration.md#direct-import-from-trello). Create a token with the link in the dialog, allow the access at Trello, and copy the token into Matryo. Then choose one of your open boards. For further boards, you do not need to enter the token again until you leave the page. Matryo asks Trello for a token that can read all boards of your account, cannot change them, and expires after one day. [Matryo does not store it](security.md#import-from-trello).
+- **Import a Trello or bookmarks file** needs no token, and works with old exports, closed boards, and servers that cannot reach Trello. Open the menu of the board at Trello and choose **Print, export, and share → Export as JSON**. Every member of a board can do that. The export of your complete Trello account does not work, because it contains no cards.
 
 For bookmarks, use the second way as well. Export them in the bookmark manager of your browser. Chrome, Edge, Firefox, and Safari all save the same kind of HTML file.
 

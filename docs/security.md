@@ -125,7 +125,7 @@ Matryo asks search engines not to list any of its pages, including the sign-in p
 
 ## Import from Trello
 
-The [direct import](apps-and-import.md#from-trello-or-your-browser) needs a token, which Trello creates for you. It can read all boards of your Trello account until it expires after one day, but cannot change anything. To end it earlier, remove the application in the settings of your Trello account.
+The [direct import](apps-and-import.md#from-trello-or-your-browser) needs a token, which Trello creates for you. Matryo asks for one that can read all boards of your Trello account, cannot change anything, and expires after one day. A token that you create in another way can be valid for longer. To end a token earlier, remove the application in the settings of your Trello account.
 
 - The token stays in the memory of the page until you leave or reload it, so that you can import several boards. Matryo sends it to your server with each request, never as part of an address, and the server passes it on to `api.trello.com` only. It is neither stored nor written to the log.
 - Trello sees the IP address of your server, which boards and files it reads, and when. Without the direct import, Matryo never contacts Trello.
