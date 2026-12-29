@@ -1,0 +1,85 @@
+# Apps and import
+
+## Installing the app
+
+You can install Matryo on phones and computers, so that it has its own icon and window. This needs an address with HTTPS (or `localhost`).
+
+- **Android and computers:** Open Matryo in Chrome or Edge and choose **Install** or **Add to Home screen** in the menu. On computers, the address bar also has an icon for it.
+- **iPhone and iPad:** Tap the share button in Safari and choose **Add to Home Screen**. You have to sign in once more in the app. Links to Matryo, such as invites, open in Safari.
+
+The app can show [push messages](due-dates-and-inbox.md#push-messages). It needs a connection to the server. Without one, it only shows a page that says so. After an update of the server, Matryo offers to reload, or loads the new version with the next page you open.
+
+### Saving pages from the phone
+
+On Android, the installed app appears in the share menu of other apps. Share a page or a text with it, choose the board and the column, and save. Matryo remembers the place for the next time. An address becomes a link with a preview, and any other text becomes a card. Images and other files cannot be shared.
+
+If Matryo is missing in the menu, open the app once. If that does not help, for example when you installed it before version 2.7.0, remove it and install it again.
+
+iPhones and iPads do not offer web apps in the share menu. The **Shortcuts** app can fill the gap:
+
+1. Create a shortcut, turn on **Show in Share Sheet** in its details, and let it receive URLs.
+2. Add the action **URL Encode** for the shortcut input.
+3. Add the action **Open URLs** with `https://matryo.example.com/share?url=` followed by the encoded text.
+
+This opens Safari, so you have to be signed in there. The page also works as a bookmark: `https://matryo.example.com/share` shows an empty form.
+
+## Browser extension
+
+The Chrome extension saves the current tab to any board and refreshes missing link previews. See [its instructions](../extension/README.md) for installing and connecting it.
+
+## AI assistants
+
+Assistants that support the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) can work with your boards. They can list and open boards, read entries with their comments, search, and see what is due. If you let them, they can also create entries, change or move them, and write comments. They cannot delete anything, share boards, or manage accounts. If an assistant changes a text in a way you do not want, you can go back to an [earlier version](user-guide.md#earlier-versions).
+
+1. Create a token under **Settings → API tokens**. Choose **Read only** unless the assistant should change something, and **Read and write** otherwise.
+2. Add a server of the type "HTTP" (also called "Streamable HTTP") with the address `https://matryo.example.com/api/mcp`, and send the token in the `Authorization` header.
+
+For Claude Code, this is one command:
+
+```bash
+claude mcp add --transport http matryo https://matryo.example.com/api/mcp \
+  --header "Authorization: Bearer mtr_…"
+```
+
+Many other programs use a configuration file like this one:
+
+```json
+{
+  "mcpServers": {
+    "matryo": {
+      "type": "http",
+      "url": "https://matryo.example.com/api/mcp",
+      "headers": { "Authorization": "Bearer mtr_…" }
+    }
+  }
+}
+```
+
+Assistants that only support signing in with OAuth cannot connect. Before you connect one, read [what it gets to see](security.md#ai-assistants).
+
+## Export and import
+
+Under **Settings → Data & backup**, you can save your boards as a ZIP file, including images and [attached files](user-guide.md#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
+
+- The ZIP file contains the data in `matryo.json`, and images and files in folders, so you can also open them without Matryo.
+- An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes of other people and visitors.
+- An import replaces your boards, so other people lose access to boards you shared, and [public links](sharing.md#public-links) stop working for good.
+- Imported comments of other people keep the name but are not linked to an account.
+- Imported templates are private, even if you had made them available to everyone.
+
+### From Trello or your browser
+
+**Settings → Data & backup → Import from Trello or bookmarks** adds content from other apps as a new board or collection in the first column of Home, or at its end if Home is a collection. Nothing else changes, and deleting the new board takes it all back.
+
+- **Trello:** Open the menu of the board and choose **Print, export, and share → Export as JSON**. Every member of a board can do that.
+- **Bookmarks:** Export them in the bookmark manager of your browser. Chrome, Edge, Firefox, and Safari all save the same kind of HTML file.
+
+From Trello, Matryo takes over lists, cards with their descriptions, labels, due dates, comments, and archived cards. Checklists become task lists in the text of a card, and a longer description of the board becomes a card, too.
+
+- Attached files stay with Trello, because its export only contains their addresses. The card gets a link to them. For cards on private boards, the link asks for a Trello account.
+- Members, votes, custom fields, stickers, and backgrounds are left out.
+- Trello only exports the last 1000 actions on a board. Older comments are missing from the file.
+- Cards from archived lists go to the archive of the new board. Cards that are marked as complete get no due date, only a note of it, since Matryo would show them as overdue.
+- Labels you have already are used if they have the same name.
+
+Folders of bookmarks become collections. Matryo leaves out links that you have saved already, unless you untick that, and bookmarks that do not lead to a web page. The links have no preview images at first. Open one and choose **Refresh** to load its image.

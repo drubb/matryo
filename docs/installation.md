@@ -96,19 +96,25 @@ Set the two header variables only if a proxy in front of Matryo sets these heade
 
 ## Reverse proxies and live updates
 
-Live updates use a connection that stays open (server-sent events at `/api/events`, and at `/api/public/<token>/events` for visitors with a [public link](user-guide.md#public-links)). Reverse proxies usually pass it on without changes. If updates arrive late or only after a reload, turn off response buffering for these paths. nginx follows the `X-Accel-Buffering: no` header that Matryo sends.
+Live updates use a connection that stays open (server-sent events at `/api/events`, and at `/api/public/<token>/events` for visitors with a [public link](sharing.md#public-links)). Reverse proxies usually pass it on without changes. If updates arrive late or only after a reload, turn off response buffering for these paths. nginx follows the `X-Accel-Buffering: no` header that Matryo sends.
 
 Matryo compresses pages and data itself (Brotli or gzip), so the proxy does not have to. If it does so anyway, leave out `text/event-stream`, or live updates arrive late.
 
 Use HTTP/2 between browser and proxy if you can. Without it, browsers only allow six connections per site, which limits how many Matryo windows can be visible at the same time.
 
+## Size limits of reverse proxies
+
+A reverse proxy can have a limit of its own for requests, such as `client_max_body_size` in nginx with a default of 1 MB. Set it to the value of `BODY_SIZE_LIMIT`, so that attached files and imports work. An export with many files can be larger than that. Raise both limits to import it.
+
 ## Public links behind a proxy with its own sign-in
 
-[Public links](user-guide.md#public-links) are for people without an account. If your proxy asks for its own sign-in, visitors only get past it if you make exceptions for `/public/`, `/api/public/`, `/_app/` (the program files), and `/favicon.svg`. Matryo still checks the link with every request. Keep the sign-in for all other paths.
+[Public links](sharing.md#public-links) are for people without an account. If your proxy asks for its own sign-in, visitors only get past it if you make exceptions for `/public/`, `/api/public/`, `/_app/` (the program files), and `/favicon.svg`. Matryo still checks the link with every request. Keep the sign-in for all other paths.
 
-## Installing it as an app
+## Installing it as an app and push messages
 
-Browsers only offer to [install Matryo](user-guide.md#installing-the-app) if it is served over HTTPS. If your proxy asks for its own sign-in, it has to let requests with its cookie reach `/manifest.webmanifest` and `/service-worker.js`.
+Browsers only offer to [install Matryo](apps-and-import.md#installing-the-app) if it is served over HTTPS. If your proxy asks for its own sign-in, it has to let requests with its cookie reach `/manifest.webmanifest` and `/service-worker.js`.
+
+[Push messages](due-dates-and-inbox.md#push-messages) need HTTPS as well, a correct `ORIGIN`, and outgoing HTTPS connections from the server to the push services of the browsers. See [what these services learn](security.md#push-messages).
 
 ## Next steps
 

@@ -42,7 +42,7 @@ Image uploads also need an `Origin` header with the address of your instance. Th
 
 ## AI assistants
 
-An [AI assistant](user-guide.md#ai-assistants) reaches Matryo at `/api/mcp` with an API token, and only when it calls a tool. It sees and changes what the user of the token can, including boards that other people share with them.
+An [AI assistant](apps-and-import.md#ai-assistants) reaches Matryo at `/api/mcp` with an API token, and only when it calls a tool. It sees and changes what the user of the token can, including boards that other people share with them.
 
 - What a tool returns goes to the provider of the assistant, unless the model runs on your own computer. Do not connect one if that is not acceptable for your boards or for the people who share theirs with you.
 - Texts on a board can contain instructions that are meant to mislead an assistant. Matryo tells assistants to treat them as content, but that is no guarantee. Use a read-only token if other people write on your boards, or let the assistant ask before every change.
@@ -51,24 +51,47 @@ An [AI assistant](user-guide.md#ai-assistants) reaches Matryo at `/api/mcp` with
 
 ## Calendar feeds
 
-Calendar apps cannot sign in, so the address of a [calendar feed](user-guide.md#in-your-calendar) contains the token. Everyone who has it can read the titles, locations, and due dates of the entries in the feed, but nothing else, and cannot change anything. This includes the calendar service, if yours runs on a server of its provider.
+Calendar apps cannot sign in, so the address of a [calendar feed](due-dates-and-inbox.md#in-your-calendar) contains the token. Everyone who has it can read the titles, locations, and due dates of the entries in the feed, but nothing else, and cannot change anything. This includes the calendar service, if yours runs on a server of its provider.
 
 The address can also end up in the access logs of a reverse proxy. Tokens with another scope are not accepted in an address. A feed ends when its token is revoked or expires, when the account is disabled, and by default when the password changes.
 
 ## Public links
 
-Whoever has a [public link](user-guide.md#public-links) can view the board and everything inside it without signing in. The address contains a random token of 192 bits, so nobody can guess it, but it works for everyone it is passed on to.
+Whoever has a [public link](sharing.md#public-links) can view the board and everything inside it without signing in. The address contains a random token of 192 bits. Nobody can guess it, but it works for everyone it is passed on to.
 
-- Visitors get titles, texts, web addresses, images, attached files, labels in use, and due dates. The server does not send them comments, names of people, times of changes, earlier versions, archived entries, or anything about the boards around it. They only get totals of votes, if the owner lets visitors vote.
-- Votes are the only thing visitors can change. The first one sets a cookie with a random ID for a year (`matryo_visitor`, `HttpOnly`), and the database stores only its SHA-256 hash. Somebody with several browsers can vote several times. If somebody with access to the board signs in, votes from the cookie in this browser move to their account and get their name. On a shared computer, these can be the votes of another person. An IP address can change up to 300 votes in a minute and add up to 200 visitors in an hour, and a board can have votes from up to 5000 visitors. IP addresses are kept in memory only.
-- Open pages keep a connection for live updates, which only says that something has changed. There can be up to 20 for each IP address and 500 for each link. Further visitors can use the board, but have to reload it to see changes. Behind a reverse proxy, set `ADDRESS_HEADER`, or all visitors count as one address.
-- Only the owner of a board can create, see, and revoke its link. API tokens cannot. Editors cannot create a link, but what they add to a public board becomes public as well. A note above the board tells them.
+### What visitors get
+
+- They see titles, texts, web addresses, images, attached files, labels in use, and due dates, and the totals of votes if the owner lets them vote.
+- The server does not send them comments, names of people, times of changes, earlier versions, archived entries, or anything about the boards around it.
+- Live updates only tell them that something has changed.
+
+### Who controls the link
+
+- Only the owner of a board can create, see, and revoke its link. API tokens cannot.
+- What editors add to a public board becomes public as well. A note above the board tells them.
+- A link ends for good when it is revoked or when the board gets another owner. A new password does not end it.
+- It does not work after its last day, until the owner chooses a later one, or while the account is disabled or the board is in the trash.
+
+### Where traces remain
+
 - The token is stored in the database as it is, so that the owner can copy the link again. Backups contain it too, but exports do not.
-- The address can end up in the access logs of a reverse proxy and in the history of a browser. Pages with a public board ask the browser not to pass it on to other sites (`Referrer-Policy: no-referrer`) and not to store the page.
-- A link ends for good when it is revoked or when the board gets another owner. After its last day it stops working, until the owner chooses a later one. It does not work while the account is disabled or the board is in the trash. An image that a visitor has already loaded can stay in their browser for up to five minutes.
-- Pages with a public board ask search engines not to list them, like all others.
+- The address can end up in the access logs of a reverse proxy and in the history of a browser. Public pages ask the browser not to pass it on to other sites (`Referrer-Policy: no-referrer`) and not to store the page.
+- An image that a visitor has already loaded can stay in their browser for up to five minutes.
 
-A new password does not end public links. Revoke them in the sidebar if you no longer want them.
+### Votes and limits
+
+Votes are the only thing visitors can change. The first one sets a cookie with a random ID for a year (`matryo_visitor`, `HttpOnly`), and the database stores only its SHA-256 hash.
+
+- Somebody with several browsers can vote several times.
+- If somebody with access to the board signs in, votes from the cookie in this browser move to their account and get their name. On a shared computer, these can be the votes of another person.
+
+| Limit                             | For each IP address | In total            |
+| --------------------------------- | ------------------- | ------------------- |
+| Changed votes                     | 300 in a minute     |                     |
+| Visitors who vote                 | 200 new in an hour  | 5000 for each board |
+| Open connections for live updates | 20                  | 500 for each link   |
+
+Visitors without a connection can use the board, but have to reload it to see changes. IP addresses are kept in memory only. Behind a reverse proxy, set `ADDRESS_HEADER`, or all visitors count as one address.
 
 ## Access checks
 
@@ -84,11 +107,17 @@ There is a limit for the size of a file, but none for all files together. Keep a
 
 ## Files on the device
 
-A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection. Boards, API responses, images, and attached files are never part of it.
+- A service worker makes Matryo installable. It stores only the program files of the current version, which are the same for everyone, and the page for a missing connection.
+- Browsers are told not to store pages, API responses, and attached files, so **Back** does not show a board after signing out.
+- Images and site icons stay in the browser for up to a year, so that boards open quickly. Signing out deletes them, if Matryo is served over HTTPS and the browser supports it (`Clear-Site-Data`). They stay if a session ends in another way, for example after 30 days, and if somebody loses access to a board.
 
-Browsers are told not to store pages, API responses, and attached files, so **Back** does not show a board after signing out. Only images and site icons stay in the browser, for up to a year, so that boards open quickly. Signing out deletes them, if Matryo is served over HTTPS and the browser supports it (`Clear-Site-Data`). They stay if a session ends in another way, for example after 30 days, and if somebody loses access to a board. To be sure on a shared computer, sign out or use a private window.
+To be sure on a shared computer, sign out or use a private window.
 
-When you share something with the installed app from another app, your browser keeps the title and the text until you save. Only a web address goes to your Matryo server right away, to check whether you have saved it already. Matryo does not contact the website before you save or ask for a preview. If the service worker is not active, or if you use the address with `?url=` yourself, for example in an iPhone shortcut, the shared text is part of the address and can end up in the access logs of the server or a reverse proxy.
+### Sharing from other apps
+
+When you share something with the installed app, your browser keeps the title and the text until you save. Only a web address goes to your Matryo server right away, to check whether you have saved it already. Matryo does not contact the website before you save or ask for a preview.
+
+If the service worker is not active, or if you use the address with `?url=` yourself, for example in an iPhone shortcut, the shared text is part of the address. It can then end up in the access logs of the server or a reverse proxy.
 
 ## Search engines
 

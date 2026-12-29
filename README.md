@@ -55,9 +55,12 @@ docker run -d \
 
 ## Documentation
 
+- [User guide](docs/user-guide.md): boards, entries, search, files, templates, and keyboard use
+- [Sharing and working together](docs/sharing.md): access for other people, public links, and votes
+- [Due dates and inbox](docs/due-dates-and-inbox.md): My work, calendar, reminders, and push messages
+- [Apps and import](docs/apps-and-import.md): phones, browser extension, AI assistants, export, and import
 - [Installation](docs/installation.md): Docker, Coolify, Node.js, environment variables, and reverse proxies
 - [Administration](docs/administration.md): accounts, password resets, backups, and upgrades
-- [User guide](docs/user-guide.md): boards, keyboard use, sharing, templates, and working together
 - [Security and privacy](docs/security.md): how data is protected, and the limits of that
 - [Browser extension](extension/README.md): installing, connecting, and updating it
 - [Roadmap](docs/roadmap.md): ideas for future versions, with their value, effort, and dependencies
