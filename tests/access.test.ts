@@ -243,7 +243,10 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'DELETE /api/admin/invites/[id]': { scope: 'admin' },
 };
 
-const PNG = Buffer.from('89504e470d0a1a0a0000', 'hex');
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 let dir: string;
 let db: DatabaseSync;
 const cookies = new Map<Who, string>();
@@ -892,11 +895,13 @@ describe('access to every endpoint', () => {
     expect((await request('bob', 'GET', image)).status).toBe(404);
     const exported = await json<Record<string, unknown>>('bob', 'GET', '/api/export');
     expect(exported.uploads).toEqual([]);
+    const file = path.join(dir, 'uploads', f.upload);
+    const before = fs.readFileSync(file);
     const fake = Buffer.from('fake').toString('base64');
     exported.uploads = [{ name: f.upload, data: fake }];
     await json('bob', 'POST', '/api/import', exported);
     expect((await request('bob', 'GET', image)).status).toBe(404);
-    expect(fs.readFileSync(path.join(dir, 'uploads', f.upload))).toEqual(PNG);
+    expect(fs.readFileSync(file)).toEqual(before);
     // The imported file got a name of its own
     const text = (await request('bob', 'GET', '/api/export')).text;
     expect(text).not.toContain(f.upload);

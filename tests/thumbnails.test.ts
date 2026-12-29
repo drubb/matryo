@@ -87,7 +87,7 @@ describe('getThumbnail', () => {
   it('refuses other formats, damaged files, and huge images', async () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><!--${'x'.repeat(30_000)}--></svg>`;
     const huge = await sharp({
-      create: { width: 10_000, height: 5_001, channels: 3, background: 'red' },
+      create: { width: 13_001, height: 5_000, channels: 3, background: 'red' },
     })
       .png({ compressionLevel: 1 })
       .toBuffer();

@@ -6,7 +6,8 @@ import { parseIconLinks } from './html-head.js';
 import { repairIco } from './ico.js';
 import { startJob } from './jobs.js';
 import { fetchPageHead, fetchRemoteImage, PrivateAddressError } from './link-preview.js';
-import { getUploadsDir, sniffImageExtension } from './uploads.js';
+import { sniffImageExtension } from './image-type.js';
+import { getUploadsDir } from './uploads.js';
 
 const RETRY_AFTER_MS = 60 * 60 * 1000; // 1 hour
 const MAX_DECLARED_ICONS = 3;

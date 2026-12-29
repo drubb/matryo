@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 19;
+export const LATEST_SCHEMA_VERSION = 20;
 
 let singleton: DatabaseSync | null = null;
 
@@ -769,6 +769,18 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         CREATE INDEX IF NOT EXISTS idx_entries_containers ON entries(column_id)
           WHERE type IN ('board', 'collection');
         PRAGMA user_version = 19;
+      `);
+    });
+  }
+
+  // Migration v20: images that are stored as WebP without metadata. A job converts the others.
+  if (getSchemaVersion(db) < 20) {
+    withTransaction(db, () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS converted_uploads (
+          filename TEXT PRIMARY KEY REFERENCES uploads(filename) ON DELETE CASCADE
+        );
+        PRAGMA user_version = 20;
       `);
     });
   }

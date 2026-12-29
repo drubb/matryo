@@ -61,7 +61,9 @@ node --env-file=.env build
 
 `pnpm start` also starts the server, but does not read `.env`. Use it when your shell, systemd, or hosting platform sets the variables.
 
-Cards show small versions of images, which the server creates with [sharp](https://sharp.pixelplumbing.com). It needs a 64-bit ARM processor, or an x86-64 one that supports x86-64-v2, like almost all from the last ten years. Where it does not work, Matryo writes a message to the log and shows the original images.
+### Images
+
+The server converts images to WebP and creates small versions for cards with [sharp](https://sharp.pixelplumbing.com). It needs a 64-bit ARM processor, or an x86-64 one that supports x86-64-v2, like almost all from the last ten years. Where it does not work, Matryo writes a message to the log and stores and shows the original images.
 
 ## First account
 

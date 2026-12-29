@@ -33,7 +33,7 @@ Labels are matched by name. If several people use a label called "Urgent", you f
 
 ## Files
 
-Cards and links can have files of any type. Use **Attach files** in the dialog of an entry, or drop or paste files into it. They are stored right away, without saving the entry. Images that you drop or paste into the text of a card become part of the text instead.
+Cards and links can have files of any type. Use **Attach files** in the dialog of an entry, or drop or paste files into it. They are stored right away, without saving the entry. Images that you drop or paste into the text of a card become part of the text instead. Matryo makes large ones smaller, converts them to WebP, and removes data such as the place where a photo was taken. Attach an image as a file to keep it exactly as it is.
 
 - Each file can have up to 25 MB, unless your admin has set another limit. An entry can have up to 100 files.
 - Files are only offered as a download and never open inside Matryo, because some types could contain harmful scripts. Everyone who can see the entry can download them, including visitors with a [public link](#public-links), and editors can add and remove them.

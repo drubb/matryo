@@ -21,9 +21,12 @@ import {
   isPlainSvg,
   siteOrigin,
 } from '../src/lib/server/site-icons.js';
-import { sniffImageExtension } from '../src/lib/server/uploads.js';
+import { sniffImageExtension } from '../src/lib/server/image-type.js';
 
-const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 function htmlResponse(body: Uint8Array, contentType: string) {
   return vi.fn(
@@ -127,7 +130,7 @@ describe('preview image cache', () => {
       const link = add();
       expect(await cachePreviewImage(db, link.id, { dir, fetchImage: async () => PNG })).toBe(true);
       const cached = getEntry(db, me, link.id);
-      expect(cached.previewImage).toMatch(/^\/api\/uploads\/[0-9a-f-]{36}\.png$/);
+      expect(cached.previewImage).toMatch(/^\/api\/uploads\/[0-9a-f-]{36}\.webp$/);
       expect(cached.revision).toBe(link.revision);
 
       const notAnImage = add();
@@ -383,6 +386,6 @@ describe('site icons', () => {
       expect(getEntry(target, other, link.id).previewImage).toBe('https://example.com/a.png');
 
       await queueRemotePreviewImages(target, { dir, fetchImage: async () => PNG });
-      expect(getEntry(target, other, link.id).previewImage).toMatch(/^\/api\/uploads\/.+\.png$/);
+      expect(getEntry(target, other, link.id).previewImage).toMatch(/^\/api\/uploads\/.+\.webp$/);
     }));
 });

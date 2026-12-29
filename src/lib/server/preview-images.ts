@@ -4,8 +4,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ownerIdOf } from './access.js';
 import { notifyEntry } from './events.js';
 import { fetchRemoteImage } from './link-preview.js';
-import { linkUpload, registerUpload } from './upload-access.js';
-import { getUploadsDir, saveUpload, sniffImageExtension } from './uploads.js';
+import { prepareImage, registerImage } from './image-uploads.js';
+import { linkUpload } from './upload-access.js';
+import { getUploadsDir, saveUpload } from './uploads.js';
 
 interface CacheOptions {
   fetchImage?: (url: string) => Promise<Uint8Array>;
@@ -27,11 +28,11 @@ export async function cachePreviewImage(
   if (!row) return false;
 
   const bytes = await (options.fetchImage ?? fetchRemoteImage)(row.preview_image);
-  const ext = sniffImageExtension(bytes);
-  if (!ext) return false;
+  const image = await prepareImage(bytes, { keepDetails: false });
+  if (!image) return false;
 
   const dir = options.dir ?? getUploadsDir();
-  const filename = await saveUpload(bytes, ext, dir);
+  const filename = await saveUpload(image.bytes, image.ext, dir);
   const res = db
     .prepare('UPDATE entries SET preview_image = ? WHERE id = ? AND preview_image = ?')
     .run(`/api/uploads/${filename}`, entryId, row.preview_image);
@@ -40,7 +41,7 @@ export async function cachePreviewImage(
     await fs.rm(path.join(dir, filename), { force: true });
     return false;
   }
-  registerUpload(db, filename, ownerIdOf(db, entryId));
+  registerImage(db, filename, ownerIdOf(db, entryId), image);
   linkUpload(db, entryId, filename);
   notifyEntry(db, entryId, { sidebar: false });
   return true;

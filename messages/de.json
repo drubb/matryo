@@ -1156,6 +1156,7 @@
   "no_image_file_provided": "Keine Bilddatei angegeben",
   "unsupported_image_type_use_png_jpeg_webp": "Diese Art von Bild wird nicht unterstützt. Nimm PNG, JPEG, WebP oder GIF.",
   "uploaded_image_exceeds_the_server_body_size": "Das Bild ist größer, als der Server erlaubt (höchstens 10 MB).",
+  "this_image_cannot_be_read": "Dieses Bild kann nicht gelesen werden. Vielleicht ist es beschädigt oder zu groß.",
   "failed_to_save_uploaded_image": "Das Bild konnte nicht gespeichert werden",
   "join_matryo": "Bei Matryo mitmachen",
   "choose_how_you_want_to_sign_in": "Wähle, wie du dich anmelden möchtest. Deine Boards sind privat, bis du sie teilst.",

@@ -15,6 +15,7 @@ import {
 import { loginHref } from '#lib/next-path.js';
 import { withEventSource } from '#lib/server/events.js';
 import { formatLocaleOfRequest, localeOfRequest, withLocale } from '#lib/server/locale.js';
+import { scheduleImageConversion } from '#lib/server/image-uploads.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
 import { scheduleReminders } from '#lib/server/reminders.js';
 import { scheduleBackups } from '#lib/server/scheduled-backups.js';
@@ -89,6 +90,7 @@ export const handle: Handle = ({ event, resolve }) => {
   const db = getDb();
   scheduleUploadCleanup(db);
   schedulePreviewImageBackfill(db);
+  scheduleImageConversion(db);
   scheduleSiteIconCleanup(db);
   scheduleThumbnailCleanup();
   ensureSetupCode(db);

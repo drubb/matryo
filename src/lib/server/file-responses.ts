@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { DomainError } from './errors.js';
+import { sniffImageExtension } from './image-type.js';
 import { getSiteIcon } from './site-icons.js';
 import { getThumbnail } from './thumbnails.js';
 import { getUploadsDir } from './uploads.js';
@@ -26,9 +27,10 @@ export async function sendUpload(
   cacheControl: string,
 ): Promise<Response> {
   const small = searchParams.has('thumbnail') ? await getThumbnail(filename) : null;
-  const ext = small ? 'webp' : path.extname(filename).slice(1).toLowerCase();
   const data = small ?? (await fs.readFile(path.join(getUploadsDir(), filename)).catch(() => null));
   if (!data) return notFound();
+  // Images that were converted later still have their old name
+  const ext = sniffImageExtension(data) ?? path.extname(filename).slice(1).toLowerCase();
   return new Response(new Uint8Array(data), {
     headers: {
       'Content-Type': MIME_BY_EXT[ext] ?? 'application/octet-stream',

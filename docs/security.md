@@ -108,7 +108,16 @@ Matryo creates the key it identifies itself with when it is first needed, and ke
 
 ## Images
 
-The server opens uploaded images and preview images of links to create small versions for cards. It only reads PNG, JPEG, WebP, GIF, and AVIF, whatever the name of a file says, and refuses images with more than 50 million pixels. Cards then show the original. Small versions have the same access rules as their image, and contain no data about the camera or the place. The original keeps such data.
+Images in texts and preview images of links are converted to WebP before they are stored. This removes all data about the camera, the place, and the program that a file can contain. They are at most 2560 pixels wide and high. [Attached files](#attached-files) are never changed, so images among them keep such data.
+
+The server only opens PNG, JPEG, WebP, GIF, and AVIF, whatever the name of a file says. It refuses damaged images and those with more than 65 million pixels. A few images are stored as they are, together with their data:
+
+- animated PNG files, and animations with more than 300 million pixels in all frames together
+- all images, if [sharp](installation.md#images) does not work on the server
+
+Images from before version 2.14.0 and from imported files are converted in the background, once a day and after a start of the server. Ones that cannot be read stay as they are. The others are replaced, so make a backup first if you need the originals. Older backups and exports still contain the originals, and browsers can have them in their memory for up to a year.
+
+Cards show even smaller versions, which have the same access rules as their image.
 
 ## Requests to other sites
 

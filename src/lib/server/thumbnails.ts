@@ -1,13 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { Sharp, SharpOptions } from 'sharp';
+import { loadImageLibrary, MAX_PIXELS, takeTurn, type OpenImage } from './images.js';
 import { startJob } from './jobs.js';
 import { getUploadsDir } from './uploads.js';
 
 /**
  * Small versions of uploaded images for cards. They are made when a browser first asks for one, and
- * the original always stays as it is.
+ * the stored image stays as it is.
  */
 
 /** Cards are about 300 pixels wide, and screens can have twice as many pixels or more. */
@@ -15,67 +15,16 @@ const WIDTH = 640;
 const QUALITY = 78;
 /** Smaller files are not worth the effort. */
 const MIN_BYTES = 20 * 1024;
-/** Enough for photos of phones. A small file can claim to be huge and fill the memory. */
-const MAX_PIXELS = 50_000_000;
-/** The rest of the server needs the same threads, for example to read files. */
-const MAX_PARALLEL = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** The formats of uploads. Files can contain something else than their name says. */
-const DECODERS = [
-  'VipsForeignLoadPng',
-  'VipsForeignLoadJpeg',
-  'VipsForeignLoadWebp',
-  'VipsForeignLoadNsgif',
-  'VipsForeignLoadHeif',
-];
 
 interface ThumbnailOptions {
   uploadsDir?: string;
   dir?: string;
 }
 
-type OpenImage = (file: string, options: SharpOptions) => Sharp;
-
-let opening: Promise<OpenImage | null> | undefined;
-
-/** Loads the image library, which has native code. Without it, everyone gets the originals. */
-function loadLibrary(): Promise<OpenImage | null> {
-  opening ??= import('sharp').then(
-    ({ default: sharp }) => {
-      sharp.block({ operation: ['VipsForeignLoad'] });
-      sharp.unblock({ operation: DECODERS });
-      // Files are read once, so keeping them open has no use.
-      sharp.cache(false);
-      return sharp;
-    },
-    (err) => {
-      console.error('[matryo] Cards show full-size images, since sharp cannot be loaded:', err);
-      return null;
-    },
-  );
-  return opening;
-}
-
 /** A cache that can be made again, so it stays out of `uploads/`, backups, and exports. */
 export function getThumbnailsDir(): string {
   return path.join(path.dirname(getUploadsDir()), 'thumbnails');
-}
-
-const waiting: Array<() => void> = [];
-let active = 0;
-
-async function takeTurn<T>(run: () => Promise<T>): Promise<T> {
-  if (active >= MAX_PARALLEL) await new Promise<void>((resolve) => waiting.push(resolve));
-  else active += 1;
-  try {
-    return await run();
-  } finally {
-    // The next one takes over this place
-    const next = waiting.shift();
-    if (next) next();
-    else active -= 1;
-  }
 }
 
 /** Returns an empty file if the original is the better choice. */
@@ -96,7 +45,7 @@ async function makeThumbnail(source: string, target: string): Promise<Buffer | n
   if (stored) return stored;
   const stat = await fs.stat(source).catch(() => null);
   if (!stat || stat.size < MIN_BYTES) return null;
-  const open = await loadLibrary();
+  const open = await loadImageLibrary();
   if (!open) return null;
 
   // Damaged images and those that are too large fail here

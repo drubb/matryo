@@ -76,6 +76,15 @@ function storeSiteIcon(dataDir, origin, content) {
   fs.writeFileSync(path.join(iconDir, name), content);
 }
 
+/** A PNG of random pixels, which has about three bytes for each of them. */
+async function noisePng(width, height) {
+  const raw = { width, height, channels: 3 };
+  const image = await sharp(crypto.randomBytes(width * height * 3), { raw })
+    .png()
+    .toBuffer();
+  return new File([image], 'noise.png', { type: 'image/png' });
+}
+
 /** Describes the page when a browser test fails, since nobody can look at it on GitHub. */
 let describePage = null;
 
@@ -258,7 +267,7 @@ async function runHttpTests() {
       });
       assert.equal(mintWithBearer.status, 403);
       const file = new FormData();
-      file.append('file', new File([Buffer.alloc(64)], 'a.png', { type: 'image/png' }));
+      file.append('file', await noisePng(8, 8));
       const upload = await fetch(`${srv1.origin}/api/uploads`, {
         method: 'POST',
         // SvelteKit refuses forms from elsewhere, so this one needs the address of the server
@@ -627,10 +636,9 @@ async function runUploadAndBrowserTests() {
 
     await test('650 KB PNG upload succeeds with BODY_SIZE_LIMIT=11M and sends private Cache-Control', async () => {
       const fd = new FormData();
-      fd.append(
-        'file',
-        new File([Buffer.alloc(650 * 1024, 0x42)], 'big.png', { type: 'image/png' }),
-      );
+      const image = await noisePng(500, 450);
+      assert.ok(image.size > 650 * 1024);
+      fd.append('file', image);
       const upRes = await fetch(`${srv.origin}/api/uploads`, {
         method: 'POST',
         headers: { Origin: srv.origin, Cookie: cookie },
@@ -641,6 +649,16 @@ async function runUploadAndBrowserTests() {
       const getRes = await fetch(`${srv.origin}${url}`, { headers: { Cookie: cookie } });
       assert.equal(getRes.status, 200);
       assert.equal(getRes.headers.get('cache-control'), 'private, max-age=31536000, immutable');
+
+      const broken = new FormData();
+      broken.append('file', new File(['no image'], 'a.png', { type: 'image/png' }));
+      const refused = await fetch(`${srv.origin}/api/uploads`, {
+        method: 'POST',
+        headers: { Origin: srv.origin, Cookie: cookie },
+        body: broken,
+      });
+      assert.equal(refused.status, 400);
+      assert.match((await refused.json()).error, /cannot be read/);
     });
 
     await test('T1 & S1: small chunked login works, oversized chunked login is capped/rejected', async () => {
@@ -1573,11 +1591,7 @@ async function runUploadAndBrowserTests() {
       const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
       const add = (column, body) => api(`/api/columns/${column}/entries`, 'POST', body);
       const image = new FormData();
-      const noise = { width: 1000, height: 500, channels: 3 };
-      const png = await sharp(crypto.randomBytes(1000 * 500 * 3), { raw: noise })
-        .png()
-        .toBuffer();
-      image.append('file', new File([png], 'noise.png', { type: 'image/png' }));
+      image.append('file', await noisePng(1000, 500));
       const upload = await fetch(`${srv.origin}/api/uploads`, {
         method: 'POST',
         headers: { Origin: srv.origin, Cookie: cookie },
@@ -1585,7 +1599,7 @@ async function runUploadAndBrowserTests() {
       });
       const { url: imageUrl } = await upload.json();
       for (const [address, type] of [
-        [imageUrl, 'image/png'],
+        [imageUrl, 'image/webp'],
         [`${imageUrl}?thumbnail`, 'image/webp'],
       ]) {
         const res = await fetch(srv.origin + address, { headers: { Cookie: cookie } });
@@ -1821,7 +1835,7 @@ async function runUploadAndBrowserTests() {
       const cookie = login.headers.getSetCookie()[0].split(';')[0];
       const [name, value] = cookie.split('=');
       const fd = new FormData();
-      fd.append('file', new File([Buffer.alloc(64, 0x42)], 'a.png', { type: 'image/png' }));
+      fd.append('file', await noisePng(8, 8));
       const upload = await fetch(`${srv.origin}/api/uploads`, {
         method: 'POST',
         headers: { Origin: srv.origin, Cookie: cookie },
