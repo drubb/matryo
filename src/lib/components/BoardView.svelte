@@ -31,27 +31,19 @@
     UpdateEntryPayload,
   } from '#lib/types.js';
   import { canAddVotes, toVotingState } from '#lib/voting.js';
-  import ActivityModal from './ActivityModal.svelte';
   import AddColumn from './AddColumn.svelte';
-  import ArchiveModal from './ArchiveModal.svelte';
   import AttachmentList from './AttachmentList.svelte';
   import BoardFilterBar from './BoardFilterBar.svelte';
   import BoardHeader from './BoardHeader.svelte';
   import Breadcrumbs from './Breadcrumbs.svelte';
-  import BulkEditModal from './BulkEditModal.svelte';
   import Column from './Column.svelte';
   import CommentList from './CommentList.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
-  import ConvertModal from './ConvertModal.svelte';
   import CreateEntryForm from './CreateEntryForm.svelte';
   import EntryCard from './EntryCard.svelte';
-  import EntryDetailsModal from './EntryDetailsModal.svelte';
-  import EntryModal from './EntryModal.svelte';
-  import SaveTemplateModal from './SaveTemplateModal.svelte';
+  import LazyModal from './LazyModal.svelte';
   import SelectionBar from './SelectionBar.svelte';
-  import ShareModal from './ShareModal.svelte';
   import VoteList from './VoteList.svelte';
-  import VotingModal from './VotingModal.svelte';
 
   let {
     initialDetail,
@@ -178,8 +170,13 @@
     };
   });
 
+  const loadEntryModal = () => import('./EntryModal.svelte');
+  const loadEntryDetailsModal = () => import('./EntryDetailsModal.svelte');
+
   /** Board pages only carry shortened entries, so the full one is loaded for editing. */
   async function openEntry(entry: { id: string }) {
+    // Loads the dialog at the same time. If that fails, `LazyModal` says so.
+    (readOnly ? loadEntryDetailsModal() : loadEntryModal()).catch(() => {});
     try {
       editingEntry = await apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(entry.id)}`);
     } catch (err) {
@@ -699,114 +696,186 @@
   {/if}
 </div>
 
-<EntryModal
+<LazyModal
   open={editingEntry !== null && !readOnly}
-  entry={editingEntry}
-  currentBoardId={board.id}
-  currentColumnId={editingLocation?.column.id ?? null}
-  currentIndex={editingLocation?.index ?? 0}
-  isSorted={sort.active}
-  {voting}
-  localColumns={boardState.isCollection
-    ? []
-    : columns.map((c) => ({ id: c.id, title: c.title, itemCount: c.entries.length }))}
-  {boardTree}
-  {owner}
-  {labels}
-  onCountsChanged={setCounts}
-  onSave={saveEntry}
-  onArchive={canManageEditing ? setArchived : undefined}
-  onDuplicate={canManageEditing ? duplicateEntry : undefined}
-  onDelete={canManageEditing ? deleteEntry : undefined}
-  onClose={() => (editingEntry = null)}
-/>
-
-<BulkEditModal
-  kind={bulkEdit}
-  entries={selection.entries}
-  currentBoardId={board.id}
-  {boardTree}
-  {owner}
-  {labels}
-  busy={selection.busy}
-  onApply={runOnSelection}
-  onClose={() => (bulkEdit = null)}
-/>
-
-<EntryDetailsModal
-  entry={readOnly ? editingEntry : null}
-  {labels}
-  onClose={() => (editingEntry = null)}
+  load={loadEntryModal}
+  onFail={() => (editingEntry = null)}
 >
-  {#snippet children(entry)}
-    {#if voting}
-      <VoteList {entry} {voting} onChanged={(counts) => setCounts(entry.id, counts)} />
-    {/if}
-    <AttachmentList
-      entryId={entry.id}
-      canWrite={false}
-      onCountChanged={(attachmentCount) => setCounts(entry.id, { attachmentCount })}
-    />
-    <CommentList
-      entryId={entry.id}
-      canWrite={false}
-      onCountChanged={(commentCount) => setCounts(entry.id, { commentCount })}
+  {#snippet children(EntryModal)}
+    <EntryModal
+      open={editingEntry !== null && !readOnly}
+      entry={editingEntry}
+      currentBoardId={board.id}
+      currentColumnId={editingLocation?.column.id ?? null}
+      currentIndex={editingLocation?.index ?? 0}
+      isSorted={sort.active}
+      {voting}
+      localColumns={boardState.isCollection
+        ? []
+        : columns.map((c) => ({ id: c.id, title: c.title, itemCount: c.entries.length }))}
+      {boardTree}
+      {owner}
+      {labels}
+      onCountsChanged={setCounts}
+      onSave={saveEntry}
+      onArchive={canManageEditing ? setArchived : undefined}
+      onDuplicate={canManageEditing ? duplicateEntry : undefined}
+      onDelete={canManageEditing ? deleteEntry : undefined}
+      onClose={() => (editingEntry = null)}
     />
   {/snippet}
-</EntryDetailsModal>
+</LazyModal>
 
-<ShareModal
+<LazyModal
+  open={bulkEdit !== null}
+  load={() => import('./BulkEditModal.svelte')}
+  onFail={() => (bulkEdit = null)}
+>
+  {#snippet children(BulkEditModal)}
+    <BulkEditModal
+      kind={bulkEdit}
+      entries={selection.entries}
+      currentBoardId={board.id}
+      {boardTree}
+      {owner}
+      {labels}
+      busy={selection.busy}
+      onApply={runOnSelection}
+      onClose={() => (bulkEdit = null)}
+    />
+  {/snippet}
+</LazyModal>
+
+<LazyModal
+  open={editingEntry !== null && readOnly}
+  load={loadEntryDetailsModal}
+  onFail={() => (editingEntry = null)}
+>
+  {#snippet children(EntryDetailsModal)}
+    <EntryDetailsModal
+      entry={readOnly ? editingEntry : null}
+      {labels}
+      onClose={() => (editingEntry = null)}
+    >
+      {#snippet children(entry)}
+        {#if voting}
+          <VoteList {entry} {voting} onChanged={(counts) => setCounts(entry.id, counts)} />
+        {/if}
+        <AttachmentList
+          entryId={entry.id}
+          canWrite={false}
+          onCountChanged={(attachmentCount) => setCounts(entry.id, { attachmentCount })}
+        />
+        <CommentList
+          entryId={entry.id}
+          canWrite={false}
+          onCountChanged={(commentCount) => setCounts(entry.id, { commentCount })}
+        />
+      {/snippet}
+    </EntryDetailsModal>
+  {/snippet}
+</LazyModal>
+
+<LazyModal
   open={shareOpen}
-  boardId={board.id}
-  boardTitle={board.title}
-  isOwner={initialDetail.access === 'owner'}
-  isPublic={initialDetail.isPublic}
-  currentUsername={username}
-  onClose={() => (shareOpen = false)}
-/>
+  load={() => import('./ShareModal.svelte')}
+  onFail={() => (shareOpen = false)}
+>
+  {#snippet children(ShareModal)}
+    <ShareModal
+      open={shareOpen}
+      boardId={board.id}
+      boardTitle={board.title}
+      isOwner={initialDetail.access === 'owner'}
+      isPublic={initialDetail.isPublic}
+      currentUsername={username}
+      onClose={() => (shareOpen = false)}
+    />
+  {/snippet}
+</LazyModal>
 
-<VotingModal
+<LazyModal
   open={votingOpen}
-  voting={initialDetail.voting}
-  onSave={saveVoting}
-  onReset={confirmRemovingVotes}
-  onClose={() => (votingOpen = false)}
-/>
+  load={() => import('./VotingModal.svelte')}
+  onFail={() => (votingOpen = false)}
+>
+  {#snippet children(VotingModal)}
+    <VotingModal
+      open={votingOpen}
+      voting={initialDetail.voting}
+      onSave={saveVoting}
+      onReset={confirmRemovingVotes}
+      onClose={() => (votingOpen = false)}
+    />
+  {/snippet}
+</LazyModal>
 
-<ActivityModal open={activityOpen} boardId={board.id} onClose={() => (activityOpen = false)} />
+<LazyModal
+  open={activityOpen}
+  load={() => import('./ActivityModal.svelte')}
+  onFail={() => (activityOpen = false)}
+>
+  {#snippet children(ActivityModal)}
+    <ActivityModal open={activityOpen} boardId={board.id} onClose={() => (activityOpen = false)} />
+  {/snippet}
+</LazyModal>
 
-<ArchiveModal
+<LazyModal
   open={archiveOpen}
-  boardId={board.id}
-  onRestore={readOnly ? undefined : (entry) => setArchived(entry, false)}
-  onEdit={(entry) => {
-    archiveOpen = false;
-    if (isContainerType(entry.type)) void goto(boardHref(entry.id));
-    else void openEntry(entry);
-  }}
-  onClose={() => (archiveOpen = false)}
-/>
+  load={() => import('./ArchiveModal.svelte')}
+  onFail={() => (archiveOpen = false)}
+>
+  {#snippet children(ArchiveModal)}
+    <ArchiveModal
+      open={archiveOpen}
+      boardId={board.id}
+      onRestore={readOnly ? undefined : (entry) => setArchived(entry, false)}
+      onEdit={(entry) => {
+        archiveOpen = false;
+        if (isContainerType(entry.type)) void goto(boardHref(entry.id));
+        else void openEntry(entry);
+      }}
+      onClose={() => (archiveOpen = false)}
+    />
+  {/snippet}
+</LazyModal>
 
-<SaveTemplateModal
+<LazyModal
   open={saveTemplateOpen}
-  boardTitle={board.title}
-  columnTitles={columns.map((c) => c.title)}
-  entryCount={allEntries.length}
-  canShare={hasOtherUsers}
-  onSave={saveTemplate}
-  onClose={() => (saveTemplateOpen = false)}
-/>
+  load={() => import('./SaveTemplateModal.svelte')}
+  onFail={() => (saveTemplateOpen = false)}
+>
+  {#snippet children(SaveTemplateModal)}
+    <SaveTemplateModal
+      open={saveTemplateOpen}
+      boardTitle={board.title}
+      columnTitles={columns.map((c) => c.title)}
+      entryCount={allEntries.length}
+      canShare={hasOtherUsers}
+      onSave={saveTemplate}
+      onClose={() => (saveTemplateOpen = false)}
+    />
+  {/snippet}
+</LazyModal>
 
-<ConvertModal
+<LazyModal
   open={convertTarget !== null}
-  sourceType={convertTarget?.type ?? 'board'}
-  title={convertTarget?.title ?? ''}
-  entryCount={convertTarget?.entryCount ?? 0}
-  columnCount={convertTarget?.columnCount ?? 0}
-  {templates}
-  onConvert={convert}
-  onClose={() => (convertTarget = null)}
-/>
+  load={() => import('./ConvertModal.svelte')}
+  onFail={() => (convertTarget = null)}
+>
+  {#snippet children(ConvertModal)}
+    <ConvertModal
+      open={convertTarget !== null}
+      sourceType={convertTarget?.type ?? 'board'}
+      title={convertTarget?.title ?? ''}
+      entryCount={convertTarget?.entryCount ?? 0}
+      columnCount={convertTarget?.columnCount ?? 0}
+      {templates}
+      onConvert={convert}
+      onClose={() => (convertTarget = null)}
+    />
+  {/snippet}
+</LazyModal>
 
 <ConfirmDialog
   open={pendingConfirm !== null}

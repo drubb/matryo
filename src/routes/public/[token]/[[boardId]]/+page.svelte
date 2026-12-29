@@ -13,8 +13,8 @@
   import Breadcrumbs from '#lib/components/Breadcrumbs.svelte';
   import Column from '#lib/components/Column.svelte';
   import EntryCard from '#lib/components/EntryCard.svelte';
-  import EntryDetailsModal from '#lib/components/EntryDetailsModal.svelte';
   import EntryMeta from '#lib/components/EntryMeta.svelte';
+  import LazyModal from '#lib/components/LazyModal.svelte';
   import MatryoLogo from '#lib/components/MatryoLogo.svelte';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import Toast from '#lib/components/Toast.svelte';
@@ -47,8 +47,12 @@
   const loadEntry = (id: string) =>
     apiRequest<PublicEntryDetail>(`${api}/entries/${encodeURIComponent(id)}`);
 
+  const loadDetailsModal = () => import('#lib/components/EntryDetailsModal.svelte');
+
   /** The board only has the first lines of a text. */
   async function openEntry(entry: EntrySummary) {
+    // Loads the dialog at the same time. If that fails, `LazyModal` says so.
+    loadDetailsModal().catch(() => {});
     try {
       opened = await loadEntry(entry.id);
     } catch (err) {
@@ -174,43 +178,47 @@
   {/key}
 </div>
 
-<EntryDetailsModal entry={opened?.entry ?? null} {labels} onClose={() => (opened = null)}>
-  {#snippet children()}
-    {#if voting && openedOnBoard}
-      {const entry = $derived(openedOnBoard)}
-      <section class="space-y-2" aria-labelledby="public-votes">
-        <h2 id="public-votes" class="text-xs font-medium text-[var(--text-secondary)]">
-          {m.votes()} ({entry.voteCount})
-        </h2>
-        <VoteControl
-          count={entry.myVotes}
-          title={entry.title}
-          stackable={voting.stackable}
-          canAdd={canAddVotes(voting)}
-          onChange={(count) => vote(entry, count)}
-        />
-        {#if voting.limit !== null}
-          <p class="text-xs text-[var(--text-secondary)]">{describeVotesLeft(voting)}</p>
+<LazyModal open={opened !== null} load={loadDetailsModal} onFail={() => (opened = null)}>
+  {#snippet children(EntryDetailsModal)}
+    <EntryDetailsModal entry={opened?.entry ?? null} {labels} onClose={() => (opened = null)}>
+      {#snippet children()}
+        {#if voting && openedOnBoard}
+          {const entry = $derived(openedOnBoard)}
+          <section class="space-y-2" aria-labelledby="public-votes">
+            <h2 id="public-votes" class="text-xs font-medium text-[var(--text-secondary)]">
+              {m.votes()} ({entry.voteCount})
+            </h2>
+            <VoteControl
+              count={entry.myVotes}
+              title={entry.title}
+              stackable={voting.stackable}
+              canAdd={canAddVotes(voting)}
+              onChange={(count) => vote(entry, count)}
+            />
+            {#if voting.limit !== null}
+              <p class="text-xs text-[var(--text-secondary)]">{describeVotesLeft(voting)}</p>
+            {/if}
+          </section>
         {/if}
-      </section>
-    {/if}
-    {#if opened?.attachments.length}
-      <section class="space-y-2" aria-labelledby="public-files">
-        <h2 id="public-files" class="text-xs font-medium text-[var(--text-secondary)]">
-          {m.files()} ({opened.attachments.length})
-        </h2>
-        <ul
-          class="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-app)]"
-        >
-          {#each opened.attachments as attachment (attachment.id)}
-            <li class="flex items-center gap-2 px-3 py-1.5">
-              <AttachmentLink {attachment} href={`${api}/attachments/${attachment.id}`} />
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/if}
+        {#if opened?.attachments.length}
+          <section class="space-y-2" aria-labelledby="public-files">
+            <h2 id="public-files" class="text-xs font-medium text-[var(--text-secondary)]">
+              {m.files()} ({opened.attachments.length})
+            </h2>
+            <ul
+              class="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-app)]"
+            >
+              {#each opened.attachments as attachment (attachment.id)}
+                <li class="flex items-center gap-2 px-3 py-1.5">
+                  <AttachmentLink {attachment} href={`${api}/attachments/${attachment.id}`} />
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+      {/snippet}
+    </EntryDetailsModal>
   {/snippet}
-</EntryDetailsModal>
+</LazyModal>
 
 <Toast />
