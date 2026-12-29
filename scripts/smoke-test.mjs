@@ -7,6 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import sharp from 'sharp';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -1572,22 +1573,30 @@ async function runUploadAndBrowserTests() {
       const columnId = (await api(`/api/boards/${board.id}`)).columns[0].id;
       const add = (column, body) => api(`/api/columns/${column}/entries`, 'POST', body);
       const image = new FormData();
-      const pixel =
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-      image.append(
-        'file',
-        new File([Buffer.from(pixel, 'base64')], 'pixel.png', { type: 'image/png' }),
-      );
+      const noise = { width: 1000, height: 500, channels: 3 };
+      const png = await sharp(crypto.randomBytes(1000 * 500 * 3), { raw: noise })
+        .png()
+        .toBuffer();
+      image.append('file', new File([png], 'noise.png', { type: 'image/png' }));
       const upload = await fetch(`${srv.origin}/api/uploads`, {
         method: 'POST',
         headers: { Origin: srv.origin, Cookie: cookie },
         body: image,
       });
       const { url: imageUrl } = await upload.json();
+      for (const [address, type] of [
+        [imageUrl, 'image/png'],
+        [`${imageUrl}?thumbnail`, 'image/webp'],
+      ]) {
+        const res = await fetch(srv.origin + address, { headers: { Cookie: cookie } });
+        assert.equal(res.headers.get('content-type'), type);
+        assert.match(res.headers.get('cache-control'), /immutable/);
+        assert.equal((await fetch(srv.origin + address)).status, 401);
+      }
       const card = await add(columnId, {
         type: 'card',
         title: 'Public Card',
-        description: `![A pixel](${imageUrl})\n\nThe whole text`,
+        description: `![Noise](${imageUrl})\n\nThe whole text`,
       });
       const attached = await fetch(`${srv.origin}/api/entries/${card.id}/attachments`, {
         method: 'POST',
@@ -1672,12 +1681,18 @@ async function runUploadAndBrowserTests() {
       );
       assert.ok(!entryButtons.some((label) => /delete|favorite|vote|edit /i.test(label)));
 
+      // Cards have a small version of the image, and the dialog has the original
+      await visitor.waitForFunction(
+        (sel) => document.querySelector(sel)?.naturalWidth === 640,
+        {},
+        `#entry-${card.id} img`,
+      );
       await visitor.click(`#entry-${card.id} button`);
       await visitor.waitForFunction(() =>
         document.querySelector('dialog[open]')?.innerText.includes('The whole text'),
       );
       await visitor.waitForFunction(
-        () => document.querySelector('dialog[open] img')?.naturalWidth === 1,
+        () => document.querySelector('dialog[open] img')?.naturalWidth === 1000,
       );
       const download = await visitor.$eval('dialog[open] a[download]', (a) =>
         fetch(a.href).then((r) => r.text()),

@@ -24,6 +24,7 @@
   import { onImageError } from '#lib/image-error.js';
   import type { EntryDropMode } from '#lib/dnd.js';
   import { summarizeMarkdown } from '#lib/markdown-summary.js';
+  import { thumbnailUrl } from '#lib/thumbnail-url.js';
   import { touchDrag } from '#lib/touch-drag.js';
   import { canAddVotes, type VotingState } from '#lib/voting.js';
   import EntryMeta from './EntryMeta.svelte';
@@ -237,7 +238,7 @@
             >
               {#if entry.previewImage && !imageBroken}
                 <img
-                  src={entry.previewImage}
+                  src={thumbnailUrl(entry.previewImage)}
                   alt={entry.title}
                   loading="lazy"
                   class="h-full w-full object-cover transition-opacity hover:opacity-95"
@@ -387,7 +388,7 @@
                     class="entry-extra mt-2 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]"
                   >
                     <img
-                      src={mdSummary.firstImageUrl}
+                      src={thumbnailUrl(mdSummary.firstImageUrl)}
                       alt=""
                       loading="lazy"
                       referrerpolicy="no-referrer"

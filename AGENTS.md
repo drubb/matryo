@@ -12,6 +12,7 @@ Matryo is a self-hosted **nested Kanban** web app with private accounts (`src/`)
 - **Runtime:** **Node.js `>= 24.7.0`** (uses built-in `node:sqlite` `DatabaseSync` and `crypto.argon2Sync`)
 - **Frontend:** Svelte 5 (runes), SvelteKit 3 (`@sveltejs/adapter-node`), Tailwind CSS v4, `@lucide/svelte`
 - **Texts:** Paraglide JS (`@inlang/paraglide-js`), in English and German
+- **Images:** `sharp`
 - **Validation & Content:** `zod`, `marked`, `dompurify`, `highlight.js`, `mermaid`
 - **Tests & QA:** Vitest, `svelte-check` (TypeScript 7), `pour` (WCAG 2.2 checks)
 - **Import alias:** `#lib/*` → `./src/lib/*`
@@ -64,6 +65,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/lib/server/board-path.ts` — Where an entry is (`locationOf`, `getBreadcrumbs`, `isArchived`). It must not import `boards.ts`, since `inbox.ts` and others that `boards.ts` needs use it too.
 - `src/lib/server/link-lookup.ts` — Finds links that are saved already (`normalizeUrlForLookup`), for the hint about duplicates and for imports.
 - `src/lib/server/preview-images.ts` — Copies remote preview images into `uploads/`, in the background when a link is saved, after an import, and once per server start.
+- `src/lib/server/thumbnails.ts` — Small WebP versions of uploads for cards (`?thumbnail`, `thumbnailUrl` in the browser), made with `sharp` on the first request and stored in `thumbnails/` next to `uploads/`. A cache only: not part of exports or backups. It blocks all decoders but those for uploads. Whenever there is no thumbnail, the original is sent. An empty file means that the original is the better choice.
 - `src/lib/server/site-icons.ts` — Site icons for links without a preview image, stored in `site-icons/` next to `uploads/`. A cache only: not part of exports or backups. SVG is allowed only here (never in `uploads/`), only in `<img>`, and only with the `sandbox` policy that `/api/site-icon` sends.
 - `scripts/create-backup.mjs` — Creates a backup, for `scripts/backup.mjs` and for the scheduled ones in `src/lib/server/scheduled-backups.ts`. The names of the backup folders are the only record of when one was made. `jobs.ts` runs recurring tasks (`startJob`).
 - `src/lib/server/my-work.ts` — Entries with a due date or assigned to the user from all boards (`listWork`). `src/lib/my-work.ts` groups them in the browser, whose time zone decides what is due today.
@@ -85,7 +87,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
 - `src/routes/api/` — REST endpoints (`auth`, `boards`, `calendar`, `columns`, `entries`, `templates`, `labels`, `trash`, `export`, `import`, `attachments`, `inbox`, `push`, `mcp`, `public`, `search`, `settings`, `events`, `users` (names to share with), `links/preview`, `site-icon`, and `admin` for account management).
 - `extension/` — Chrome Companion Extension (`popup.html`, `popup.js`, `popup.css`, `lib/metadata.js`, `manifest.json`). `lib/url.js` is generated, do not edit it.
 - `docs/` — Documentation for users and admins (`installation`, `administration`, `user-guide`, `security`). `README.md` only has the pitch, the quick start, and links. The name of its screenshot ends with the version it shows (`screenshot-X.Y.Z.png`), so that browsers never show an old one. Rename it only together with a new picture. The social preview is uploaded separately in the settings of the GitHub repository. `CONTRIBUTING.md` covers development. Update the matching page when behavior changes.
-- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `board-sort`, `bulk`, `calendar`, `collaboration`, `compression`, `content`, `extension`, `import-content`, `inbox`, `label-colors`, `languages`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `people`, `preview`, `public-links`, `push`, `reminders`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `versions`, `visitor-votes`, `votes`).
+- `tests/` — Vitest unit tests (`access`, `accounts`, `attachments`, `auth`, `boards`, `board-filter`, `board-sort`, `bulk`, `calendar`, `collaboration`, `compression`, `content`, `extension`, `import-content`, `inbox`, `label-colors`, `languages`, `links`, `markdown`, `mcp`, `my-work`, `organize`, `people`, `preview`, `public-links`, `push`, `reminders`, `scheduled-backups`, `search`, `shortcuts`, `share-target`, `sharing`, `templates`, `thumbnails`, `versions`, `visitor-votes`, `votes`).
 
 ## Conventions & Gotchas
 
@@ -133,7 +135,7 @@ Before finishing code changes, run `pnpm format && pnpm lint && pnpm check && pn
   - Use `requireSession` for everything API tokens must never do, such as managing tokens, accounts, and imports. A new endpoint needs a session until it is added to `api-scopes.ts`, and `tests/access.test.ts` has to list the same scopes.
   - Every answer without a `Cache-Control` of its own gets `private, no-store` from `hooks.server.ts`. Set another one only for content that may stay on the device. Signing out sends `Clear-Site-Data: "cache"`, which deletes images from the browser.
   - Do not send bookmarked URLs to third-party favicon proxies (`/api/site-icon` downloads `${origin}/favicon.ico`, or else an icon named in the home page's HTML, and redirects the browser there only for private networks; `LinkFallbackPreview.svelte` keeps `referrerpolicy="no-referrer"`).
-- **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files), `uploads/`, and `site-icons/` under `/app/data`. Never commit `data/` or `.env`.
+- **Docker & persistence:** `Dockerfile` uses `node:26-slim`, installs `pnpm@12` via `npm` (Node 26 does not bundle `corepack`), runs as `USER node`, and stores SQLite (`matryo.db` + WAL files), `uploads/`, `site-icons/`, and `thumbnails/` under `/app/data`. `sharp` is the only dependency with native code, so the `Dockerfile` installs the production dependencies for the platform of the image (`--cpu`). Never commit `data/` or `.env`.
 - **Known static a11y baseline:** `pnpm a11y:static` reports two pre-existing items on `src/app.html` (`landmark-one-main`, `page-heading-one`). Do not introduce new findings. It misreads self-closing icons with an explicit `aria-hidden` as open elements; Lucide icons set that attribute themselves.
 
 ## Release Workflow

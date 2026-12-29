@@ -19,6 +19,7 @@ import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
 import { scheduleReminders } from '#lib/server/reminders.js';
 import { scheduleBackups } from '#lib/server/scheduled-backups.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
+import { scheduleThumbnailCleanup } from '#lib/server/thumbnails.js';
 import { scheduleUploadCleanup } from '#lib/server/uploads.js';
 import { adoptVisitorVotes, readPublicVoter } from '#lib/server/visitor-votes.js';
 
@@ -89,6 +90,7 @@ export const handle: Handle = ({ event, resolve }) => {
   scheduleUploadCleanup(db);
   schedulePreviewImageBackfill(db);
   scheduleSiteIconCleanup(db);
+  scheduleThumbnailCleanup();
   ensureSetupCode(db);
   const rawToken = event.cookies.get(SESSION_COOKIE_NAME);
   const session = getSessionUser(db, rawToken);

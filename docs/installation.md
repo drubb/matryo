@@ -28,7 +28,7 @@ docker run -d \
   ghcr.io/drubb/matryo:latest
 ```
 
-The volume at `/app/data` holds the database, `uploads/`, and `site-icons/`. Without it, your data is lost when the container is replaced.
+The volume at `/app/data` holds the database, `uploads/`, `site-icons/`, and `thumbnails/`. Without it, your data is lost when the container is replaced.
 
 The container runs as the user `node` (UID 1000). If you mount a folder of the host instead of a volume, that user needs write access to it. The built-in health check requests `/api/auth/status`, which works without signing in.
 
@@ -61,6 +61,8 @@ node --env-file=.env build
 
 `pnpm start` also starts the server, but does not read `.env`. Use it when your shell, systemd, or hosting platform sets the variables.
 
+Cards show small versions of images, which the server creates with [sharp](https://sharp.pixelplumbing.com). It needs a 64-bit ARM processor, or an x86-64 one that supports x86-64-v2, like almost all from the last ten years. Where it does not work, Matryo writes a message to the log and shows the original images.
+
 ## First account
 
 While there is no account, Matryo writes a one-time setup code to the server log and asks for it at `/login`. The code appears on the first request, such as the health check or opening the page.
@@ -76,7 +78,7 @@ For public deployments, set `MATRYO_USERNAME` and `MATRYO_PASSWORD` before the f
 | `PORT`                     | `3000`                          | HTTP port of the production server. The development server uses `5173`.                                                                                                             |
 | `ORIGIN`                   | _(required)_                    | Public address, such as `https://your-domain.example`. It is used to check where requests come from. Without it, the server assumes HTTPS and rejects sign-ins over plain HTTP.     |
 | `BODY_SIZE_LIMIT`          | `512K` (`256M` in Docker)       | Largest accepted request. Set it to `256M` without Docker, so that attached files, images (up to 10 MB), and imports (which contain all of them) work.                              |
-| `DATABASE_PATH`            | `./data/matryo.db`              | Path of the SQLite database. `uploads/` and `site-icons/` are stored next to it. The Docker image uses `/app/data/matryo.db`.                                                       |
+| `DATABASE_PATH`            | `./data/matryo.db`              | Path of the SQLite database. `uploads/`, `site-icons/`, and `thumbnails/` are stored next to it. The Docker image uses `/app/data/matryo.db`.                                       |
 | `COOKIE_SECURE`            | `false`                         | Set it to `true` when Matryo is served over HTTPS.                                                                                                                                  |
 | `MATRYO_USERNAME`          | _(unset)_                       | Username of the first account, an admin, created on the first start.                                                                                                                |
 | `MATRYO_PASSWORD`          | _(unset)_                       | Password of the first account.                                                                                                                                                      |

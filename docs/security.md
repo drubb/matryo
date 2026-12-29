@@ -106,6 +106,10 @@ Push messages only reach a phone or computer through the service of the browser'
 
 Matryo creates the key it identifies itself with when it is first needed, and keeps it in the database. Exports do not contain it, but backups do, together with the addresses of the devices. Whoever has a backup could send messages to these devices, which is one more reason to keep it safe.
 
+## Images
+
+The server opens uploaded images and preview images of links to create small versions for cards. It only reads PNG, JPEG, WebP, GIF, and AVIF, whatever the name of a file says, and refuses images with more than 50 million pixels. Cards then show the original. Small versions have the same access rules as their image, and contain no data about the camera or the place. The original keeps such data.
+
 ## Requests to other sites
 
 Matryo downloads titles, preview images, and site icons from the pages you save. This built-in fetcher blocks private and reserved IPv4 and IPv6 addresses, checks every redirect, connects only to the address it has checked, and limits the size of pages and images.

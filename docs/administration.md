@@ -19,7 +19,7 @@ pnpm reset-password <username>   # without Docker
 
 ## Backups
 
-A backup is a folder with a consistent copy of the database and `uploads/`, which holds images and attached files. It contains the data of all accounts, so keep it as safe as the server itself. Site icons (`site-icons/`) are not included, because Matryo downloads them again when they are needed.
+A backup is a folder with a consistent copy of the database and `uploads/`, which holds images and attached files. It contains the data of all accounts, so keep it as safe as the server itself. Site icons (`site-icons/`) and small versions of images (`thumbnails/`) are not included, because Matryo downloads or creates them again when they are needed.
 
 ### Scheduled backups
 

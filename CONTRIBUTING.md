@@ -50,6 +50,7 @@ Open `http://localhost:5173`. On the first run, Matryo prints a one-time setup c
 
 - Frontend: Svelte 5, SvelteKit, Tailwind CSS v4, Lucide icons
 - Server and storage: Node.js with `@sveltejs/adapter-node`, the built-in `node:sqlite` in WAL mode, and `crypto.argon2Sync`
+- Images: `sharp`
 - Content and validation: `zod`, `marked`, `dompurify`, `highlight.js`, `mermaid`
 - Tooling: TypeScript, Vite, Vitest, `svelte-check`, `pour`
 

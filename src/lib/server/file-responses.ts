@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { DomainError } from './errors.js';
 import { getSiteIcon } from './site-icons.js';
+import { getThumbnail } from './thumbnails.js';
 import { getUploadsDir } from './uploads.js';
 
 /** Answers with files. Callers check access. */
@@ -18,11 +19,17 @@ const MIME_BY_EXT: Record<string, string> = {
 
 export const notFound = (): Response => new Response('Not found', { status: 404 });
 
-export async function sendUpload(filename: string, cacheControl: string): Promise<Response> {
-  const ext = path.extname(filename).slice(1).toLowerCase();
-  const data = await fs.readFile(path.join(getUploadsDir(), filename)).catch(() => null);
+/** With `?thumbnail`, sends a small version of the image, if there is a reason to have one. */
+export async function sendUpload(
+  filename: string,
+  { searchParams }: URL,
+  cacheControl: string,
+): Promise<Response> {
+  const small = searchParams.has('thumbnail') ? await getThumbnail(filename) : null;
+  const ext = small ? 'webp' : path.extname(filename).slice(1).toLowerCase();
+  const data = small ?? (await fs.readFile(path.join(getUploadsDir(), filename)).catch(() => null));
   if (!data) return notFound();
-  return new Response(data, {
+  return new Response(new Uint8Array(data), {
     headers: {
       'Content-Type': MIME_BY_EXT[ext] ?? 'application/octet-stream',
       'Cache-Control': cacheControl,

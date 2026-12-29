@@ -10,7 +10,12 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN pnpm run build && pnpm prune --prod
+RUN pnpm run build
+
+# Only sharp has native code. This gets the files for the platform of the image, still natively.
+ARG TARGETARCH
+RUN rm -rf node_modules && pnpm install --prod --frozen-lockfile --os=linux --libc=glibc \
+    --cpu="$(echo "$TARGETARCH" | sed 's/^amd64$/x64/')"
 
 FROM node:26-slim AS runner
 WORKDIR /app
