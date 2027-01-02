@@ -70,14 +70,15 @@ function remind(db: DatabaseSync, user: Actor, from: string, to: string): void {
   );
   let added = 0;
   // Newest items come first, so what is due first is added last.
-  for (const item of listWork(db, user).toReversed()) {
+  // Those for entries that are done only show up if the entry is opened again.
+  for (const item of listWork(db, user, { includeDone: true }).toReversed()) {
     if (!item.dueDate || item.dueDate < from || item.dueDate > to) continue;
     const entryId = toDbId(user, item.id);
     const isMine =
       item.isAssigned || (item.assignees.length === 0 && ownerIdOf(db, entryId) === user.id);
     if (!isMine) continue;
     const { changes, lastInsertRowid } = insert.run(user.id, entryId, item.dueDate);
-    if (Number(changes) === 0) continue;
+    if (Number(changes) === 0 || item.isDone) continue;
     added++;
     queuePush(db, user, Number(lastInsertRowid));
   }

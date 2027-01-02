@@ -13,7 +13,8 @@ import { toVoting, type VotingRow } from './votes.js';
 
 /**
  * Copies of entries with everything inside them, for duplicates and templates. Comments, votes, earlier
- * versions, assigned people, favorites, archived entries, and members of boards stay out.
+ * versions, assigned people, favorites, archived entries, members of boards, and whether an entry is
+ * done stay out.
  */
 export interface ContentEntry {
   type: EntryType;
@@ -36,6 +37,8 @@ export interface ContentEntry {
 
 export interface ContentColumn {
   title: string;
+  /** Entries in such a column start as not done, like all copies. */
+  marksDone?: boolean;
   entries: ContentEntry[];
 }
 
@@ -70,7 +73,7 @@ interface EntryRow extends VotingRow {
 /** Reads entries as they are now. Callers check access, which applies to everything inside too. */
 function contentReader(db: DatabaseSync) {
   const columnsOf = db.prepare(
-    'SELECT id, title FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC',
+    'SELECT id, title, marks_done FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC',
   );
   const entriesOf = db.prepare(
     `SELECT * FROM entries WHERE column_id = ? AND archived_at IS NULL
@@ -88,9 +91,14 @@ function contentReader(db: DatabaseSync) {
   let count = 0;
 
   function readColumns(boardId: string): ContentColumn[] {
-    const columns = columnsOf.all(boardId) as Array<{ id: string; title: string }>;
-    return columns.map(({ id, title }) => ({
+    const columns = columnsOf.all(boardId) as Array<{
+      id: string;
+      title: string;
+      marks_done: number;
+    }>;
+    return columns.map(({ id, title, marks_done }) => ({
       title,
+      ...(marks_done ? { marksDone: true } : {}),
       entries: (entriesOf.all(id) as unknown as EntryRow[]).map(readEntry),
     }));
   }
@@ -176,7 +184,7 @@ function labelFinder(db: DatabaseSync, actor: Actor, ownerId: number) {
 export function contentWriter(db: DatabaseSync, actor: Actor, ownerId: number) {
   const findLabel = labelFinder(db, actor, ownerId);
   const insertColumn = db.prepare(
-    'INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)',
+    'INSERT INTO columns (id, board_id, title, position, marks_done) VALUES (?, ?, ?, ?, ?)',
   );
   const insertEntry = db.prepare(
     `INSERT INTO entries (id, column_id, type, title, description, position, url, preview_image,
@@ -191,9 +199,9 @@ export function contentWriter(db: DatabaseSync, actor: Actor, ownerId: number) {
   );
 
   function addColumns(boardId: string, columns: ContentColumn[]): void {
-    columns.forEach(({ title, entries }, position) => {
+    columns.forEach(({ title, marksDone, entries }, position) => {
       const columnId = crypto.randomUUID();
-      insertColumn.run(columnId, boardId, title, position);
+      insertColumn.run(columnId, boardId, title, position, Number(marksDone ?? false));
       entries.forEach((entry, index) => addEntry(columnId, entry, index));
     });
   }
@@ -267,6 +275,7 @@ const exportedEntrySchema = z
 export const exportedColumnsSchema = z.array(
   z.object({
     title: z.string().min(1).max(120),
+    marksDone: z.boolean().optional(),
     get entries() {
       return z.array(exportedEntrySchema);
     },
@@ -281,8 +290,9 @@ export function mapContent(
   columns: ContentColumn[],
   change: (entry: ContentEntry) => Omit<ExportedEntry, 'columns'>,
 ): ExportedColumn[] {
-  return columns.map(({ title, entries }) => ({
+  return columns.map(({ title, marksDone, entries }) => ({
     title,
+    marksDone,
     entries: entries.map((entry) => ({
       ...change(entry),
       ...(entry.columns && { columns: mapContent(entry.columns, change) }),

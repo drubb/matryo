@@ -7,7 +7,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 22;
+export const LATEST_SCHEMA_VERSION = 23;
 
 let singleton: DatabaseSync | null = null;
 
@@ -887,6 +887,18 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
           DELETE FROM entry_search_docs WHERE entry_id = old.id;
         END;
         PRAGMA user_version = 22;
+      `);
+    });
+  }
+
+  // Migration v23: entries that are done, and columns that mark what arrives in them as done.
+  // Nothing is marked here, since the name of a column does not tell what it is used for.
+  if (getSchemaVersion(db) < 23) {
+    withTransaction(db, () => {
+      db.exec(`
+        ALTER TABLE entries ADD COLUMN done_at TEXT;
+        ALTER TABLE columns ADD COLUMN marks_done INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 23;
       `);
     });
   }

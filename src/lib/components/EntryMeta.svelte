@@ -1,7 +1,9 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
   import {
+    CalendarCheck,
     CalendarClock,
+    CircleCheck,
     ListChecks,
     MessageSquare,
     Paperclip,
@@ -23,10 +25,11 @@
     votes = 0,
     now = new Date(),
     showAll = false,
+    showDone = false,
   }: {
     entry: Pick<
       EntrySummary,
-      'labelIds' | 'dueDate' | 'assignees' | 'commentCount' | 'attachmentCount'
+      'labelIds' | 'dueDate' | 'isDone' | 'assignees' | 'commentCount' | 'attachmentCount'
     >;
     labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
     tasks?: { done: number; total: number } | null;
@@ -35,14 +38,22 @@
     now?: Date;
     /** Lists every label and the full name of everyone, for places with enough space. */
     showAll?: boolean;
+    /** Says that the entry is done. Cards have a mark next to their title instead. */
+    showDone?: boolean;
   } = $props();
 
   let entryLabels = $derived(labels.filter((l) => entry.labelIds.includes(l.id)));
   let shownLabels = $derived(showAll ? entryLabels : entryLabels.slice(0, MAX_SHOWN));
   let shownPeople = $derived(showAll ? entry.assignees : entry.assignees.slice(0, MAX_SHOWN));
-  let dueState = $derived(entry.dueDate ? getDueState(entry.dueDate, now) : null);
+  let dueState = $derived(entry.dueDate && !entry.isDone ? getDueState(entry.dueDate, now) : null);
   let dueHint = $derived(
-    dueState === 'overdue' ? m.overdue() : dueState === 'today' ? m.due_today() : m.due(),
+    entry.isDone
+      ? m.done_was_due()
+      : dueState === 'overdue'
+        ? m.overdue()
+        : dueState === 'today'
+          ? m.due_today()
+          : m.due(),
   );
 </script>
 
@@ -58,8 +69,16 @@
   {/if}
 {/snippet}
 
-{#if entryLabels.length > 0 || entry.dueDate || tasks || entry.assignees.length > 0 || entry.commentCount > 0 || entry.attachmentCount > 0 || votes > 0}
+{#if entryLabels.length > 0 || entry.dueDate || (showDone && entry.isDone) || tasks || entry.assignees.length > 0 || entry.commentCount > 0 || entry.attachmentCount > 0 || votes > 0}
   <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium">
+    {#if showDone && entry.isDone}
+      <span
+        class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg-muted)] px-1.5 py-0.5 text-[var(--text-secondary)]"
+      >
+        <CircleCheck class="h-3 w-3 text-[var(--done)]" aria-hidden="true" />
+        {m.is_done()}
+      </span>
+    {/if}
     {#if entry.dueDate}
       <span
         title={`${dueHint}: ${entry.dueDate}`}
@@ -69,7 +88,11 @@
             ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'border-[var(--border)] bg-[var(--bg-muted)] text-[var(--text-muted)]'}"
       >
-        <CalendarClock class="h-3 w-3" aria-hidden="true" />
+        {#if entry.isDone}
+          <CalendarCheck class="h-3 w-3" aria-hidden="true" />
+        {:else}
+          <CalendarClock class="h-3 w-3" aria-hidden="true" />
+        {/if}
         <span class="sr-only">{dueHint}</span>
         {formatDueDate(entry.dueDate, now)}
       </span>

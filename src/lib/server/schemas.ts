@@ -156,9 +156,13 @@ export const updateColumnSchema = z
       .optional(),
     position: z.number().int().min(0).optional(),
     isFavorite: z.boolean().optional(),
+    marksDone: z.boolean().optional(),
+    /** Together with `marksDone`: whether entries that are in the column already become done too. */
+    completeEntries: z.boolean().optional(),
   })
   .refine(
-    (val) => val.title !== undefined || val.position !== undefined || val.isFavorite !== undefined,
+    ({ completeEntries, ...val }) =>
+      Object.values(val).some((v) => v !== undefined) && (!completeEntries || val.marksDone),
     { error: () => m.nothing_to_update() },
   );
 
@@ -169,11 +173,14 @@ const templateNameSchema = z
   .trim()
   .min(1, { error: () => m.template_name_is_required() })
   .max(120);
-const templateColumnSchema = z
-  .string()
-  .trim()
-  .min(1, { error: () => m.title_is_required() })
-  .max(120);
+const templateColumnSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, { error: () => m.title_is_required() })
+    .max(120),
+  marksDone: z.boolean().default(false),
+});
 
 export const createTemplateSchema = z
   .object({
@@ -197,11 +204,16 @@ export const updateTemplateSchema = z
     isShared: z.boolean(),
     columns: z.object({
       /** The columns that the changes are based on. Others mean that someone was faster. */
-      before: z.array(z.object({ title: z.string(), entryCount: z.number().int().min(0) })),
+      before: z.array(
+        z.object({
+          title: z.string(),
+          marksDone: z.boolean(),
+          entryCount: z.number().int().min(0),
+        }),
+      ),
       after: z
         .array(
-          z.object({
-            title: templateColumnSchema,
+          templateColumnSchema.extend({
             /** Position in `before`, which decides about the entries. New columns have none. */
             from: z.number().int().min(0).nullable(),
           }),
@@ -334,6 +346,10 @@ export const searchSchema = z.object({
   due: z.literal('none').optional(),
   dueFrom: dueDateSchema.optional(),
   dueTo: dueDateSchema.optional(),
+  done: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
@@ -399,6 +415,8 @@ export const updateEntrySchema = z
     siteName: z.string().trim().max(120).nullable().optional(),
     embedUrl: embedUrlSchema.nullable().optional(),
     dueDate: dueDateSchema.nullable().optional(),
+    /** Decides in place of the column if the entry is moved at the same time. */
+    isDone: z.boolean().optional(),
     labelIds: z.array(z.string().min(1)).max(50).optional(),
     assigneeIds: z.array(z.number().int().positive()).max(50).optional(),
     archived: z.boolean().optional(),
@@ -423,6 +441,7 @@ export const importEntrySchema = z.object({
   description: z.string().max(50000).default(''),
   url: httpUrlSchema.optional(),
   dueDate: dueDateSchema.nullable().optional(),
+  isDone: z.boolean().optional(),
   archived: z.boolean().optional(),
   labels: z
     .array(z.object({ name: labelNameSchema, color: z.enum(LABEL_COLORS) }))
@@ -528,6 +547,7 @@ export const bulkSchema = z.discriminatedUnion('action', [
     ids: bulkIdsSchema,
     dueDate: dueDateSchema.nullable(),
   }),
+  z.object({ action: z.literal('done'), ids: bulkIdsSchema, isDone: z.boolean() }),
   z.object({ action: z.literal('archive'), ids: bulkIdsSchema }),
   z.object({ action: z.literal('unarchive'), ids: bulkIdsSchema }),
   z.object({ action: z.literal('delete'), ids: bulkIdsSchema }),

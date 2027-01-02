@@ -18,6 +18,7 @@ interface Hit {
   url: string | null;
   site_name: string | null;
   due_date: string | null;
+  is_done: number;
   parent_board_id: string | null;
   parent_col_title: string | null;
 }
@@ -62,6 +63,9 @@ export function searchEntries(
     conditions.push('e.due_date <= ?');
     params.push(filters.dueTo);
   }
+  if (filters.done !== undefined) {
+    conditions.push(`e.done_at IS ${filters.done ? 'NOT NULL' : 'NULL'}`);
+  }
   const hasTerm = rawQuery.trim() !== '';
   if (hasTerm ? tokens.length === 0 : conditions.length === 0) return [];
 
@@ -70,6 +74,7 @@ export function searchEntries(
     .prepare(
       `${VISIBLE_BOARDS}
        SELECT e.id, e.type, e.title, e.description, e.url, e.site_name, e.due_date,
+         e.done_at IS NOT NULL AS is_done,
          c.board_id AS parent_board_id, c.title AS parent_col_title
        FROM ${
          hasTerm
@@ -116,6 +121,7 @@ export function searchEntries(
       ...(isContainer ? {} : { url: row.url }),
       location: locationOf(db, actor, boardId, isContainer ? null : row.parent_col_title),
       dueDate: row.due_date,
+      isDone: Boolean(row.is_done),
       archived: isArchived(db, row.id),
     });
   }

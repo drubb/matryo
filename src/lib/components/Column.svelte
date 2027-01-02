@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
-  import { GripVertical, Star, Trash2 } from '@lucide/svelte';
+  import { CircleCheck, GripVertical, Star, Trash2 } from '@lucide/svelte';
   import type {
     BoardTemplate,
     ColumnWithEntries,
@@ -31,9 +31,11 @@
     onToggleEntryKeyboardDrag,
     onRenameColumn,
     onToggleFavoriteColumn,
+    onToggleMarksDone,
     onDeleteColumn,
     onCreateEntry,
     onToggleFavoriteEntry,
+    onToggleDoneEntry,
     voting,
     onVote,
     onEditEntry,
@@ -59,9 +61,11 @@
     onToggleEntryKeyboardDrag?: (entry: EntrySummary) => void;
     onRenameColumn?: (columnId: string, title: string) => Promise<unknown>;
     onToggleFavoriteColumn?: (column: ColumnWithEntries) => void;
+    onToggleMarksDone?: (column: ColumnWithEntries) => void;
     onDeleteColumn?: (column: ColumnWithEntries) => void;
     onCreateEntry?: (columnId: string, payload: CreateEntryPayload) => Promise<void>;
     onToggleFavoriteEntry?: (entry: EntrySummary) => void;
+    onToggleDoneEntry?: (entry: EntrySummary) => void;
     voting?: VotingState;
     onVote?: (entry: EntrySummary, count: number) => void;
     onEditEntry: (entry: EntrySummary) => void;
@@ -255,6 +259,31 @@
         {isVisible ? `${visibleEntries.length}/` : ''}{column.entries.length}
       </span>
 
+      {#if onToggleMarksDone && !readOnly}
+        <button
+          type="button"
+          onclick={() => onToggleMarksDone(column)}
+          aria-label={m.column_title_marks_entries_as_done({ title: column.title })}
+          aria-pressed={column.marksDone}
+          title={column.marksDone
+            ? m.entries_become_done_in_this_column()
+            : m.mark_entries_in_this_column_as_done()}
+          class="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-all hover:bg-[var(--bg-muted)] {column.marksDone
+            ? 'text-[var(--done)] opacity-100'
+            : 'text-[var(--text-muted)] opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:text-[var(--text-primary)]'}"
+        >
+          <CircleCheck class="h-3.5 w-3.5" />
+        </button>
+      {:else if column.marksDone}
+        <span
+          title={m.entries_become_done_in_this_column()}
+          class="inline-flex h-6 w-6 shrink-0 items-center justify-center text-[var(--done)]"
+        >
+          <CircleCheck class="h-3.5 w-3.5" aria-hidden="true" />
+          <span class="sr-only">{m.entries_become_done_in_this_column()}</span>
+        </span>
+      {/if}
+
       {#if selection && visibleEntries.length > 0}
         <input
           type="checkbox"
@@ -313,6 +342,7 @@
           highlighted={highlightedEntryId === entry.id}
           onToggleKeyboardDrag={onToggleEntryKeyboardDrag}
           onToggleFavorite={onToggleFavoriteEntry}
+          onToggleDone={onToggleDoneEntry}
           {voting}
           {onVote}
           onEdit={onEditEntry}

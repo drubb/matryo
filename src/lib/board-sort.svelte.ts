@@ -58,8 +58,9 @@ const COMPARE: Record<
   Exclude<SortOrder, 'manual'>,
   (a: EntrySummary, b: EntrySummary) => number
 > = {
-  // Entries without a date come last
-  due: (a, b) => compareText(a.dueDate ?? '~', b.dueDate ?? '~'),
+  // Entries without a date come last, and those that are done are not due anymore
+  due: (a, b) =>
+    Number(a.isDone) - Number(b.isDone) || compareText(a.dueDate ?? '~', b.dueDate ?? '~'),
   title: (a, b) => collator.compare(a.title, b.title),
   newest: (a, b) => compareText(b.createdAt, a.createdAt),
   oldest: (a, b) => compareText(a.createdAt, b.createdAt),

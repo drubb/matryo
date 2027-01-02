@@ -2989,6 +2989,187 @@ async function runUploadAndBrowserTests() {
       await collectCsp();
     });
 
+    await test('entries get done by hand, in a column for it, and several at once', async () => {
+      const board = await api(`/api/columns/${col1Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Chores',
+      });
+      const [todo, doing, done] = (await api(`/api/boards/${board.id}`)).columns;
+      const add = (column, title) =>
+        api(`/api/columns/${column.id}/entries`, 'POST', { type: 'card', title });
+      const late = await add(todo, 'Late');
+      const other = await add(doing, 'Other');
+      await api(`/api/entries/${late.id}`, 'PATCH', { dueDate: '2020-01-01' });
+      const isDone = async (id) => (await api(`/api/entries/${id}`)).isDone;
+      const saved = (id, expected) =>
+        waitFor(`done is ${expected}`, async () => (await isDone(id)) === expected);
+      const card = (id, text) =>
+        page.waitForFunction(
+          (id, text) => document.getElementById(`entry-${id}`)?.innerText.includes(text),
+          {},
+          id,
+          text,
+        );
+
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      await card(late.id, 'Overdue');
+      await page.hover(`#entry-${late.id}`);
+      await page.click(`#entry-${late.id} button[aria-label="Late is done"]`);
+      await card(late.id, 'Done, was due');
+      await saved(late.id, true);
+
+      // In the dialog, where it is only saved with the rest
+      await page.click(`#entry-${late.id} button[aria-label="Edit card Late"]`);
+      await page.waitForSelector('dialog[open] input[name="done"]:checked');
+      await page.click('dialog[open] input[name="done"]');
+      assert.equal(await isDone(late.id), true);
+      await clickButton(page, 'Save');
+      await card(late.id, 'Overdue');
+      assert.equal(await isDone(late.id), false);
+
+      // Moved with the keyboard to the last column, and back out of it
+      const move = async (key, times) => {
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+        await page.focus(`[data-drag-handle="entry:${late.id}"]`);
+        await page.keyboard.press('Enter');
+        for (let i = 0; i < times; i++) await page.keyboard.press(key);
+        await page.keyboard.press('Enter');
+      };
+      assert.equal(done.marksDone, true);
+      await move('ArrowRight', 2);
+      await saved(late.id, true);
+      await card(late.id, 'Done, was due');
+      await move('ArrowLeft', 2);
+      await saved(late.id, false);
+      await card(late.id, 'Overdue');
+
+      // A column asks what to do with the entries in it
+      const marker = (title) => `button[aria-label="Column ${title} marks entries as done"]`;
+      await page.hover(`#col-${doing.id}`);
+      await page.click(marker('In Progress'));
+      await clickButton(page, 'Cancel');
+      assert.ok(await page.$(`${marker('In Progress')}[aria-pressed="false"]`));
+      await page.click(marker('In Progress'));
+      await clickButton(page, 'Only new ones');
+      await page.waitForSelector(`${marker('In Progress')}[aria-pressed="true"]`);
+      assert.equal(await isDone(other.id), false);
+      await page.click(marker('In Progress'));
+      await page.waitForSelector(`${marker('In Progress')}[aria-pressed="false"]`);
+      await page.click(marker('In Progress'));
+      await clickButton(page, 'Mark as done');
+      await saved(other.id, true);
+
+      // The filter, and several at once
+      await page.click('button[title="Filter entries"]');
+      await page.select('select[aria-label="Filter by status"]', 'done');
+      await page.waitForFunction((id) => !document.getElementById(`entry-${id}`), {}, late.id);
+      await card(other.id, 'Other');
+      await page.select('select[aria-label="Filter by status"]', 'any');
+      await page.click('button[aria-label="Select entries"]');
+      await clickText('Select all 2', 'body');
+      const bar = '[aria-label="Selected entries"]';
+      await page.click(`${bar} button[aria-label="Mark as done"]`);
+      await saved(late.id, true);
+      await page.waitForSelector(`${bar} button[aria-label="Mark as not done"]:not(:disabled)`);
+      await page.click(`${bar} button[aria-label="Mark as not done"]`);
+      await saved(other.id, false);
+      await collectCsp();
+      await api(`/api/entries/${board.id}`, 'DELETE');
+    });
+
+    await test('the dialog, the focus, and the inbox follow when an entry gets done', async () => {
+      const board = await api(`/api/columns/${col1Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Follow-up',
+      });
+      const [todo, doing, done] = (await api(`/api/boards/${board.id}`)).columns;
+      const add = async (title, dueDate) => {
+        const payload = { type: 'card', title };
+        const { id } = await api(`/api/columns/${todo.id}/entries`, 'POST', payload);
+        await api(`/api/entries/${id}`, 'PATCH', { dueDate });
+        return id;
+      };
+      const first = await add('First', '2020-01-01');
+      await add('Second', '2020-01-02');
+      const db = new DatabaseSync(path.join(tmpDir, 'matryo.db'));
+      db.prepare(
+        `INSERT INTO inbox_items (user_id, entry_id, kind, due_date)
+         SELECT id, ?, 'due', '2020-01-01' FROM users WHERE username = ?`,
+      ).run(first, USER);
+      db.close();
+      const unread = () =>
+        page.$eval('header a[href="/inbox"]', (a) => Number(/\d+/.exec(a.ariaLabel)?.[0] ?? 0));
+      const waitForUnread = (count) =>
+        waitFor(`${count} unread items`, async () => (await unread()) === count);
+
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      const before = await unread();
+      assert.ok(before > 0);
+      await page.select('select[aria-label="Sort entries"]', 'due');
+      const order = (titles) =>
+        page.waitForFunction(
+          (id, titles) =>
+            [...document.querySelectorAll(`#col-${id} .entry-title`)]
+              .map((el) => el.textContent.trim())
+              .join() === titles,
+          {},
+          todo.id,
+          titles,
+        );
+      await order('First,Second');
+      const mark = 'button[aria-label="First is done"]';
+      await page.focus(mark);
+      await page.keyboard.press('Space');
+      await order('Second,First');
+      await waitForUnread(before - 1);
+      assert.equal(await page.evaluate(() => document.activeElement?.ariaLabel), 'First is done');
+      await page.keyboard.press('Space');
+      await order('First,Second');
+      await waitForUnread(before);
+      await page.select('select[aria-label="Sort entries"]', 'manual');
+
+      // The checkbox shows what the column does, and is what gets saved
+      const openDialog = async () => {
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+        await page.click(`#entry-${first} button[aria-label="Edit card First"]`);
+        await page.waitForSelector('dialog[open] #entry-column');
+      };
+      const choose = async (column, expected) => {
+        await page.select('#entry-column', column.id);
+        await page.waitForFunction(
+          (expected) =>
+            document.querySelector('dialog[open] input[name="done"]').checked === expected,
+          {},
+          expected,
+        );
+      };
+      const savedAs = (column, isDone) =>
+        waitFor(`done is ${isDone}`, async () => {
+          const entry = await api(`/api/entries/${first}`);
+          return entry.columnId === column.id && entry.isDone === isDone;
+        });
+      await openDialog();
+      await choose(done, true);
+      await choose(doing, false);
+      await choose(done, true);
+      await clickButton(page, 'Save');
+      await savedAs(done, true);
+      await waitForUnread(before - 1);
+      await openDialog();
+      await choose(doing, false);
+      await page.click('dialog[open] input[name="done"]');
+      await clickButton(page, 'Save');
+      await savedAs(doing, true);
+      await openDialog();
+      await choose(done, true);
+      await page.click('dialog[open] input[name="done"]');
+      await clickButton(page, 'Save');
+      await savedAs(done, false);
+      await waitForUnread(before);
+      await collectCsp();
+      await api(`/api/entries/${board.id}`, 'DELETE');
+    });
+
     await test('bookmarks from a browser are added without changing anything else', async () => {
       const { columns } = await api('/api/boards/root');
       const known = await api(`/api/columns/${columns[0].id}/entries`, 'POST', {

@@ -15,6 +15,7 @@ interface RawWorkRow {
   type: EntryType;
   title: string;
   due_date: string | null;
+  is_done: number;
   column_id: string | null;
   board_id: string | null;
   column_title: string | null;
@@ -29,12 +30,18 @@ interface RawWorkRow {
 /**
  * Lists everything with a due date on boards the user can see, and what is assigned to them
  * without one. What is overdue or due today depends on the time zone, so the browser decides that.
+ * Entries that are done are left out unless asked for.
  */
-export function listWork(db: DatabaseSync, actor: Actor): WorkItem[] {
+export function listWork(
+  db: DatabaseSync,
+  actor: Actor,
+  options: { includeDone?: boolean } = {},
+): WorkItem[] {
   const rows = db
     .prepare(
       `${VISIBLE_BOARDS}
-       SELECT e.id, e.type, e.title, e.due_date, e.column_id, c.board_id, c.title AS column_title,
+       SELECT e.id, e.type, e.title, e.due_date, e.done_at IS NOT NULL AS is_done, e.column_id,
+         c.board_id, c.title AS column_title,
          c.board_id IN (SELECT id FROM visible_boards) AS parent_visible,
          mine.user_id IS NOT NULL AS is_assigned,
          (SELECT json_group_array(
@@ -54,6 +61,7 @@ export function listWork(db: DatabaseSync, actor: Actor): WorkItem[] {
        LEFT JOIN columns c ON c.id = e.column_id
        LEFT JOIN entry_assignees mine ON mine.entry_id = e.id AND mine.user_id = ?
        WHERE (e.due_date IS NOT NULL OR mine.user_id IS NOT NULL)
+         ${options.includeDone ? '' : 'AND e.done_at IS NULL'}
          AND e.archived_at IS NULL AND ${VISIBLE_ENTRY}
        ORDER BY e.due_date ASC, e.title COLLATE NOCASE ASC, e.id ASC`,
     )
@@ -79,6 +87,7 @@ export function listWork(db: DatabaseSync, actor: Actor): WorkItem[] {
       // Someone who sees a shared board from the inside must not learn what is around it.
       location: row.parent_visible ? location(row.column_id!) : null,
       dueDate: row.due_date,
+      isDone: Boolean(row.is_done),
       labels: JSON.parse(row.labels_json) as WorkItem['labels'],
       assignees: JSON.parse(row.assignees_json) as Person[],
       commentCount: Number(row.comment_count),

@@ -3,8 +3,14 @@ import type { Actor } from '../src/lib/server/access.js';
 import { openDatabase } from '../src/lib/server/db.js';
 import { insertUser } from '../src/lib/server/workspace.js';
 
-/** Takes a new database back to schema v21, for tests of migrations. */
+/** Takes a new database back to schema v22, for tests of migrations. */
+export const UNDO_V23 = `
+  ALTER TABLE entries DROP COLUMN done_at; ALTER TABLE columns DROP COLUMN marks_done;
+  PRAGMA user_version = 22;`;
+
+/** Takes a new database back to schema v21. */
 export const UNDO_V22 = `
+  ${UNDO_V23}
   DROP TRIGGER entries_fts_bd;
   CREATE TRIGGER entries_fts_ad AFTER DELETE ON entries BEGIN
     DELETE FROM entries_fts

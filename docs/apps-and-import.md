@@ -84,7 +84,7 @@ From Trello, Matryo takes over lists, cards with their descriptions, labels, due
 - Files also stay links if they are larger than your server allows, if a card has more than 100 of them, or if its text is too long for one entry. So do all files from a JSON file, which only contains their addresses. For cards on private boards, these links ask for a Trello account.
 - Members, votes, custom fields, stickers, and backgrounds are left out.
 - A JSON file only has the last 1000 actions on a board, so older comments are missing. With a token, Matryo reads all comments. Trello needs up to eight seconds for 1000 of them.
-- Cards from archived lists go to the archive of the new board. Cards that are marked as complete get no due date, only a note of it, since Matryo would show them as overdue.
+- Cards from archived lists go to the archive of the new board. Cards that are marked as complete are [done](user-guide.md#done), and keep their due date.
 - Labels you have already are used if they have the same name.
 
 Folders of bookmarks become collections. Matryo leaves out links that you have saved already, unless you untick that, and bookmarks that do not lead to a web page. The links have no preview images at first. Open one and choose **Refresh** to load its image.

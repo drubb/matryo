@@ -77,7 +77,7 @@ describe('calendar feed', () => {
     const card = add(ROOT_BOARD_ID, 'Taxes', '2026-02-28');
     const board = add(ROOT_BOARD_ID, 'Project', '2026-12-31', 'board');
     add(ROOT_BOARD_ID, 'Someday', null);
-    updateEntry(db, me, add(ROOT_BOARD_ID, 'Done', '2026-01-01'), { archived: true });
+    updateEntry(db, me, add(ROOT_BOARD_ID, 'Gone', '2026-01-01'), { archived: true });
 
     const text = calendar();
     expect(text).toMatch(/^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\nPRODID:.*\r\n/);
@@ -99,6 +99,12 @@ describe('calendar feed', () => {
         URL: `https://matryo.example/boards/${board}`,
       }),
     ]);
+  });
+
+  it('keeps entries that are done, with a mark behind the title', () => {
+    updateEntry(db, me, add(ROOT_BOARD_ID, 'Taxes', '2026-02-28'), { isDone: true });
+    add(ROOT_BOARD_ID, 'Rent', '2026-03-01');
+    expect(titles(calendar())).toEqual(['Taxes ✓', 'Rent']);
   });
 
   it('keeps special characters and long titles intact', () => {

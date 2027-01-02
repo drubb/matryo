@@ -53,6 +53,8 @@
   --danger-soft-dark: #3c1c23;
   --star-light: #b45309;
   --star-dark: #f5b942;
+  --done-light: #15803d;
+  --done-dark: #4ade80;
 
   --bg-app: light-dark(var(--bg-app-light), var(--bg-app-dark));
   --bg-sidebar: light-dark(var(--bg-sidebar-light), var(--bg-sidebar-dark));
@@ -80,6 +82,7 @@
   --danger-text: light-dark(var(--danger-text-light), var(--danger-text-dark));
   --danger-soft: light-dark(var(--danger-soft-light), var(--danger-soft-dark));
   --star: light-dark(var(--star-light), var(--star-dark));
+  --done: light-dark(var(--done-light), var(--done-dark));
 
   --scrollbar-track: light-dark(#eaedf2, #171b22);
   --scrollbar-thumb: light-dark(#9aa2b1, #4a5366);

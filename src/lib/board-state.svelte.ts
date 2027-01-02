@@ -1,6 +1,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { invalidate, invalidateAll } from '$app/navigation';
 import { apiRequest } from './api.js';
+import { isDoneAfterMove } from './done.js';
 import { patchEntry } from './entry-api.svelte.js';
 import { boardHref } from './hrefs.js';
 import { toasts } from './toast.svelte.js';
@@ -136,7 +137,13 @@ export class BoardState {
 
   patchColumn(
     columnId: string,
-    patch: { title?: string; position?: number; isFavorite?: boolean },
+    patch: {
+      title?: string;
+      position?: number;
+      isFavorite?: boolean;
+      marksDone?: boolean;
+      completeEntries?: boolean;
+    },
   ): Promise<unknown> {
     return apiRequest(`/api/columns/${encodeURIComponent(columnId)}`, {
       method: 'PATCH',
@@ -167,6 +174,30 @@ export class BoardState {
       () => this.replaceColumn(columnId, { title }),
       () => this.patchColumn(columnId, { title }),
       { failure: m.failed_to_rename_column() },
+    );
+  }
+
+  /** Sets whether the column marks what arrives there as done, and maybe what is there already. */
+  setMarksDone(columnId: string, marksDone: boolean, completeEntries = false): Promise<boolean> {
+    return this.optimistic(
+      () => {
+        this.replaceColumn(columnId, { marksDone });
+        if (!completeEntries) return;
+        const entries = this.columns.find((c) => c.id === columnId)?.entries ?? [];
+        this.replaceColumn(columnId, { entries: entries.map((e) => ({ ...e, isDone: true })) });
+      },
+      () => this.patchColumn(columnId, { marksDone, completeEntries }),
+      { failure: m.failed_to_change_the_column() },
+    );
+  }
+
+  /** Done entries hide their reminders, whose number the layout shows. */
+  toggleDone(entry: Pick<EntrySummary, 'id' | 'isDone' | 'dueDate'>): Promise<boolean> {
+    const isDone = !entry.isDone;
+    return this.optimistic(
+      () => this.replaceEntry(entry.id, { isDone }),
+      () => this.patchEntry(entry.id, { isDone }),
+      { failure: m.failed_to_change_the_status(), scope: entry.dueDate ? 'all' : 'board' },
     );
   }
 
@@ -269,10 +300,22 @@ export class BoardState {
     const source = this.findEntry(entryId);
     if (!source) return;
     if (source.column.id === destColumnId && source.index === position) return;
+    const target = this.columns.find((c) => c.id === destColumnId);
+    const wasDone = source.entry.isDone;
+    const isDone =
+      target && target.id !== source.column.id
+        ? isDoneAfterMove(wasDone, source.column, target)
+        : wasDone;
     await this.optimistic(
-      () => this.moveEntryLocally(entryId, destColumnId, position),
+      () => {
+        this.moveEntryLocally(entryId, destColumnId, position);
+        this.replaceEntry(entryId, { isDone });
+      },
       () => this.patchEntry(entryId, { columnId: destColumnId, position }),
-      { failure: m.failed_to_move_entry(), scope: this.scopeFor(source.entry) },
+      {
+        failure: m.failed_to_move_entry(),
+        scope: isDone !== wasDone && source.entry.dueDate ? 'all' : this.scopeFor(source.entry),
+      },
     );
   }
 

@@ -14,7 +14,7 @@ import { setBoardMember } from '../src/lib/server/members.js';
 import { searchEntries } from '../src/lib/server/search.js';
 import { restoreFromTrash } from '../src/lib/server/trash.js';
 import type { CreateEntryPayload, SearchFilters } from '../src/lib/types.js';
-import { actorOf, addUser, openTestDb, UNDO_SINCE_V11, UNDO_V22 } from './helpers.js';
+import { actorOf, addUser, openTestDb, UNDO_SINCE_V11, UNDO_V22, UNDO_V23 } from './helpers.js';
 
 let db: DatabaseSync;
 let me: Actor;
@@ -167,9 +167,13 @@ describe('the search index', () => {
   });
 
   it('is repaired if an earlier version has damaged it', () => {
+    // The code of today needs the columns from schema v23, but the triggers are those of v21
     db.exec(`${UNDO_V22}
+      ALTER TABLE entries ADD COLUMN done_at TEXT;
+      ALTER TABLE columns ADD COLUMN marks_done INTEGER NOT NULL DEFAULT 0;
       INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);`);
     deleteBigCard();
+    db.exec(`${UNDO_V23} PRAGMA user_version = 21;`);
     // The index is damaged now, at least with SQLite 3.54
     migrateAndSeed(db);
     expect(check).not.toThrow();
@@ -184,7 +188,7 @@ describe('search filters', () => {
   it('work alone, with each other, and with a search term', () => {
     const urgent = createLabel(db, me, { name: 'Urgent', color: 'red' }).id;
     const idea = createLabel(db, me, { name: 'Idea', color: 'blue' }).id;
-    add(me, shared, { title: 'Late' }, { dueDate: '2026-03-01', labelIds: [urgent] });
+    const late = add(me, shared, { title: 'Late' }, { dueDate: '2026-03-01', labelIds: [urgent] });
     add(me, shared, { title: 'Soon' }, { dueDate: '2026-03-09', labelIds: [idea] });
     const link = { type: 'link', url: 'https://example.com/' } as const;
     add(me, ROOT_BOARD_ID, { ...link, title: 'Soon to read' }, { labelIds: [urgent, idea] });
@@ -198,6 +202,10 @@ describe('search filters', () => {
     expect(find(me, '', { dueFrom: '2026-03-02', dueTo: '2026-03-09' })).toEqual(['Soon']);
     expect(find(me, 'soon', { due: 'none' })).toEqual(['Soon to read']);
     expect(find(me, 'soon', { labels: ['Urgent'], type: 'card' })).toEqual([]);
+    updateEntry(db, me, late, { isDone: true });
+    expect(find(me, '', { done: true })).toEqual(['Late']);
+    expect(find(me, '', { dueTo: '2026-03-09', done: false })).toEqual(['Soon']);
+    expect(searchEntries(db, me, 'late')[0].isDone).toBe(true);
     expect(find(me, '')).toEqual([]);
     // A term without any letters matches nothing, instead of being ignored
     expect(find(me, '???', { type: 'card' })).toEqual([]);

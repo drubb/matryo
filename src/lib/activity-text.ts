@@ -52,6 +52,10 @@ function sentence({ kind, type, detail }: ActivityItem): string {
       return m.activity_detached({ title });
     case 'moved_out':
       return m.activity_moved_out({ title });
+    case 'completed':
+      return m.activity_completed({ type, title });
+    case 'reopened':
+      return m.activity_reopened({ title });
     case 'archived':
       return m.activity_archived({ title });
     case 'unarchived':

@@ -2,6 +2,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { ChevronDown, Tag, X } from '@lucide/svelte';
   import { VOTE_FILTERS, type BoardFilter } from '#lib/board-filter.svelte.js';
+  import { STATUS_FILTERS } from '#lib/done.js';
   import { DUE_FILTERS } from '#lib/due-date.js';
   import { personName } from '#lib/people.js';
   import type { Label, Person } from '#lib/types.js';
@@ -54,6 +55,15 @@
     class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32"
   >
     {#each DUE_FILTERS as option (option.value)}
+      <option value={option.value}>{option.label}</option>
+    {/each}
+  </select>
+  <select
+    bind:value={filter.status}
+    aria-label={m.filter_by_status()}
+    class="{fieldClass} max-sm:min-w-0 max-sm:flex-1 max-sm:basis-32"
+  >
+    {#each STATUS_FILTERS as option (option.value)}
       <option value={option.value}>{option.label}</option>
     {/each}
   </select>

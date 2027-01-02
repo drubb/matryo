@@ -809,7 +809,6 @@
   "untitled": "Ohne Titel",
   "label": "Label",
   "checklist": "Checkliste",
-  "was_due_on_due_and_is_done": "War am {due} fällig und ist erledigt",
   "about_this_board": "Über dieses Board",
   "trello_board": "Trello-Board",
   "bookmarks": "Lesezeichen",
@@ -2063,5 +2062,44 @@
       }
     }
   ],
-  "new_template": "Neue Vorlage"
+  "new_template": "Neue Vorlage",
+  "mark_as_done": "Als erledigt markieren",
+  "mark_as_not_done": "Als nicht erledigt markieren",
+  "title_is_done": "{title} ist erledigt",
+  "is_done": "Erledigt",
+  "is_done_in_brackets": "(erledigt)",
+  "done_was_due": "Erledigt, war fällig",
+  "filter_by_status": "Nach Status filtern",
+  "status": "Status",
+  "done_or_not": "Erledigt oder nicht",
+  "is_not_done": "Nicht erledigt",
+  "end_selection": "Auswahl beenden",
+  "column_title_marks_entries_as_done": "Spalte {title} markiert Einträge als erledigt",
+  "entries_become_done_in_this_column": "Einträge, die in diese Spalte kommen, werden als erledigt markiert",
+  "mark_entries_in_this_column_as_done": "Einträge, die in diese Spalte kommen, als erledigt markieren",
+  "mark_existing_entries_as_done_question": "Auch vorhandene Einträge als erledigt markieren?",
+  "only_new_entries": "Nur neue",
+  "column_marks_entries_count_are_not_done": [
+    {
+      "declarations": ["input count", "local plural = count: plural", "input title"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Ab jetzt werden Einträge als erledigt markiert, wenn du sie nach \"{title}\" verschiebst oder dort hinzufügst. {count} Eintrag in dieser Spalte ist noch nicht erledigt.",
+        "plural=other": "Ab jetzt werden Einträge als erledigt markiert, wenn du sie nach \"{title}\" verschiebst oder dort hinzufügst. {count} Einträge in dieser Spalte sind noch nicht erledigt."
+      }
+    }
+  ],
+  "failed_to_change_the_column": "Die Spalte konnte nicht geändert werden",
+  "failed_to_change_the_status": "Der Status konnte nicht geändert werden",
+  "activity_completed": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=column": "hat alle Einträge in {title} als erledigt markiert",
+        "type=*": "hat {title} als erledigt markiert"
+      }
+    }
+  ],
+  "activity_reopened": "hat {title} als nicht erledigt markiert"
 }

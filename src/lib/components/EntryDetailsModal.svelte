@@ -41,7 +41,7 @@
           <span class="sr-only">{m.opens_in_new_tab_in_brackets()}</span>
         </a>
       {/if}
-      <EntryMeta {entry} {labels} showAll />
+      <EntryMeta {entry} {labels} showAll showDone />
       {#if !entry.description}
         <p class="text-sm text-[var(--text-secondary)]">{m.no_description()}</p>
       {:else if entry.type === 'card'}

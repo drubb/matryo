@@ -8,9 +8,11 @@
     message,
     details = [],
     confirmLabel = m.confirm(),
+    alternativeLabel = '',
     cancelLabel = m.cancel(),
     destructive = false,
     onConfirm,
+    onAlternative,
     onCancel,
   }: {
     open: boolean;
@@ -19,9 +21,12 @@
     /** What the question is about, as a list below it. */
     details?: string[];
     confirmLabel?: string;
+    /** A second way to go on, if there is one. */
+    alternativeLabel?: string;
     cancelLabel?: string;
     destructive?: boolean;
     onConfirm: () => void;
+    onAlternative?: () => void;
     onCancel: () => void;
   } = $props();
 
@@ -53,6 +58,8 @@
     dialogEl.returnValue = '';
     if (val === 'confirm') {
       onConfirm();
+    } else if (val === 'alternative') {
+      onAlternative?.();
     } else {
       onCancel();
     }
@@ -76,7 +83,7 @@
         {/each}
       </ul>
     {/if}
-    <div class="mt-6 flex items-center justify-end gap-2.5">
+    <div class="mt-6 flex flex-wrap items-center justify-end gap-2.5">
       <button
         type="submit"
         value="cancel"
@@ -85,6 +92,15 @@
       >
         {cancelLabel}
       </button>
+      {#if alternativeLabel}
+        <button
+          type="submit"
+          value="alternative"
+          class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
+        >
+          {alternativeLabel}
+        </button>
+      {/if}
       <button
         type="submit"
         value="confirm"

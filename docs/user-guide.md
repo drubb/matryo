@@ -25,11 +25,20 @@ If a board becomes a collection, all entries stay, but its columns are gone. On 
 
 - Tag entries with colored labels, set a due date, and tick tasks directly in the preview. Cards show overdue dates and the progress of their tasks. If an entry has more than three labels or assigned people, its card shows the first three and how many there are in addition. Its dialog lists all of them.
 - Assign entries to yourself to find them under **My work**, also without a due date. On shared boards, you can [assign other people](sharing.md#working-together) as well.
-- Filter a board by text, label, due date, assigned person, or [votes](sharing.md#votes).
+- Mark entries as [done](#done), by hand or by moving them to a certain column.
+- Filter a board by text, label, due date, status, assigned person, or [votes](sharing.md#votes).
 - The path above a board leads back to the boards around it. If it is long, the **…** button shows the part in the middle.
 - Mark boards, collections, columns, cards, or links as favorites to reach them from the sidebar.
 - Archive finished entries to clear a board without losing them. **More → Archive** above the board lists them.
 - Deleted entries, columns, and boards stay in the trash for 30 days. You can undo a deletion right away from the notification.
+
+## Done
+
+Every entry can be done: cards, links, collections, and boards. Click the check mark that appears on a card, or tick **Done** next to the due date in its dialog. The entry stays where it is and gets a green check mark. Its due date is no longer overdue, and it leaves [My work](due-dates-and-inbox.md#my-work) and the reminders. To take the mark back, do the same again. A board that is done says nothing about what is inside it.
+
+A column can do this for you. Click the check mark next to its name, and entries become done when you move them there or add them. They are open again when you move them back to another column of the same board. If the column already has open entries, Matryo asks whether to mark them as well. In the dialog of an entry, **Done** changes as soon as you choose such a column. You can still change each entry by hand. If you turn the check mark of a column off, its entries stay as they are.
+
+In new boards with the usual columns, **Done** is such a column from the start. Columns from before version 2.17.0 only become one when you click their check mark.
 
 ## Moving things
 
@@ -39,19 +48,19 @@ On a phone or tablet, put your finger on the handle and move it right away. Near
 
 ### Sorting
 
-The list with the arrows above a board sorts the entries in every column by due date, title, or the time they were added or changed and, where voting is turned on, by [votes](sharing.md#votes). This only changes what you see. The order set by hand stays as it is and comes back with **Manual order**. Your browser remembers the choice for each board.
+The list with the arrows above a board sorts the entries in every column by due date (what is done comes last), title, or the time they were added or changed and, where voting is turned on, by [votes](sharing.md#votes). This only changes what you see. The order set by hand stays as it is and comes back with **Manual order**. Your browser remembers the choice for each board.
 
 While a board is sorted, you can still move entries to another column, where they go to the end of the manual order. Moving them up or down inside a column only works in the manual order.
 
 ### Duplicating
 
-**Duplicate** in the dialog of an entry adds a copy right below it. The copy of a board or collection contains everything inside it, up to 2000 entries. Labels, due dates, images, and files are copied as well. Comments, votes, earlier versions, assigned people, favorites, and archived entries are not, and neither are the people a board inside it is shared with.
+**Duplicate** in the dialog of an entry adds a copy right below it. The copy of a board or collection contains everything inside it, up to 2000 entries. Labels, due dates, images, and files are copied as well. All copies start as not done. Comments, votes, earlier versions, assigned people, favorites, and archived entries are left out, and a board inside the copy is not shared with anyone.
 
 ### Several entries at once
 
 Choose **Select** above a board, or press `X` while a card has the focus. Every entry then has a checkbox, and a click anywhere on it selects it. The checkbox in the header of a column selects all entries in it, and **Select all** those on the whole board. If you use the filter, only the entries it shows are selected and changed.
 
-You can move the selection to a column on any board, add and remove labels, set or remove the due date, archive it, or delete it. An action applies to all entries or, if one of them cannot be changed, to none. Archiving and deleting can be undone from the notification. **Done** or `Escape` ends the selection.
+You can move the selection to a column on any board, add and remove labels, set or remove the due date, mark it as done or not done, archive it, or delete it. An action applies to all entries or, if one of them cannot be changed, to none. Archiving and deleting can be undone from the notification. **End selection** or `Escape` leaves this mode.
 
 ### With the keyboard
 
@@ -66,7 +75,7 @@ Screen readers announce each step of a move.
 
 ## Search
 
-The search field in the sidebar filters the tree and finds entries on all boards you can see, by title, text, address, and comments. The button next to it opens a dialog with more room and with filters for type, label, and due date. Filters also work without a search term, for example to list everything with a certain label.
+The search field in the sidebar filters the tree and finds entries on all boards you can see, by title, text, address, and comments. The button next to it opens a dialog with more room and with filters for type, label, due date, and status. Filters also work without a search term, for example to list everything with a certain label.
 
 Labels are matched by name. If several people use a label called "Urgent", you find the entries of all of them on the boards you share. Archived entries are found as well and marked as such, entries in the trash are not.
 
@@ -90,19 +99,19 @@ If an entry was changed elsewhere while you were editing it, Matryo asks before 
 When the title, text, or address of an entry is changed, Matryo keeps the version from before, also on private boards. **Earlier versions** at the bottom of the entry's dialog lists them with the time, the person, and the name of the API token if one was used, such as that of an [AI assistant](apps-and-import.md#ai-assistants). Open a version to see what has changed since then. **Use this version** puts it into the form, and saving stores it like any other change.
 
 - Changes by the same person within 10 minutes count as one. Matryo keeps up to 50 versions of each entry.
-- Labels, due dates, and comments are not part of a version. Images that only occur in an earlier version stay on the server.
+- Labels, due dates, comments, and whether the entry is done are not part of a version. Images that only occur in an earlier version stay on the server.
 - On shared boards, editors only see versions from the time since they got access. An entry that moves to the board of another person arrives there without its versions.
 - Owners can delete the earlier versions of an entry, for example after pasting a password by accident. Older backups still contain them.
 
 ## Templates
 
-With **More → Save as template** above a board, you save its columns, with their names and order, as a template. You can use it for new boards and when you turn a collection into a board.
+With **More → Save as template** above a board, you save its columns as a template, with their names, their order, and whether they [mark entries as done](#done). You can use it for new boards and when you turn a collection into a board.
 
-If you tick **Include the entries on this board**, new boards also start with its cards, links, collections, and boards. That suits work that repeats, such as the checklist for a new project. All tasks are open again. Due dates and everything that a [duplicate](#duplicating) leaves out are missing. A collection that becomes a board only gets the columns. You cannot change entries in a template. To replace them, save the board again and delete the old template.
+If you tick **Include the entries on this board**, new boards also start with its cards, links, collections, and boards. That suits work that repeats, such as the checklist for a new project. All entries and tasks are open again. Due dates and everything that a [duplicate](#duplicating) leaves out are missing. A collection that becomes a board only gets the columns. You cannot change entries in a template. To replace them, save the board again and delete the old template.
 
 **Templates → New template** creates one without a board, just from the titles of its columns.
 
-Under **Templates → Edit template**, you change the name, the description, and the columns of your templates: add and remove columns, rename them, and move them up or down. Entries in the template stay in their column, and go with it if you remove it. Boards that were made from the template stay as they are.
+Under **Templates → Edit template**, you change the name, the description, and the columns of your templates: add and remove columns, rename them, move them up or down, and choose which ones mark entries as done. Entries in the template stay in their column, and go with it if you remove it. Boards that were made from the template stay as they are.
 
 Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can change it or take it back, and only you or an admin can delete it. Boards that were made from it stay as they are. If the template contains entries, all users can read them and download their files, even if they cannot see the board it was made from. The option appears as soon as there is a second account.
 

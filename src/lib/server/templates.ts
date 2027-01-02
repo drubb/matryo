@@ -5,12 +5,13 @@ import type { z } from 'zod';
 import type { BoardTemplate, BoardTemplateDetail, TemplateColumn } from '#lib/types.js';
 import { uncheckTasks } from '#lib/markdown-summary.js';
 import { requireEntry, type Actor } from './access.js';
-import { getTemplateColumns, parseTemplateColumns } from './boards.js';
+import { getTemplateColumns } from './boards.js';
 import { entriesIn, readBoardContent, type ContentColumn } from './content.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEveryone } from './events.js';
 import type { updateTemplateSchema } from './schemas.js';
+import { parseTemplateColumns, stringifyTemplateColumns, type NewColumn } from './workspace.js';
 
 interface RawTemplateRow {
   id: string;
@@ -35,7 +36,7 @@ function mapTemplate(actor: Actor, row: RawTemplateRow): BoardTemplate {
     id: row.id,
     name: row.name,
     description: row.description,
-    columns: parseTemplateColumns(row.columns_json),
+    columns: parseTemplateColumns(row.columns_json).map(({ title }) => title),
     entryCount: Number(row.entry_count),
     isShared: Boolean(row.is_shared),
     owner:
@@ -80,7 +81,7 @@ export function countSharedTemplates(db: DatabaseSync, userId: number): number {
 export function createTemplate(
   db: DatabaseSync,
   actor: Actor,
-  input: { name: string; description?: string; columns: string[]; isShared?: boolean },
+  input: { name: string; description?: string; columns: NewColumn[]; isShared?: boolean },
 ): BoardTemplate {
   const id = crypto.randomUUID();
   db.prepare(
@@ -91,7 +92,7 @@ export function createTemplate(
     actor.id,
     input.name.trim(),
     input.description ?? '',
-    JSON.stringify(input.columns),
+    stringifyTemplateColumns(input.columns),
     input.isShared ? 1 : 0,
   );
   if (input.isShared) notifyEveryone(db);
@@ -113,12 +114,15 @@ export function createTemplateFromBoard(
   }
 
   const colRows = db
-    .prepare('SELECT title FROM columns WHERE board_id = ? ORDER BY position ASC, created_at ASC')
-    .all(boardId) as Array<{ title: string }>;
-  const columnTitles = colRows.map((c) => c.title);
+    .prepare(
+      `SELECT title, marks_done FROM columns WHERE board_id = ?
+       ORDER BY position ASC, created_at ASC`,
+    )
+    .all(boardId) as Array<{ title: string; marks_done: number }>;
+  const columns = colRows.map((c) => ({ title: c.title, marksDone: Boolean(c.marks_done) }));
 
   return withTransaction(db, () => {
-    const { id } = createTemplate(db, actor, { ...input, columns: columnTitles });
+    const { id } = createTemplate(db, actor, { ...input, columns });
     if (input.includeEntries) {
       const content = readBoardContent(db, boardId);
       for (const entry of entriesIn(content)) {
@@ -170,6 +174,7 @@ export function getTemplateDetail(
 
 const describeColumn = (column: ContentColumn): TemplateColumn => ({
   title: column.title,
+  marksDone: column.marksDone ?? false,
   entryCount: [...entriesIn([column])].length,
 });
 
@@ -215,8 +220,10 @@ function updateColumns(
   const isCurrent =
     before.length === current.length &&
     current.map(describeColumn).every((column, i) => {
-      const { title, entryCount } = before[i];
-      return title === column.title && entryCount === column.entryCount;
+      const { title, marksDone, entryCount } = before[i];
+      return (
+        title === column.title && marksDone === column.marksDone && entryCount === column.entryCount
+      );
     });
   const used = after.flatMap(({ from }) => from ?? []);
   if (
@@ -228,17 +235,21 @@ function updateColumns(
   }
   if (
     after.length === current.length &&
-    after.every(({ title, from }, i) => from === i && title === current[i].title)
+    after.every(
+      ({ title, marksDone, from }, i) =>
+        from === i && title === before[i].title && marksDone === before[i].marksDone,
+    )
   ) {
     return false;
   }
 
-  const columns = after.map(({ title, from }) => ({
+  const columns = after.map(({ title, marksDone, from }) => ({
     title,
+    marksDone,
     entries: from === null ? [] : current[from].entries,
   }));
   db.prepare('UPDATE templates SET columns_json = ? WHERE id = ?').run(
-    JSON.stringify(columns.map((c) => c.title)),
+    stringifyTemplateColumns(columns),
     templateId,
   );
   db.prepare('DELETE FROM template_contents WHERE template_id = ?').run(templateId);

@@ -68,6 +68,7 @@
     description: '',
     position: 0,
     dueDate: null,
+    isDone: false,
     archivedAt: null,
     labelIds: SAMPLE_LABELS.map((l) => l.id),
     assignees: [],
