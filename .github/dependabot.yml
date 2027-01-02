@@ -1,0 +1,36 @@
+# Security updates do not wait for these schedules. They are turned on in the settings of the repository.
+version: 2
+
+updates:
+  # Dependabot allows only one schedule for each package.json, so both groups share it.
+  # Major versions are in no group and get a pull request each.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      production:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
+      development:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      actions:
+        patterns:
+          - '*'
