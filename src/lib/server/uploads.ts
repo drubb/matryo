@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { purgeOldActivity } from './activity.js';
 import { purgeOldInboxItems } from './inbox.js';
 import { cleanupAttachments } from './attachments.js';
+import { cleanSearchIndex } from './db.js';
 import { startJob } from './jobs.js';
 import { purgeExpiredTrash } from './trash.js';
 import { UPLOAD_FILENAME_RE, uploadNamesIn } from './upload-refs.js';
@@ -208,6 +209,7 @@ export function scheduleUploadCleanup(db: DatabaseSync): void {
     purgeExpiredTrash(db);
     purgeOldActivity(db);
     purgeOldInboxItems(db);
+    await cleanSearchIndex(db);
     // Until then, the log next to the database can still have the content of what was deleted
     db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
     await cleanupOrphanedUploads(db);

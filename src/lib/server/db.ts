@@ -1,11 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
+import { setImmediate } from 'node:timers/promises';
 import fs from 'node:fs';
 import path from 'node:path';
+import { shouldJobsStop } from './jobs.js';
 import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 21;
+export const LATEST_SCHEMA_VERSION = 22;
 
 let singleton: DatabaseSync | null = null;
 
@@ -52,18 +54,36 @@ export function compactDatabase(db: DatabaseSync): void {
   if (busy) throw new Error('Something else is reading the database');
 }
 
+/** How much of the search index is written in one step, which takes a few milliseconds. */
+const INDEX_PAGES_PER_STEP = 200;
+
 /**
- * Empties all tables but those to keep. Runs inside a transaction of the caller. Removing the words
- * of each entry from the search index on its own would block the server for seconds. Rebuilding the
- * empty index removes them all at once.
+ * Removes the words of deleted and changed entries from the search index, which only marks them as
+ * deleted. This merges all parts of the index into a single one, with time for requests between the
+ * steps. It does nothing if there is only one part already.
+ */
+export async function cleanSearchIndex(db: DatabaseSync): Promise<void> {
+  const step = db.prepare(`INSERT INTO entries_fts (entries_fts, rank) VALUES ('merge', ?)`);
+  const countChanges = db.prepare('SELECT total_changes() AS n');
+  const changes = () => (countChanges.get() as { n: number }).n;
+  // A negative number starts to merge all parts, and the other steps go on with it
+  for (let pages = -INDEX_PAGES_PER_STEP; !shouldJobsStop(); pages = INDEX_PAGES_PER_STEP) {
+    const before = changes();
+    step.run(pages);
+    // The command itself counts as one change
+    if (changes() - before < 2) return;
+    await setImmediate();
+  }
+}
+
+/**
+ * Empties all tables but those to keep. Runs inside a transaction of the caller. The search index
+ * only marks words as deleted, so rebuilding the empty one removes them.
  */
 export function emptyTables(db: DatabaseSync, keep: Set<string> = new Set()): void {
   const tables = listTables(db).filter(({ name }) => !keep.has(name));
-  db.exec(`INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 0);`);
   for (const { name } of tables) db.exec(`DELETE FROM main."${name}"`);
-  db.exec(`
-    INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');
-    INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);`);
+  db.exec(`INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');`);
 }
 
 /** Lists the tables of this app, without those that SQLite manages itself. */
@@ -824,7 +844,7 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
   }
 
   // Migration v21: an admin who always stays one, and a search index without the words of deleted
-  // entries. FTS5 only marks them as deleted otherwise, and keeps them in the file.
+  // entries, which FTS5 only marks as deleted.
   if (getSchemaVersion(db) < 21) {
     withTransaction(db, () => {
       db.exec(`
@@ -834,7 +854,6 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         -- Another admin may have created one, which is not possible anymore
         DELETE FROM account_links
           WHERE user_id IN (SELECT id FROM users WHERE is_first_admin = 1);
-        INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);
         INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');
         PRAGMA user_version = 21;
       `);
@@ -845,6 +864,31 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
     } catch (err) {
       console.error('[matryo] Could not remove deleted data from the database file:', err);
     }
+  }
+
+  // Migration v22: 2.16.0 used the option `secure-delete` of FTS5. It is slow, and can damage the
+  // index in SQLite 3.54 and earlier. `cleanSearchIndex` does its work now. Entries also leave the
+  // index before their comments are deleted, since each of those would update it.
+  if (getSchemaVersion(db) < 22) {
+    withTransaction(db, () => {
+      const isOn = db
+        .prepare(`SELECT 1 AS hit FROM entries_fts_config WHERE k = 'secure-delete' AND v != 0`)
+        .get();
+      if (isOn) {
+        db.exec(`
+          INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 0);
+          INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');`);
+      }
+      db.exec(`
+        DROP TRIGGER entries_fts_ad;
+        CREATE TRIGGER entries_fts_bd BEFORE DELETE ON entries BEGIN
+          DELETE FROM entries_fts
+            WHERE rowid = (SELECT docid FROM entry_search_docs WHERE entry_id = old.id);
+          DELETE FROM entry_search_docs WHERE entry_id = old.id;
+        END;
+        PRAGMA user_version = 22;
+      `);
+    });
   }
 
   withTransaction(db, () => {

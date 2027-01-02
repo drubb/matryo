@@ -15,7 +15,7 @@ import { restoreFromTrash } from '../src/lib/server/trash.js';
 import { exportWorkspace, importWorkspace } from '../src/lib/server/export.js';
 import { deleteUser } from '../src/lib/server/users.js';
 import { listVoters, removeAllVotes, setVotes, updateVoting } from '../src/lib/server/votes.js';
-import { addUser, openTestDb } from './helpers.js';
+import { addUser, openTestDb, UNDO_V22 } from './helpers.js';
 
 let db: DatabaseSync;
 let me: Actor;
@@ -213,6 +213,7 @@ describe('rules for votes', () => {
     const inner = createEntry(db, me, firstColumn(boardId), { type: 'board', title: 'I' }).id;
     setVotes(db, viewer, cardId, 1);
     db.exec(`
+      ${UNDO_V22}
       ALTER TABLE entry_votes DROP COLUMN count;
       ALTER TABLE entries DROP COLUMN votes_on;
       ALTER TABLE entries DROP COLUMN vote_limit;
