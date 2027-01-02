@@ -35,7 +35,7 @@ import { restoreFromTrash } from '../src/lib/server/trash.js';
 import { registerUpload } from '../src/lib/server/upload-access.js';
 import { updateUser } from '../src/lib/server/users.js';
 import { setPublicLinkSchema } from '../src/lib/server/schemas.js';
-import { addUser, openTestDb } from './helpers.js';
+import { addUser, openTestDb, UNDO_V22 } from './helpers.js';
 
 let db: DatabaseSync;
 let me: Actor;
@@ -315,7 +315,8 @@ describe('public links', () => {
     const file = path.join(dir, 'matryo.db');
     try {
       const old = openTestDb(file);
-      old.db.exec(`DROP TABLE public_links; DROP TABLE visitor_votes;
+      old.db.exec(`${UNDO_V22}
+        DROP TABLE public_links; DROP TABLE visitor_votes;
         ALTER TABLE users DROP COLUMN is_first_admin; PRAGMA user_version = 17;`);
       old.db.close();
       const migrated = openDatabase(file);

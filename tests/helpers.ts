@@ -3,8 +3,19 @@ import type { Actor } from '../src/lib/server/access.js';
 import { openDatabase } from '../src/lib/server/db.js';
 import { insertUser } from '../src/lib/server/workspace.js';
 
-/** Takes a new database back to schema v10, for tests of migrations. */
+/** Takes a new database back to schema v21, for tests of migrations. */
+export const UNDO_V22 = `
+  DROP TRIGGER entries_fts_bd;
+  CREATE TRIGGER entries_fts_ad AFTER DELETE ON entries BEGIN
+    DELETE FROM entries_fts
+      WHERE rowid = (SELECT docid FROM entry_search_docs WHERE entry_id = old.id);
+    DELETE FROM entry_search_docs WHERE entry_id = old.id;
+  END;
+  PRAGMA user_version = 21;`;
+
+/** Takes a new database back to schema v10. */
 export const UNDO_SINCE_V11 = `
+  ${UNDO_V22}
   ALTER TABLE users DROP COLUMN is_first_admin;
   DROP TABLE public_links; DROP TABLE visitor_votes;
   ALTER TABLE entries DROP COLUMN votes_on; ALTER TABLE entries DROP COLUMN vote_limit;

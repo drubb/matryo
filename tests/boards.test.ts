@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LATEST_SCHEMA_VERSION, migrateAndSeed } from '../src/lib/server/db.js';
 import { ROOT_BOARD_ID, VISIBLE_BOARDS, visibleBoardsParams } from '../src/lib/server/access.js';
-import { openTestDb } from './helpers.js';
+import { openTestDb, UNDO_V22 } from './helpers.js';
 import {
   convertContainer,
   createEntry,
@@ -488,6 +488,7 @@ describe('nested kanban boards', () => {
         .all();
     const before = { entries: db.prepare('SELECT * FROM entries').all(), objects: objects() };
 
+    db.exec(UNDO_V22);
     // The table of v16 differs only in its check
     const sqlOf = (where: string) =>
       (

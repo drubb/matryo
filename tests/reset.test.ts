@@ -15,15 +15,15 @@ import {
   limitPasswordAttempts,
   type SessionUser,
 } from '../src/lib/server/auth.js';
-import { createEntry, deleteEntry, getBoardDetail } from '../src/lib/server/boards.js';
+import { createEntry, deleteEntry, getBoardDetail, updateEntry } from '../src/lib/server/boards.js';
 import { addComment } from '../src/lib/server/comments.js';
-import { compactDatabase, openDatabase } from '../src/lib/server/db.js';
+import { cleanSearchIndex, compactDatabase, openDatabase } from '../src/lib/server/db.js';
 import { DomainError } from '../src/lib/server/errors.js';
 import { liveVersion, openEventStream } from '../src/lib/server/events.js';
 import { createInvite, createResetLink, findLink, listInvites } from '../src/lib/server/links.js';
 import { countResetData, resetInstance, type ResetOptions } from '../src/lib/server/reset.js';
 import { createBackupTask } from '../src/lib/server/scheduled-backups.js';
-import { startJob } from '../src/lib/server/jobs.js';
+import { startJob, withoutJobs } from '../src/lib/server/jobs.js';
 import { addImage, convertStoredImages } from '../src/lib/server/image-uploads.js';
 import { createBackup } from '../scripts/create-backup.mjs';
 import { searchEntries } from '../src/lib/server/search.js';
@@ -32,7 +32,7 @@ import { emptyTrash } from '../src/lib/server/trash.js';
 import { getTrelloApiKey, setTrelloApiKey } from '../src/lib/server/trello.js';
 import { listUsers, updateUser } from '../src/lib/server/users.js';
 import { POST } from '../src/routes/api/admin/reset/+server.js';
-import { actorOf, addUser, openTestDb } from './helpers.js';
+import { actorOf, addUser, openTestDb, UNDO_V22 } from './helpers.js';
 
 const STAMP = '2026-01-01T00-00-00-000Z';
 const KEEP_ALL: ResetOptions = {
@@ -107,6 +107,7 @@ describe('the first admin', () => {
     // Other admins could still create a link for this account then
     const links = [oldest.id, newer.id].map((id) => createResetLink(db, id).token);
     db.exec(`
+      ${UNDO_V22}
       UPDATE users SET disabled_at = datetime('now') WHERE id = ${me.id};
       ALTER TABLE users DROP COLUMN is_first_admin;
       PRAGMA user_version = 20;`);
@@ -237,10 +238,7 @@ describe('a reset', () => {
     me = actorOf(db, me.id);
     add(me, 'Fresh');
     expect(searchEntries(db, me, 'fresh')).toHaveLength(1);
-    // Turned off only while everything is deleted
-    expect(db.prepare(`SELECT v FROM entries_fts_config WHERE k = 'secure-delete'`).get()).toEqual({
-      v: 1,
-    });
+    db.exec(`INSERT INTO entries_fts (entries_fts) VALUES ('integrity-check')`);
   });
 
   it('empties tables that it does not know', async () => {
@@ -591,29 +589,48 @@ describe('deleted cards', () => {
     for (const id of ids) deleteEntry(db, me, id);
     emptyTrash(db, me);
   };
-
-  it('leave nothing in the database file', () => {
-    addAndDelete();
-    add(me, 'Stays');
+  const isLeft = () => {
     db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    return [isStored('secrettitle'), isStored('secretcomment')];
+  };
+
+  it('leave nothing in the database file after the cleanup', async () => {
+    addAndDelete();
+    const stays = add(me, 'Stays').id;
+    updateEntry(db, me, stays, { title: 'Stays here' });
+    // The search index still has some of them
+    expect(isLeft()).toContain(true);
+    await withoutJobs(() => cleanSearchIndex(db));
+    expect(isLeft()).toContain(true);
+    await cleanSearchIndex(db);
+    expect(isLeft()).toEqual([false, false]);
     expect(isStored('Stays')).toBe(true);
-    expect([isStored('secrettitle'), isStored('secretcomment')]).toEqual([false, false]);
+    expect(searchEntries(db, me, 'stays')).toHaveLength(1);
     db.exec(`INSERT INTO entries_fts (entries_fts) VALUES ('integrity-check')`);
   });
 
-  it('are removed from databases of earlier versions', () => {
-    db.exec(`
-      PRAGMA secure_delete = OFF;
-      INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 0);`);
+  it('can be removed while others work', async () => {
     addAndDelete();
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-    expect(isStored('secret')).toBe(true);
-    db.exec('ALTER TABLE users DROP COLUMN is_first_admin; PRAGMA user_version = 20;');
+    const cleanup = cleanSearchIndex(db);
+    const card = add(me, 'Meanwhile').id;
+    await cleanup;
+    expect(isLeft()).toEqual([false, false]);
+    expect(searchEntries(db, me, 'meanwhile').map((e) => e.id)).toEqual([card]);
+    db.exec(`INSERT INTO entries_fts (entries_fts) VALUES ('integrity-check')`);
+  });
+
+  it('are removed from databases of earlier versions', async () => {
+    db.exec('PRAGMA secure_delete = OFF;');
+    addAndDelete();
+    expect(isLeft()).toEqual([true, true]);
+    db.exec(`${UNDO_V22}
+      ALTER TABLE users DROP COLUMN is_first_admin; PRAGMA user_version = 20;`);
     db.close();
     db = openDatabase(path.join(data, 'matryo.db'));
-    expect(isStored('secret')).toBe(false);
+    expect(isLeft()).toEqual([false, false]);
     addAndDelete();
+    await cleanSearchIndex(db);
     compactDatabase(db);
-    expect(isStored('secret')).toBe(false);
+    expect(isLeft()).toEqual([false, false]);
   });
 });

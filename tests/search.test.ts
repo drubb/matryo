@@ -7,14 +7,14 @@ import { dueFilterRange } from '../src/lib/due-date.js';
 import { ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.js';
 import { createEntry, deleteEntry, getBoardDetail, updateEntry } from '../src/lib/server/boards.js';
 import { addComment, deleteComment, updateComment } from '../src/lib/server/comments.js';
-import { openDatabase } from '../src/lib/server/db.js';
+import { migrateAndSeed, openDatabase, withTransaction } from '../src/lib/server/db.js';
 import { exportWorkspace, importWorkspace } from '../src/lib/server/export.js';
 import { createLabel, listUsedLabels } from '../src/lib/server/labels.js';
 import { setBoardMember } from '../src/lib/server/members.js';
 import { searchEntries } from '../src/lib/server/search.js';
 import { restoreFromTrash } from '../src/lib/server/trash.js';
 import type { CreateEntryPayload, SearchFilters } from '../src/lib/types.js';
-import { actorOf, addUser, openTestDb, UNDO_SINCE_V11 } from './helpers.js';
+import { actorOf, addUser, openTestDb, UNDO_SINCE_V11, UNDO_V22 } from './helpers.js';
 
 let db: DatabaseSync;
 let me: Actor;
@@ -131,6 +131,52 @@ describe('search in comments', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the search index', () => {
+  let seed = 1;
+  /** Some words are much more frequent than others, as in real texts, but always the same ones. */
+  const words = (count: number) =>
+    Array.from({ length: count }, () => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return `w${Math.floor(30000 ** (seed / 2 ** 31))}`;
+    }).join(' ');
+  const check = () => db.exec(`INSERT INTO entries_fts (entries_fts) VALUES ('integrity-check')`);
+
+  /** Deletes a card with many comments next to many other cards. */
+  const deleteBigCard = () => {
+    const card = add(me, ROOT_BOARD_ID, { title: 'Big', description: words(80) });
+    withTransaction(db, () => {
+      const column = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
+      const insert = db.prepare(
+        `INSERT INTO entries (id, column_id, type, title, description) VALUES (?, ?, 'card', ?, ?)`,
+      );
+      for (let i = 0; i < 500; i++) insert.run(`other-${i}`, column, `Other ${i}`, words(80));
+    });
+    for (let i = 0; i < 100; i++) addComment(db, me, card, words(20));
+    db.exec(`INSERT INTO entries_fts (entries_fts) VALUES ('optimize')`);
+    deleteEntry(db, me, card);
+  };
+
+  it('stays intact when a card with many comments is deleted', () => {
+    deleteBigCard();
+    expect(check).not.toThrow();
+    expect(find(me, 'big')).toEqual([]);
+    expect(find(me, 'other 77')).toEqual(['Other 77']);
+  });
+
+  it('is repaired if an earlier version has damaged it', () => {
+    db.exec(`${UNDO_V22}
+      INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);`);
+    deleteBigCard();
+    // The index is damaged now, at least with SQLite 3.54
+    migrateAndSeed(db);
+    expect(check).not.toThrow();
+    expect(
+      db.prepare(`SELECT v FROM entries_fts_config WHERE k = 'secure-delete'`).get(),
+    ).toMatchObject({ v: 0 });
+    expect(find(me, 'other 77')).toEqual(['Other 77']);
   });
 });
 
