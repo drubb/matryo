@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Matryo: self-hosted Kanban with nested boards</title>
+    <meta
+      name="description"
+      content="Matryo is an open source Kanban app that you host yourself. Boards hold cards, links, files, and more boards, as deep as you need. One Docker command to start."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f5f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1115" />
+
+    <link rel="canonical" href="https://drubb.github.io/matryo/" />
+    <link rel="alternate" hreflang="en" href="https://drubb.github.io/matryo/" />
+    <link rel="alternate" hreflang="de" href="https://drubb.github.io/matryo/de/" />
+    <link rel="alternate" hreflang="x-default" href="https://drubb.github.io/matryo/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Matryo" />
+    <meta property="og:title" content="Matryo: self-hosted Kanban with nested boards" />
+    <meta
+      property="og:description"
+      content="Matryo is an open source Kanban app that you host yourself. Boards hold cards, links, files, and more boards, as deep as you need. One Docker command to start."
+    />
+    <meta property="og:url" content="https://drubb.github.io/matryo/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:image" content="https://drubb.github.io/matryo/images/social-en.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content='A Matryo board called "Café opening" with the columns Ideas, Planning, In progress, and Done. They hold cards with pictures, labels, and due dates, and nested boards such as "Renovation" and "Menu".'
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/ibm-plex-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="main.js"></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Matryo",
+        "url": "https://drubb.github.io/matryo/",
+        "description": "Matryo is an open source Kanban app that you host yourself. Boards hold cards, links, files, and more boards, as deep as you need. One Docker command to start.",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Linux, macOS, Windows (Docker)",
+        "inLanguage": ["en", "de"],
+        "license": "https://opensource.org/license/mit",
+        "image": "https://drubb.github.io/matryo/images/social-en.jpg",
+        "screenshot": "https://drubb.github.io/matryo/images/board-en-light-2400.webp",
+        "sameAs": "https://github.com/drubb/matryo",
+        "downloadUrl": "https://github.com/drubb/matryo/releases/latest",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        }
+      }
+    </script>
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#content">Skip to content</a>
+
+    <header class="site-header">
+      <a class="logo" href="./">
+        <svg viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="8" stroke="currentColor" stroke-width="2" />
+          <rect
+            x="7.5"
+            y="7.5"
+            width="17"
+            height="17"
+            rx="5"
+            stroke="currentColor"
+            stroke-width="1.8"
+          />
+          <rect x="12" y="12" width="8" height="8" rx="2.5" fill="currentColor" />
+        </svg>
+        Matryo
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#install">Installation</a></li>
+          <li><a href="https://github.com/drubb/matryo">GitHub</a></li>
+          <li><a href="de/" lang="de" hreflang="de">Deutsch</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="content" tabindex="-1">
+      <div class="hero">
+        <h1>Kanban boards that hold more boards</h1>
+        <div>
+          <p class="lead">
+            Matryo is an open source Kanban app that you host yourself. Every column can hold cards,
+            links, collections, and further boards, so even a big project stays in one place.
+          </p>
+          <div class="actions">
+            <a class="button" href="https://github.com/drubb/matryo"
+              ><svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"
+                />
+              </svg>
+              View on GitHub</a
+            >
+            <a class="button button-quiet" href="#install">Install with Docker</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="nest">
+        <div class="frame frame-1">
+          <div class="frame-name" aria-hidden="true">Home</div>
+          <div class="frame frame-2">
+            <div class="frame-name" aria-hidden="true">Projects</div>
+            <div class="frame frame-3">
+              <div class="frame-name" aria-hidden="true">Café opening</div>
+              <picture>
+                <source
+                  media="(width < 40rem) and (prefers-color-scheme: dark)"
+                  srcset="images/phone-en-dark-480.webp 480w, images/phone-en-dark-780.webp 780w"
+                  sizes="88vw"
+                  width="780"
+                  height="1280"
+                />
+                <source
+                  media="(width < 40rem)"
+                  srcset="images/phone-en-light-480.webp 480w, images/phone-en-light-780.webp 780w"
+                  sizes="88vw"
+                  width="780"
+                  height="1280"
+                />
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcset="
+                    images/board-en-dark-1000.webp 1000w,
+                    images/board-en-dark-1600.webp 1600w,
+                    images/board-en-dark-2400.webp 2400w
+                  "
+                  sizes="(width >= 86rem) 78rem, 92vw"
+                />
+                <img
+                  class="shot"
+                  src="images/board-en-light-1600.webp"
+                  srcset="
+                    images/board-en-light-1000.webp 1000w,
+                    images/board-en-light-1600.webp 1600w,
+                    images/board-en-light-2400.webp 2400w
+                  "
+                  sizes="(width >= 86rem) 78rem, 92vw"
+                  width="2400"
+                  height="1500"
+                  alt='A Matryo board called "Café opening" with the columns Ideas, Planning, In progress, and Done. They hold cards with pictures, labels, and due dates, and nested boards such as "Renovation" and "Menu".'
+                  fetchpriority="high"
+                />
+              </picture>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="feature" id="features">
+        <div class="feature-text">
+          <h2>Go as deep as the work does</h2>
+          <p>
+            The renovation has its own board inside the café project, and the kitchen has one inside
+            that. The tree in the sidebar shows the whole way down.
+          </p>
+          <p>
+            Drag a card or a complete board to any other place, and everything inside moves along.
+          </p>
+        </div>
+        <picture class="crop crop-nested">
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="images/nested-en-dark-1000.webp 1000w, images/nested-en-dark-1600.webp 1600w"
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+          />
+          <img
+            src="images/nested-en-light-1600.webp"
+            srcset="images/nested-en-light-1000.webp 1000w, images/nested-en-light-1600.webp 1600w"
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+            width="1600"
+            height="1290"
+            alt='The nested board "Renovation" with its path above it, and the sidebar with the tree of boards down to "Kitchen" and "Electrics".'
+            loading="lazy"
+          />
+        </picture>
+      </section>
+
+      <section class="feature feature-flipped">
+        <div class="feature-text">
+          <h2>Collections for links and ideas</h2>
+          <p>
+            Bookmarks, recipes, or suppliers need no workflow. A collection shows them in a simple
+            grid and fits into any column. You can turn it into a board later, and back again.
+          </p>
+          <p>
+            Save a link, and Matryo gets the title, the description, and a preview image from the
+            page. YouTube and Vimeo videos play right in the preview. If you have saved the address
+            before, Matryo tells you.
+          </p>
+        </div>
+        <picture class="crop crop-collection">
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="
+              images/collection-en-dark-1000.webp 1000w,
+              images/collection-en-dark-1600.webp 1600w
+            "
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+          />
+          <img
+            src="images/collection-en-light-1600.webp"
+            srcset="
+              images/collection-en-light-1000.webp 1000w,
+              images/collection-en-light-1600.webp 1600w
+            "
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+            width="1600"
+            height="1161"
+            alt='The collection "Suppliers" with six links in a grid, each with a picture, a title, the address, and a short text.'
+            loading="lazy"
+          />
+        </picture>
+      </section>
+
+      <section class="feature">
+        <div class="feature-text">
+          <h2>Cards with room for the details</h2>
+          <p>
+            Write in Markdown, with checklists, tables, code, and diagrams. Add images, files of any
+            type, labels, due dates, and comments.
+          </p>
+          <p>Matryo keeps earlier versions of a text, so you can compare them and go back.</p>
+        </div>
+        <picture class="crop crop-card">
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="images/card-en-dark-1000.webp 1000w, images/card-en-dark-1600.webp 1600w"
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+          />
+          <img
+            src="images/card-en-light-1600.webp"
+            srcset="images/card-en-light-1000.webp 1000w, images/card-en-light-1600.webp 1600w"
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+            width="1600"
+            height="1182"
+            alt='The card "Opening party" with a checklist and a table of costs.'
+            loading="lazy"
+          />
+        </picture>
+      </section>
+
+      <section class="feature feature-flipped">
+        <div class="feature-text">
+          <h2>Everything that is due, on one page</h2>
+          <p>
+            "My work" collects due dates and assignments from all boards. Reminders arrive in your
+            inbox or as push messages on your phone.
+          </p>
+          <p>A calendar feed shows the same dates in your calendar app.</p>
+        </div>
+        <picture class="crop crop-work">
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="images/work-en-dark-1000.webp 1000w, images/work-en-dark-1600.webp 1600w"
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+          />
+          <img
+            src="images/work-en-light-1600.webp"
+            srcset="images/work-en-light-1000.webp 1000w, images/work-en-light-1600.webp 1600w"
+            sizes="(width >= 80rem) 46rem, (width >= 60rem) 56vw, (width >= 40rem) 92vw, 175vw"
+            width="1600"
+            height="1086"
+            alt='The page "My work" with entries from several boards, grouped into overdue, today, and the next 7 days.'
+            loading="lazy"
+          />
+        </picture>
+      </section>
+
+      <section class="feature">
+        <div class="feature-text">
+          <h2>Share a board and keep the rest private</h2>
+          <p>
+            Invite people to view or edit a single board. They see changes live, leave comments, and
+            take on tasks.
+          </p>
+          <p>
+            A public link shows a board to people without an account. If you like, they can vote for
+            the ideas on it.
+          </p>
+        </div>
+        <picture class="phone">
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="images/public-en-dark-480.webp 480w, images/public-en-dark-780.webp 780w"
+            sizes="20rem"
+          />
+          <img
+            class="shot shot-phone"
+            src="images/public-en-light-780.webp"
+            srcset="images/public-en-light-480.webp 480w, images/public-en-light-780.webp 780w"
+            sizes="20rem"
+            width="780"
+            height="1600"
+            alt='A public board on a phone, with buttons to vote for the cards "Logo and colors" and "Live music on Fridays".'
+            loading="lazy"
+          />
+        </picture>
+      </section>
+
+      <section class="more">
+        <h2>Made to fit in with what you use</h2>
+        <ul class="more-list">
+          <li>
+            <h3>Moving from Trello</h3>
+            <p>
+              Import your Trello boards with lists, labels, checklists, comments, and files. Browser
+              bookmarks work too.
+            </p>
+          </li>
+          <li>
+            <h3>AI assistants</h3>
+            <p>
+              A built-in MCP server lets assistants read your boards and, if you allow it, add to
+              them. It has no tools for deleting.
+            </p>
+          </li>
+          <li>
+            <h3>Save pages as you browse</h3>
+            <p>
+              The Chrome extension saves the current tab to any board. On Android, the installed app
+              is in the share menu.
+            </p>
+          </li>
+          <li>
+            <h3>Mouse, touch, or keyboard</h3>
+            <p>Drag and drop works with all three, and screen readers announce each step.</p>
+          </li>
+          <li>
+            <h3>Backups and export</h3>
+            <p>
+              Create backups on a schedule and restore them in the app. An export is a ZIP file with
+              all your boards, images, and files.
+            </p>
+          </li>
+          <li>
+            <h3>At home on every device</h3>
+            <p>
+              Install Matryo as an app on phones and computers. It speaks English and German and has
+              a light and a dark theme.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="install" id="install">
+        <div>
+          <h2>Start with one command</h2>
+          <p>
+            All you need is Docker, on a server, a NAS, or your own computer. Your boards stay
+            there, in a single SQLite database with your images and files next to it.
+          </p>
+          <p>
+            The
+            <a href="https://github.com/drubb/matryo/blob/main/docs/installation.md"
+              >installation guide</a
+            >
+            covers domains with HTTPS, Coolify, and running Matryo without Docker.
+          </p>
+          <p>
+            Matryo is free and has the
+            <a href="https://github.com/drubb/matryo/blob/main/LICENSE">MIT License</a>. Ideas and
+            bug reports are welcome <a href="https://github.com/drubb/matryo/issues">on GitHub</a>.
+          </p>
+        </div>
+        <div>
+          <div class="copy" hidden>
+            <span role="status"></span>
+            <button type="button" data-copied="Copied" data-failed="Copying failed">
+              Copy command
+            </button>
+          </div>
+          <div class="command">
+            <pre
+              tabindex="0"
+              role="region"
+              aria-label="Docker command"
+            ><code id="command">docker run -d \
+  --name matryo \
+  --restart unless-stopped \
+  -p 3000:3000 \
+  -v matryo_data:/app/data \
+  -e ORIGIN=http://localhost:3000 \
+  ghcr.io/drubb/matryo:latest</code></pre>
+          </div>
+          <ol>
+            <li>Run the command and open <code>http://localhost:3000</code>.</li>
+            <li>Get the setup code with <code>docker logs matryo</code>.</li>
+            <li>Create your account, and invite others if you like.</li>
+          </ol>
+        </div>
+      </section>
+
+      <div class="to-top">
+        <a href="#top" aria-label="Back to top">
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.25"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </a>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>This page sets no cookies and loads nothing from other sites.</p>
+      <nav aria-label="Further links">
+        <ul>
+          <li>
+            <a href="https://github.com/drubb/matryo/blob/main/docs/user-guide.md">User guide</a>
+          </li>
+          <li><a href="https://github.com/drubb/matryo/blob/main/docs/security.md">Security</a></li>
+          <li><a href="https://github.com/drubb/matryo/blob/main/docs/roadmap.md">Roadmap</a></li>
+          <li><a href="https://github.com/drubb/matryo/releases">Releases</a></li>
+          <li><a href="privacy/">Privacy notice</a></li>
+          <li>
+            <a class="with-icon" href="https://github.com/drubb/matryo"
+              ><svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"
+                />
+              </svg>
+              GitHub</a
+            >
+          </li>
+        </ul>
+      </nav>
+    </footer>
+  </body>
+</html>

@@ -1,5 +1,7 @@
-# Generated release notes leave out the pull requests of Dependabot, which adds this label to all of them.
+# Generated release notes leave out the pull requests of Dependabot, which adds `dependencies` to all of
+# them, and those for the website. One that changes the app as well must not have the website label.
 changelog:
   exclude:
     labels:
       - dependencies
+      - 'area: website'
