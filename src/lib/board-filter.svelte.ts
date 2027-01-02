@@ -1,4 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
+import { wantedStatus, type StatusFilter } from './done.js';
 import { getDueState, type DueFilter } from './due-date.js';
 import type { EntrySummary } from './types.js';
 
@@ -30,6 +31,7 @@ export interface BoardFilterCriteria {
   text: string;
   labelIds: string[];
   due: DueFilter;
+  status: StatusFilter;
   /** ID of an assigned person, `none` for entries without one, or `any`. */
   person: string;
   votes: VoteFilter;
@@ -37,7 +39,7 @@ export interface BoardFilterCriteria {
 
 export function matchesFilter(
   entry: EntrySummary,
-  { text, labelIds, due, person, votes }: BoardFilterCriteria,
+  { text, labelIds, due, status, person, votes }: BoardFilterCriteria,
   now = new Date(),
 ): boolean {
   const query = text.trim().toLowerCase();
@@ -59,6 +61,8 @@ export function matchesFilter(
     if (entry.type !== 'card' && entry.type !== 'link') return false;
     if (entry.voteCount > 0 !== (votes === 'voted')) return false;
   }
+  const isDone = wantedStatus(status, due);
+  if (isDone !== undefined && entry.isDone !== isDone) return false;
   if (due === 'any') return true;
   if (!entry.dueDate) return due === 'none';
   if (due === 'none') return false;
@@ -71,12 +75,14 @@ export class BoardFilter implements BoardFilterCriteria {
   text = $state('');
   labelIds = $state<string[]>([]);
   due = $state<DueFilter>('any');
+  status = $state<StatusFilter>('any');
   person = $state('any');
   votes = $state<VoteFilter>('any');
   active = $derived(
     this.text.trim() !== '' ||
       this.labelIds.length > 0 ||
       this.due !== 'any' ||
+      this.status !== 'any' ||
       this.person !== 'any' ||
       this.votes !== 'any',
   );
@@ -93,6 +99,7 @@ export class BoardFilter implements BoardFilterCriteria {
     this.text = '';
     this.labelIds = [];
     this.due = 'any';
+    this.status = 'any';
     this.person = 'any';
     this.votes = 'any';
   }

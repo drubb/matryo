@@ -28,6 +28,7 @@ let guest: Actor;
 
 const save = (actor: Actor, name: string, isShared = false) =>
   createTemplateFromBoard(db, actor, ROOT_BOARD_ID, { name, isShared }).id;
+const BLOG = [{ title: 'Ideas' }, { title: 'Draft' }, { title: 'Live', marksDone: true }];
 const names = (actor: Actor) => listTemplates(db, actor).map((t) => t.name);
 
 beforeEach(() => {
@@ -118,7 +119,7 @@ describe('templates for everyone', () => {
 
 describe('a template without a board', () => {
   it('has the columns in their order, for boards and for changes', () => {
-    const { id } = createTemplate(db, me, { name: ' Blog ', columns: ['Ideas', 'Draft', 'Live'] });
+    const { id } = createTemplate(db, me, { name: ' Blog ', columns: BLOG });
     expect(listTemplates(db, me).find((t) => t.id === id)).toMatchObject({
       name: 'Blog',
       columns: ['Ideas', 'Draft', 'Live'],
@@ -128,10 +129,10 @@ describe('a template without a board', () => {
     expect(names(guest)).not.toContain('Blog');
     const home = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
     const board = createEntry(db, me, home, { type: 'board', title: 'New', templateId: id });
-    expect(getBoardDetail(db, me, board.id).columns.map((c) => c.title)).toEqual([
-      'Ideas',
-      'Draft',
-      'Live',
+    expect(getBoardDetail(db, me, board.id).columns.map((c) => [c.title, c.marksDone])).toEqual([
+      ['Ideas', false],
+      ['Draft', false],
+      ['Live', true],
     ]);
     createTemplate(db, me, { name: 'For all', columns: [], isShared: true });
     expect(names(guest)).toContain('For all');
@@ -143,7 +144,10 @@ describe('a template without a board', () => {
     expect(parse({ boardId: 'root' }).success).toBe(true);
     expect(parse({}).success).toBe(false);
     expect(parse({ boardId: 'root', columns: [] }).success).toBe(false);
-    expect(parse({ columns: [' '] }).success).toBe(false);
+    expect(parse({ columns: [{ title: ' ' }] }).success).toBe(false);
+    expect(parse({ columns: [{ title: 'x' }] }).data?.columns).toEqual([
+      { title: 'x', marksDone: false },
+    ]);
   });
 });
 
@@ -158,11 +162,14 @@ describe('changing a template', () => {
       title,
       templateId,
     }).id;
-  const change = (after: Array<[string, number | null]>, actor = me) =>
+  const change = (
+    after: Array<[title: string, from: number | null, marksDone?: boolean]>,
+    actor = me,
+  ) =>
     updateTemplate(db, actor, templateId, {
       columns: {
         before: getTemplateDetail(db, actor, templateId).columns,
-        after: after.map(([title, from]) => ({ title, from })),
+        after: after.map(([title, from, marksDone = false]) => ({ title, from, marksDone })),
       },
     });
 
@@ -184,9 +191,9 @@ describe('changing a template', () => {
 
   it('keeps entries in their columns, whatever these are called and wherever they are', () => {
     expect(getTemplateDetail(db, me, templateId).columns).toEqual([
-      { title: 'To Do', entryCount: 1 },
-      { title: 'In Progress', entryCount: 0 },
-      { title: 'Done', entryCount: 2 },
+      { title: 'To Do', marksDone: false, entryCount: 1 },
+      { title: 'In Progress', marksDone: false, entryCount: 0 },
+      { title: 'Done', marksDone: true, entryCount: 2 },
     ]);
     const changed = change([
       ['Finished', 2],
@@ -199,6 +206,30 @@ describe('changing a template', () => {
       ['Ideas', []],
       ['To Do', ['Plan']],
     ]);
+  });
+
+  it('remembers which columns mark entries as done, but not that entries are done', () => {
+    const marksOf = (id: string) => getBoardDetail(db, me, id).columns.map((c) => c.marksDone);
+    const copy = createBoard();
+    expect(marksOf(copy)).toEqual([false, false, true]);
+    expect(getBoardDetail(db, me, copy).columns[2].entries[0].isDone).toBe(false);
+    change([
+      ['To Do', 0, true],
+      ['Done', 2],
+    ]);
+    expect(marksOf(createBoard())).toEqual([true, false]);
+    // Without entries, a template is stored in another way
+    change([
+      ['New', null],
+      ['Finished', null, true],
+    ]);
+    importWorkspace(db, me, exportWorkspace(db, me));
+    templateId = listTemplates(db, me).find((t) => t.name === 'Project')!.id;
+    expect(getTemplateDetail(db, me, templateId).columns).toEqual([
+      { title: 'New', marksDone: false, entryCount: 0 },
+      { title: 'Finished', marksDone: true, entryCount: 0 },
+    ]);
+    expect(marksOf(createBoard())).toEqual([false, true]);
   });
 
   it('removes entries together with their column', () => {
@@ -242,7 +273,10 @@ describe('changing a template', () => {
     const attempt = (from: Array<number | null>, base = before.columns) =>
       updateTemplate(db, me, templateId, {
         name: 'Never',
-        columns: { before: base, after: from.map((f) => ({ title: 'x', from: f })) },
+        columns: {
+          before: base,
+          after: from.map((f) => ({ title: 'x', marksDone: false, from: f })),
+        },
       });
     // The titles are the same, but not the entries
     expect(() => attempt([0], columns)).toThrowError('changed somewhere else');

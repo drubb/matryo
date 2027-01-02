@@ -120,7 +120,7 @@ async function seedSampleData() {
   });
   if (!patched.ok) throw new Error(`Could not assign labels: ${await patched.text()}`);
 
-  await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
+  const link = await fetch(`${ORIGIN}/api/columns/${firstColId}/entries`, {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -130,6 +130,12 @@ async function seedSampleData() {
       url: 'https://www.w3.org/TR/WCAG22/',
       siteName: 'w3.org',
     }),
+  });
+  const { id: linkId } = await link.json();
+  await fetch(`${ORIGIN}/api/entries/${linkId}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ dueDate: '2020-01-31', isDone: true }),
   });
 
   const subBoard = await (
@@ -510,6 +516,14 @@ async function main() {
       await page.waitForSelector('[popover]:popover-open[style*="top"]');
       await page.click('button[title="Filter by label Label blue"]');
       totalViolations += await runAuditOnPage(page, pourBundle, `/ filter bar (${theme})`);
+
+      // The question of a column that marks its entries as done
+      await page.click('button[aria-label="Column To Do marks entries as done"]');
+      await page.waitForSelector('dialog[open] button[value="alternative"]');
+      await new Promise((r) => setTimeout(r, 200));
+      totalViolations += await runAuditOnPage(page, pourBundle, `/ done column (${theme})`);
+      await page.click('dialog[open] button[value="cancel"]');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 
       // 3d. Selecting several entries
       await page.click('button[aria-label="Select entries"]');

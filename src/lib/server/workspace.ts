@@ -4,7 +4,36 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { UserRole } from '#lib/types.js';
 import { DomainError } from './errors.js';
 
-export const defaultColumns = () => [m.column_to_do(), m.column_in_progress(), m.column_done()];
+/** A column of a new board. */
+export interface NewColumn {
+  title: string;
+  marksDone?: boolean;
+}
+
+export const defaultColumns = (): NewColumn[] => [
+  { title: m.column_to_do() },
+  { title: m.column_in_progress() },
+  { title: m.column_done(), marksDone: true },
+];
+
+/** Templates store the titles of their columns, and an object for those that mark entries as done. */
+export const stringifyTemplateColumns = (columns: NewColumn[]): string =>
+  JSON.stringify(columns.map(({ title, marksDone }) => (marksDone ? { title, marksDone } : title)));
+
+export function parseTemplateColumns(json: string): NewColumn[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.flatMap((column: unknown): NewColumn[] => {
+    if (typeof column === 'string') return [{ title: column }];
+    const { title, marksDone } = (column ?? {}) as Partial<Record<keyof NewColumn, unknown>>;
+    return typeof title === 'string' ? [{ title, marksDone: marksDone === true }] : [];
+  });
+}
 
 /** Usernames are compared in this form, so `Jörg` and `JÖRG` are the same account. */
 export function usernameKey(username: string): string {
@@ -19,9 +48,11 @@ export function createHome(db: DatabaseSync): string {
      VALUES (?, NULL, 'board', 'Home', ?, 0)`,
   ).run(rootId, m.your_top_level_matryo_workspace());
   const insertCol = db.prepare(
-    `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`,
+    `INSERT INTO columns (id, board_id, title, position, marks_done) VALUES (?, ?, ?, ?, ?)`,
   );
-  defaultColumns().forEach((title, idx) => insertCol.run(crypto.randomUUID(), rootId, title, idx));
+  defaultColumns().forEach(({ title, marksDone }, idx) =>
+    insertCol.run(crypto.randomUUID(), rootId, title, idx, Number(marksDone ?? false)),
+  );
   return rootId;
 }
 
@@ -33,7 +64,7 @@ export function addStarterTemplate(db: DatabaseSync, userId: number): void {
     userId,
     'Kanban',
     m.classic_three_column_workflow(),
-    JSON.stringify(defaultColumns()),
+    stringifyTemplateColumns(defaultColumns()),
   );
 }
 

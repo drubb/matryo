@@ -10,6 +10,7 @@ export type BulkChange =
   | { action: 'move'; targetBoardId: string }
   | { action: 'label'; add: string[]; remove: string[] }
   | { action: 'due'; dueDate: string | null }
+  | { action: 'done'; isDone: boolean }
   | { action: 'archive' }
   | { action: 'delete' };
 

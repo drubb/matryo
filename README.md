@@ -33,10 +33,11 @@ docker run -d \
 - Boards, collections, Markdown cards, and links with previews, all of which can be placed in any column of any board
 - Drag-and-drop by mouse, touch, and keyboard, also between the board and the sidebar tree, with screen-reader announcements
 - Colored labels, due dates, checklists, and a filter and sort orders on every board
-- Search across all boards, including comments, with filters for type, label, and due date
+- Search across all boards, including comments, with filters for type, label, due date, and status
 - Keyboard shortcuts
 - A page with everything that is due or assigned to you, across all boards, and a feed of due dates for your calendar app
-- Actions for several entries at once: move, label, set a due date, archive, and delete
+- Entries that are done, marked by hand or by moving them to a column such as "Done"
+- Actions for several entries at once: move, label, set a due date, mark as done, archive, and delete
 - Archive, a trash that keeps deleted items for 30 days, and undo
 - Duplicates, board templates with or without entries, and favorites
 - Several accounts, each with a private Home, and boards that can be shared for viewing or editing

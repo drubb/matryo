@@ -56,6 +56,8 @@ export function runBulkAction(
       }
       case 'due':
         return updateAll({ dueDate: input.dueDate });
+      case 'done':
+        return updateAll({ isDone: input.isDone });
       case 'archive':
         return updateAll({ archived: true });
       case 'unarchive': {

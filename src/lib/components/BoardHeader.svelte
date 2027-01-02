@@ -238,7 +238,7 @@
         {describeVotesLeft(voting)}
       </p>
     {/if}
-    <EntryMeta entry={board} {labels} />
+    <EntryMeta entry={board} {labels} showDone />
   </div>
 
   <div class="flex max-w-full flex-wrap items-center gap-2">

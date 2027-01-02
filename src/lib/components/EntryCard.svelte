@@ -1,6 +1,7 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
   import {
+    CircleCheck,
     ExternalLink,
     FileCode2,
     FileText,
@@ -41,6 +42,7 @@
     highlighted = false,
     onToggleKeyboardDrag,
     onToggleFavorite,
+    onToggleDone,
     voting,
     onVote,
     onEdit,
@@ -60,7 +62,7 @@
     highlighted?: boolean;
     onToggleKeyboardDrag?: (entry: EntrySummary) => void;
     onToggleFavorite?: (entry: EntrySummary) => void;
-    /** Set on shared boards. */
+    onToggleDone?: (entry: EntrySummary) => void;
     /** Absent where voting is turned off. */
     voting?: VotingState;
     onVote?: (entry: EntrySummary, count: number) => void;
@@ -83,6 +85,11 @@
     entry.type !== 'card'
       ? null
       : (entry.summary ?? (entry.description ? summarizeMarkdown(entry.description) : null)),
+  );
+  // The mark next to the title gives way to the button, where there is one
+  let canToggleDone = $derived(onToggleDone !== undefined && !readOnly);
+  let titleColor = $derived(
+    entry.isDone ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]',
   );
   let playing = $state(false);
   let image = $derived(entry.previewImage || mdSummary?.firstImageUrl || null);
@@ -156,6 +163,20 @@
     }
   });
 </script>
+
+{#snippet doneMark()}
+  {#if entry.isDone}
+    <span
+      class="inline-flex h-5 shrink-0 items-center {canToggleDone && isSelected === undefined
+        ? 'entry-favorite transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden'
+        : ''}"
+      title={m.is_done()}
+    >
+      <CircleCheck class="h-3.5 w-3.5 text-[var(--done)]" aria-hidden="true" />
+    </span>
+    <span class="sr-only"> {m.is_done_in_brackets()}</span>
+  {/if}
+{/snippet}
 
 <div class="relative py-1">
   {#if dropMode === 'before'}
@@ -309,11 +330,12 @@
                 </span>
                 <span
                   title={entry.title}
-                  class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)] hover:underline"
+                  class="entry-title min-w-0 flex-1 text-sm font-medium hover:underline {titleColor}"
                 >
                   {entry.title}
                   <span class="sr-only"> {m.opens_in_new_tab_in_brackets()}</span>
                 </span>
+                {@render doneMark()}
                 {#if entry.isFavorite}
                   <span
                     class="entry-favorite inline-flex h-5 shrink-0 items-center transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
@@ -364,10 +386,11 @@
                 {/if}
                 <span
                   title={entry.title}
-                  class="entry-title min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]"
+                  class="entry-title min-w-0 flex-1 text-sm font-medium {titleColor}"
                 >
                   {entry.title}
                 </span>
+                {@render doneMark()}
                 {#if entry.isFavorite}
                   <span
                     class="entry-favorite inline-flex h-5 shrink-0 items-center transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 [@media(hover:none)]:hidden"
@@ -501,6 +524,23 @@
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
               >
                 <Star class="h-3.5 w-3.5 {entry.isFavorite ? 'fill-current' : ''}" />
+              </button>
+            {/if}
+            {#if onToggleDone && canToggleDone}
+              <button
+                type="button"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onToggleDone(entry);
+                }}
+                aria-label={m.title_is_done({ title: entry.title })}
+                aria-pressed={entry.isDone}
+                title={entry.isDone ? m.mark_as_not_done() : m.mark_as_done()}
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-muted)] [@media(hover:none)]:h-8 [@media(hover:none)]:w-8 {entry.isDone
+                  ? 'text-[var(--done)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+              >
+                <CircleCheck class="h-3.5 w-3.5" />
               </button>
             {/if}
             {#if voting?.stackable && !isContainer}

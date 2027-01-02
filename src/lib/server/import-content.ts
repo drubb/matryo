@@ -52,8 +52,8 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
 
     const insertEntry = db.prepare(
       `INSERT INTO entries (id, column_id, type, title, description, position, url, embed_url,
-         due_date, archived_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN datetime('now') END)`,
+         due_date, done_at, archived_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN datetime('now') END, CASE WHEN ? THEN datetime('now') END)`,
     );
     const removeEntry = db.prepare('DELETE FROM entries WHERE id = ?');
     const insertColumn = db.prepare(
@@ -105,6 +105,7 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
         url ?? null,
         url ? deriveEmbedUrl(url) : null,
         item.dueDate ?? null,
+        Number(item.isDone ?? false),
         Number(item.archived ?? false),
       );
       entries++;
@@ -148,6 +149,7 @@ export function importContent(db: DatabaseSync, actor: Actor, input: ImportInput
       null,
       null,
       null,
+      0,
       0,
     );
     if (board.type === 'collection') addColumn(boardId, m.items(), 0, board.entries ?? []);

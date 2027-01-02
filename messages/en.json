@@ -618,7 +618,6 @@
   "untitled": "Untitled",
   "label": "Label",
   "checklist": "Checklist",
-  "was_due_on_due_and_is_done": "Was due on {due} and is done",
   "about_this_board": "About this board",
   "trello_board": "Trello board",
   "bookmarks": "Bookmarks",
@@ -1729,5 +1728,44 @@
       }
     }
   ],
-  "new_template": "New template"
+  "new_template": "New template",
+  "mark_as_done": "Mark as done",
+  "mark_as_not_done": "Mark as not done",
+  "title_is_done": "{title} is done",
+  "is_done": "Done",
+  "is_done_in_brackets": "(done)",
+  "done_was_due": "Done, was due",
+  "filter_by_status": "Filter by status",
+  "status": "Status",
+  "done_or_not": "Done or not",
+  "is_not_done": "Not done",
+  "end_selection": "End selection",
+  "column_title_marks_entries_as_done": "Column {title} marks entries as done",
+  "entries_become_done_in_this_column": "Entries that arrive in this column are marked as done",
+  "mark_entries_in_this_column_as_done": "Mark entries that arrive in this column as done",
+  "mark_existing_entries_as_done_question": "Mark existing entries as done too?",
+  "only_new_entries": "Only new ones",
+  "column_marks_entries_count_are_not_done": [
+    {
+      "declarations": ["input count", "local plural = count: plural", "input title"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "From now on, entries that you move or add to “{title}” are marked as done. {count} entry in this column is not done yet.",
+        "plural=other": "From now on, entries that you move or add to “{title}” are marked as done. {count} entries in this column are not done yet."
+      }
+    }
+  ],
+  "failed_to_change_the_column": "Failed to change the column",
+  "failed_to_change_the_status": "Failed to change the status",
+  "activity_completed": [
+    {
+      "declarations": ["input type", "input title"],
+      "selectors": ["type"],
+      "match": {
+        "type=column": "marked all entries in {title} as done",
+        "type=*": "marked {title} as done"
+      }
+    }
+  ],
+  "activity_reopened": "marked {title} as not done"
 }

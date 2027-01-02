@@ -108,6 +108,22 @@ describe('reminders', () => {
     expect(reminders()).toEqual(['Trashed 2026-03-10']);
   });
 
+  it('leave out what is done, and disappear unread when it gets done', () => {
+    const open = due('Open', '2026-03-10');
+    const done = due('Done', '2026-03-10');
+    updateEntry(db, me, done, { isDone: true });
+    at('2026-03-10T09:00');
+    expect(reminders()).toEqual(['Open 2026-03-10']);
+
+    // Also if a column does it
+    const { columns } = getBoardDetail(db, me, ROOT_BOARD_ID);
+    updateEntry(db, me, open, { columnId: columns.find((c) => c.marksDone)!.id });
+    expect(reminders()).toEqual([]);
+    updateEntry(db, me, open, { columnId: columns[0].id });
+    at('2026-03-11T09:00');
+    expect(reminders()).toEqual([]);
+  });
+
   it('can be turned off, without a flood when they are turned on again', () => {
     updateSettings(db, me, { reminders: false });
     due('A', '2026-03-10');

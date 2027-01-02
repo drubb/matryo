@@ -1,9 +1,10 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
   import { untrack } from 'svelte';
-  import { Search } from '@lucide/svelte';
+  import { CircleCheck, Search } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { entryHref } from '#lib/hrefs.js';
+  import { STATUS_FILTERS, wantedStatus, type StatusFilter } from '#lib/done.js';
   import { DUE_FILTERS, dueFilterRange, formatDueDate, type DueFilter } from '#lib/due-date.js';
   import type { EntryType, Label, SearchResult } from '#lib/types.js';
   import EntryTypeIcon from './EntryTypeIcon.svelte';
@@ -32,6 +33,7 @@
   let query = $state('');
   let type = $state<EntryType | ''>('');
   let due = $state<DueFilter>('any');
+  let status = $state<StatusFilter>('any');
   let chosenLabels = $state<string[]>([]);
   let labels = $state.raw<Array<Pick<Label, 'name' | 'color'>>>([]);
   /** Null as long as there is nothing to search for. */
@@ -46,6 +48,7 @@
         query = initialQuery;
         type = '';
         due = 'any';
+        status = 'any';
         chosenLabels = [];
       });
       void loadLabels();
@@ -67,6 +70,8 @@
     if (type) params.set('type', type);
     for (const name of chosenLabels) params.append('label', name);
     for (const [key, value] of Object.entries(dueFilterRange(due))) params.set(key, value);
+    const isDone = wantedStatus(status, due);
+    if (isDone !== undefined) params.set('done', String(isDone));
     return params.size > 0 ? `/api/search?${params}&limit=${LIMIT}` : null;
   });
 
@@ -99,7 +104,7 @@
     };
   });
 
-  let status = $derived.by(() => {
+  let statusText = $derived.by(() => {
     if (error) return '';
     if (!results) return searching ? m.searching() : '';
     if (results.length === 0) return searching ? m.searching() : m.nothing_found();
@@ -170,6 +175,11 @@
             <option value={option.value}>{option.label}</option>
           {/each}
         </select>
+        <select bind:value={status} aria-label={m.status()} class="{fieldClass} {selectClass}">
+          {#each STATUS_FILTERS as option (option.value)}
+            <option value={option.value}>{option.label}</option>
+          {/each}
+        </select>
       </div>
       {#if labels.length > 0}
         <div
@@ -194,7 +204,7 @@
 
     <div class="kanban-scroll min-h-40 flex-1 overflow-y-auto px-4 py-3">
       <p role="status" class="px-2 pb-2 text-xs text-[var(--text-secondary)] tabular-nums">
-        {status}
+        {statusText}
       </p>
       {#if error}
         <p role="alert" class="px-2 text-sm text-[var(--danger)]">{error}</p>
@@ -212,6 +222,12 @@
                 >
                   <EntryTypeIcon type={hit.type} />
                   <span class="min-w-0 truncate">{hit.title}</span>
+                  {#if hit.isDone}
+                    <span class="inline-flex shrink-0" title={m.is_done()}>
+                      <CircleCheck class="h-3.5 w-3.5 text-[var(--done)]" aria-hidden="true" />
+                      <span class="sr-only">{m.is_done_in_brackets()}</span>
+                    </span>
+                  {/if}
                   {#if hit.dueDate}
                     <span class="ml-auto shrink-0 text-xs text-[var(--text-secondary)]">
                       {m.due_on_date({ date: formatDueDate(hit.dueDate) })}

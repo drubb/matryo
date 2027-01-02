@@ -42,6 +42,8 @@ const exportColumnSchema = z.object({
   board_id: z.string().min(1),
   title: z.string().min(1).max(120),
   position: z.number().int().min(0),
+  /** Absent in older exports. */
+  marks_done: z.number().int().min(0).max(1).default(0),
   is_favorite: z.number().int().min(0).max(1).default(0),
   created_at: z.string(),
   updated_at: z.string(),
@@ -59,6 +61,7 @@ const exportEntrySchema = z.object({
   site_name: z.string().nullable().optional(),
   embed_url: z.string().nullable().optional(),
   due_date: dueDateSchema.nullable().optional(),
+  done_at: z.string().nullable().optional(),
   archived_at: z.string().nullable().optional(),
   revision: z.number().int().min(1).optional(),
   is_favorite: z.number().int().min(0).max(1).default(0),
@@ -626,8 +629,9 @@ function importContent(
   uploadNames: ReadonlyMap<string, string>,
   files: ReadonlyMap<string, ImportedFile>,
 ): ContentColumn[] {
-  return columns.map(({ title, entries }) => ({
+  return columns.map(({ title, marksDone, entries }) => ({
     title,
+    marksDone,
     entries: entries.map(({ attachments = [], columns: inner, ...entry }) => {
       const description = renameUploadRefs(entry.description, uploadNames);
       const previewImage = entry.previewImage && renameUploadRefs(entry.previewImage, uploadNames);
@@ -693,7 +697,8 @@ export function applyWorkspaceImport(
 
     const home = data.entries.find((e) => e.id === ROOT_BOARD_ID)!;
     db.prepare(
-      `UPDATE entries SET type = ?, title = ?, description = ?, due_date = ?, revision = revision + 1,
+      `UPDATE entries SET type = ?, title = ?, description = ?, due_date = ?, done_at = ?,
+         revision = revision + 1,
          created_at = ?, updated_at = ?, votes_on = ?, vote_limit = ?, votes_stack = ?
        WHERE id = ?`,
     ).run(
@@ -701,6 +706,7 @@ export function applyWorkspaceImport(
       home.title,
       renameUploadRefs(home.description, uploadNames),
       home.due_date ?? null,
+      home.done_at ?? null,
       home.created_at,
       home.updated_at,
       home.votes_on,
@@ -713,9 +719,9 @@ export function applyWorkspaceImport(
       `INSERT INTO entries (
          id, column_id, type, title, description, position,
          url, preview_image, site_name, embed_url,
-         due_date, archived_at, revision, created_at, updated_at,
+         due_date, done_at, archived_at, revision, created_at, updated_at,
          votes_on, vote_limit, votes_stack
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const e of nested) {
       const isLink = e.type === 'link';
@@ -731,6 +737,7 @@ export function applyWorkspaceImport(
         isLink ? (e.site_name ?? null) : null,
         isLink ? (e.embed_url ?? null) : null,
         e.due_date ?? null,
+        e.done_at ?? null,
         e.archived_at ?? null,
         e.revision ?? 1,
         e.created_at,
@@ -742,8 +749,8 @@ export function applyWorkspaceImport(
     }
 
     const insertColumn = db.prepare(
-      `INSERT INTO columns (id, board_id, title, position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO columns (id, board_id, title, position, marks_done, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const c of data.columns) {
       insertColumn.run(
@@ -751,6 +758,7 @@ export function applyWorkspaceImport(
         entryId(c.board_id),
         c.title,
         c.position,
+        c.marks_done,
         c.created_at,
         c.updated_at,
       );

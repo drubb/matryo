@@ -90,6 +90,7 @@
   let siteName = $state<string | null>(null);
   let embedUrl = $state<string | null>(null);
   let dueDate = $state('');
+  let isDone = $state(false);
   let labelIds = $state<string[]>([]);
   let assigneeIds = $state<number[]>([]);
   let hasUnsavedComment = $state(false);
@@ -132,6 +133,7 @@
       siteName,
       embedUrl,
       dueDate,
+      isDone,
       labelIds: labelIds.toSorted(),
       assigneeIds: assigneeIds.toSorted((a, b) => a - b),
       targetBoardId,
@@ -230,6 +232,7 @@
     siteName = source.siteName ?? null;
     embedUrl = source.embedUrl ?? null;
     dueDate = source.dueDate ?? '';
+    isDone = source.isDone;
     labelIds = source.labelIds;
     assigneeIds = source.assignees.map((p) => p.id);
     brokenImage = null;
@@ -433,6 +436,7 @@
     if (cleanTitle !== base.title) patch.title = cleanTitle;
     if (description !== base.description) patch.description = description;
     if (dueDate !== (base.dueDate ?? '')) patch.dueDate = dueDate || null;
+    if (isDone !== base.isDone) patch.isDone = isDone;
     if (labelIds.toSorted().join() !== base.labelIds.toSorted().join()) patch.labelIds = labelIds;
     const assignedBefore = new Set(base.assignees.map((p) => p.id));
     if (assignedBefore.symmetricDifference(new Set(assigneeIds)).size > 0) {
@@ -769,12 +773,25 @@
             >
               {m.due_date()}
             </label>
-            <input
-              id="entry-due-date"
-              type="date"
-              bind:value={dueDate}
-              class="rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
-            />
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <input
+                id="entry-due-date"
+                type="date"
+                bind:value={dueDate}
+                class="rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)]"
+              />
+              <label
+                class="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]"
+              >
+                <input
+                  type="checkbox"
+                  name="done"
+                  bind:checked={isDone}
+                  class="h-4 w-4 cursor-pointer accent-[var(--accent)]"
+                />
+                {m.is_done()}
+              </label>
+            </div>
           </div>
           <LabelPicker
             {labels}

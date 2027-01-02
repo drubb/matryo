@@ -8,6 +8,7 @@ import { locationOf } from './board-path.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry, notifyUser } from './events.js';
+import { withdrawReminders } from './inbox.js';
 import { moveToTrash } from './trash.js';
 
 export interface RawColumnRow {
@@ -15,6 +16,7 @@ export interface RawColumnRow {
   board_id: string;
   title: string;
   position: number;
+  marks_done: number;
   is_favorite: number;
   created_at: string;
   updated_at: string;
@@ -35,6 +37,7 @@ export function mapColumn(
     boardId: toApiId(actor, row.board_id),
     title: row.title,
     position: row.position,
+    marksDone: Boolean(row.marks_done),
     isFavorite: Boolean(row.is_favorite),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -47,6 +50,14 @@ function readColumn(db: DatabaseSync, actor: Actor, id: string): ColumnWithEntri
     .prepare(`${COLUMN_SELECT} WHERE c.id = ?`)
     .get(actor.id, id) as unknown as RawColumnRow;
   return mapColumn(actor, row);
+}
+
+/** Whether entries become done when they arrive in a column. */
+export function isDoneColumn(db: DatabaseSync, columnId: string): boolean {
+  const row = db.prepare('SELECT marks_done FROM columns WHERE id = ?').get(columnId) as {
+    marks_done: number;
+  };
+  return Boolean(row.marks_done);
 }
 
 function reindexColumns(db: DatabaseSync, boardId: string): void {
@@ -98,11 +109,18 @@ export function updateColumn(
   db: DatabaseSync,
   actor: Actor,
   columnId: string,
-  input: { title?: string; position?: number; isFavorite?: boolean },
+  input: {
+    title?: string;
+    position?: number;
+    isFavorite?: boolean;
+    marksDone?: boolean;
+    completeEntries?: boolean;
+  },
 ): ColumnWithEntries {
   return withTransaction(db, () => {
     // Favorites are personal, so everyone who sees the column can set them.
-    const changesColumn = input.title !== undefined || input.position !== undefined;
+    const changesColumn =
+      input.title !== undefined || input.position !== undefined || input.marksDone !== undefined;
     const boardId = requireColumn(db, actor, columnId, changesColumn ? 'editor' : 'viewer');
 
     const { title: oldTitle } = db
@@ -114,6 +132,17 @@ export function updateColumn(
         input.title.trim(),
         columnId,
       );
+    }
+
+    if (input.marksDone !== undefined) {
+      const { type } = db.prepare('SELECT type FROM entries WHERE id = ?').get(boardId) as {
+        type: EntryType;
+      };
+      if (type === 'collection') throw new DomainError(400, m.collections_do_not_have_columns());
+      db.prepare(
+        `UPDATE columns SET marks_done = ?, updated_at = datetime('now') WHERE id = ?`,
+      ).run(Number(input.marksDone), columnId);
+      if (input.marksDone && input.completeEntries) completeEntries(db, actor, boardId, columnId);
     }
 
     if (input.isFavorite !== undefined) {
@@ -147,6 +176,23 @@ export function updateColumn(
     }
     return column;
   });
+}
+
+/** Marks everything in a column as done, apart from archived entries. */
+function completeEntries(db: DatabaseSync, actor: Actor, boardId: string, columnId: string): void {
+  const changed = db
+    .prepare(
+      `UPDATE entries SET done_at = datetime('now'), revision = revision + 1,
+         updated_at = datetime('now')
+       WHERE column_id = ? AND done_at IS NULL AND archived_at IS NULL RETURNING id`,
+    )
+    .all(columnId) as Array<{ id: string }>;
+  if (changed.length === 0) return;
+  for (const { id } of changed) withdrawReminders(db, id);
+  const { title } = db.prepare('SELECT title FROM columns WHERE id = ?').get(columnId) as {
+    title: string;
+  };
+  logActivity(db, actor, boardId, 'completed', { id: columnId, type: 'column', title });
 }
 
 export function getColumnCascadeStats(

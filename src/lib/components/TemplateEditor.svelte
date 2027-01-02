@@ -2,7 +2,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { invalidateAll } from '$app/navigation';
   import { tick, untrack } from 'svelte';
-  import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from '@lucide/svelte';
+  import { ArrowDown, ArrowUp, CircleCheck, Pencil, Plus, Trash2, X } from '@lucide/svelte';
   import { apiRequest } from '#lib/api.js';
   import { toasts } from '#lib/toast.svelte.js';
   import type { BoardTemplateDetail } from '#lib/types.js';
@@ -23,6 +23,7 @@
   interface Row {
     key: number;
     title: string;
+    marksDone: boolean;
     /** Position in the saved template. New columns have none. */
     from: number | null;
     entryCount: number;
@@ -49,10 +50,20 @@
 
   let hasNewColumns = $derived(
     rows.length !== savedColumns.length ||
-      rows.some((row, i) => row.from !== i || row.title.trim() !== savedColumns[i].title),
+      rows.some(
+        (row, i) =>
+          row.from !== i ||
+          row.title.trim() !== savedColumns[i].title ||
+          row.marksDone !== savedColumns[i].marksDone,
+      ),
   );
   const currentState = () =>
-    JSON.stringify([name.trim(), description, isShared, rows.map((r) => [r.title.trim(), r.from])]);
+    JSON.stringify([
+      name.trim(),
+      description,
+      isShared,
+      rows.map((r) => [r.title.trim(), r.marksDone, r.from]),
+    ]);
   const initialState = currentState();
   let isDirty = $derived(currentState() !== initialState);
   let lostEntries = $derived(
@@ -88,7 +99,7 @@
     row.title.trim() || m.column_number({ number: index + 1 });
 
   function createRow(): Row {
-    return { key: nextKey++, title: '', from: null, entryCount: 0 };
+    return { key: nextKey++, title: '', marksDone: false, from: null, entryCount: 0 };
   }
 
   async function addColumn() {
@@ -130,7 +141,7 @@
     error = '';
     try {
       if (saved) {
-        const after = rows.map(({ title, from }) => ({ title, from }));
+        const after = rows.map(({ title, marksDone, from }) => ({ title, marksDone, from }));
         await apiRequest(`/api/templates/${encodeURIComponent(saved.id)}`, {
           method: 'PATCH',
           body: JSON.stringify({
@@ -140,7 +151,7 @@
           }),
         });
       } else {
-        const columns = rows.map((row) => row.title);
+        const columns = rows.map(({ title, marksDone }) => ({ title, marksDone }));
         await apiRequest('/api/templates', {
           method: 'POST',
           body: JSON.stringify({ name, description, columns, isShared }),
@@ -284,6 +295,20 @@
                   aria-describedby={row.entryCount > 0 ? `${id}-entries-${row.key}` : undefined}
                   class="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg-app)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
                 />
+                <button
+                  type="button"
+                  onclick={() => (row.marksDone = !row.marksDone)}
+                  aria-label={m.column_title_marks_entries_as_done({ title: nameOf(row, i) })}
+                  aria-pressed={row.marksDone}
+                  title={row.marksDone
+                    ? m.entries_become_done_in_this_column()
+                    : m.mark_entries_in_this_column_as_done()}
+                  class="shrink-0 cursor-pointer rounded-lg p-1.5 transition-colors hover:bg-[var(--bg-muted)] {row.marksDone
+                    ? 'text-[var(--done)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
+                >
+                  <CircleCheck class="h-4 w-4" />
+                </button>
                 {@render iconButton(
                   'up',
                   m.move_up(),

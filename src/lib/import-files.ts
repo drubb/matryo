@@ -193,7 +193,6 @@ export function parseTrelloBoard(
       return [line];
     });
     uploads += uploaded.length;
-    const due = localDay(card.due);
     const blocks = [
       text(card.desc),
       ...(checklists.get(id) ?? []).map((list) =>
@@ -208,8 +207,6 @@ export function parseTrelloBoard(
         ].join('\n'),
       ),
       attachments.length > 0 ? `### ${m.attachments()}\n\n${attachments.join('\n')}` : '',
-      // Matryo would show it as overdue
-      due && card.dueComplete ? m.was_due_on_due_and_is_done({ due }) : '',
     ];
     // Trello shows a card whose name is an address as a link
     const url = /^https?:\/\/\S+$/i.test(text(card.name).trim()) ? safeHttpUrl(card.name) : null;
@@ -248,7 +245,8 @@ export function parseTrelloBoard(
       type: url ? 'link' : 'card',
       ...texts,
       ...(url ? { url } : {}),
-      dueDate: card.dueComplete ? null : due,
+      dueDate: localDay(card.due),
+      isDone: Boolean(card.dueComplete),
       // Without its list, a card is only still there because the list was archived
       archived: Boolean(card.closed) || !column || Boolean(listOf(lists, card)?.closed),
       labels: (Array.isArray(card.idLabels) ? card.idLabels : []).flatMap((labelId) => {

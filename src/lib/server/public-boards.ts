@@ -34,6 +34,7 @@ interface PublicEntryRow {
   site_name: string | null;
   embed_url: string | null;
   due_date: string | null;
+  is_done: number;
   votes_on: number;
   vote_limit: number | null;
   votes_stack: number;
@@ -49,7 +50,7 @@ const countInside = (types: string) => `(SELECT COUNT(*) FROM entries child
 
 const PUBLIC_ENTRY_SELECT = `SELECT
   e.id, e.column_id, e.type, e.title, e.description, e.position, e.url, e.preview_image,
-  e.site_name, e.embed_url, e.due_date, e.votes_on, e.vote_limit, e.votes_stack,
+  e.site_name, e.embed_url, e.due_date, e.done_at IS NOT NULL AS is_done, e.votes_on, e.vote_limit, e.votes_stack,
   (SELECT group_concat(el.label_id) FROM entry_labels el WHERE el.entry_id = e.id) AS label_ids,
   (SELECT COUNT(*) FROM attachments at
    WHERE at.entry_id = e.id AND at.deleted_at IS NULL) AS attachment_count,
@@ -72,6 +73,7 @@ function mapPublicEntry(row: PublicEntryRow, token: string): EntrySummary {
     description: row.description,
     position: row.position,
     dueDate: row.due_date,
+    isDone: Boolean(row.is_done),
     labelIds: row.label_ids ? row.label_ids.split(',') : [],
     attachmentCount: Number(row.attachment_count),
     // The same for every entry, since visitors do not get to know these, or votes only on some boards
@@ -121,10 +123,10 @@ export function getPublicBoard(
 
   const columns = db
     .prepare(
-      `SELECT id, title, position FROM columns WHERE board_id = ?
+      `SELECT id, title, position, marks_done FROM columns WHERE board_id = ?
        ORDER BY position ASC, created_at ASC`,
     )
-    .all(boardId) as Array<{ id: string; title: string; position: number }>;
+    .all(boardId) as Array<{ id: string; title: string; position: number; marks_done: number }>;
   const rows = db
     .prepare(
       `${PUBLIC_ENTRY_SELECT}
@@ -148,6 +150,7 @@ export function getPublicBoard(
       boardId,
       title: c.title,
       position: c.position,
+      marksDone: Boolean(c.marks_done),
       createdAt: '',
       updatedAt: '',
       entries: (byColumn.get(c.id) ?? []).map((row) => ({

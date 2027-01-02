@@ -113,6 +113,8 @@
     message: string;
     confirmLabel: string;
     action: () => Promise<void>;
+    /** A second way to go on. Nothing is lost in either case then. */
+    alternative?: { label: string; action: () => Promise<void> };
   } | null>(null);
 
   /** Moving, archiving, and deleting the board itself takes more than editing what is in it. */
@@ -293,6 +295,25 @@
         boardState.columns = boardState.columns.filter((c) => c.id !== column.id);
       }),
     );
+  }
+
+  /** Asks about the entries that are in the column already, unless all of them are done. */
+  async function toggleMarksDone(column: ColumnWithEntries) {
+    const count = column.entries.filter((e) => !e.isDone).length;
+    if (column.marksDone || count === 0) {
+      await boardState.setMarksDone(column.id, !column.marksDone);
+      return;
+    }
+    const mark = async (completeEntries: boolean) => {
+      await boardState.setMarksDone(column.id, true, completeEntries);
+    };
+    pendingConfirm = {
+      title: m.mark_existing_entries_as_done_question(),
+      message: m.column_marks_entries_count_are_not_done({ title: column.title, count }),
+      confirmLabel: m.mark_as_done(),
+      action: () => mark(true),
+      alternative: { label: m.only_new_entries(), action: () => mark(false) },
+    };
   }
 
   /** Cards and links go straight to the trash, since the message offers to undo it. */
@@ -591,6 +612,7 @@
       onMove={() => (bulkEdit = 'move')}
       onLabel={() => (bulkEdit = 'label')}
       onDue={() => (bulkEdit = 'due')}
+      onMarkDone={(isDone) => runOnSelection({ action: 'done', isDone })}
       onArchive={() => runOnSelection({ action: 'archive' })}
       onDelete={deleteSelection}
       onDone={stopSelecting}
@@ -633,6 +655,7 @@
               keyboardDrag.startEntry(e);
             }}
             onToggleFavorite={(e) => boardState.toggleFavoriteEntry(e)}
+            onToggleDone={(e) => boardState.toggleDone(e)}
             {voting}
             onVote={vote}
             onEdit={openEntry}
@@ -679,9 +702,11 @@
           }}
           onRenameColumn={(id, title) => boardState.renameColumn(id, title)}
           onToggleFavoriteColumn={(c) => boardState.toggleFavoriteColumn(c)}
+          onToggleMarksDone={toggleMarksDone}
           onDeleteColumn={deleteColumn}
           onCreateEntry={(id, payload) => boardState.createEntry(id, payload)}
           onToggleFavoriteEntry={(entry) => boardState.toggleFavoriteEntry(entry)}
+          onToggleDoneEntry={(entry) => boardState.toggleDone(entry)}
           {voting}
           onVote={vote}
           onEditEntry={openEntry}
@@ -882,9 +907,15 @@
   title={pendingConfirm?.title ?? ''}
   message={pendingConfirm?.message ?? ''}
   confirmLabel={pendingConfirm?.confirmLabel ?? m.confirm()}
-  destructive
+  alternativeLabel={pendingConfirm?.alternative?.label}
+  destructive={pendingConfirm?.alternative === undefined}
   onConfirm={() => {
     const action = pendingConfirm?.action;
+    pendingConfirm = null;
+    void action?.();
+  }}
+  onAlternative={() => {
+    const action = pendingConfirm?.alternative?.action;
     pendingConfirm = null;
     void action?.();
   }}

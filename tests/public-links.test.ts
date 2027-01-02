@@ -104,7 +104,12 @@ describe('public links', () => {
       title: 'A link',
       url: 'https://example.com/page',
     }).id;
-    updateEntry(db, me, id, { labelIds: [label.id], dueDate: '2027-01-31', isFavorite: true });
+    updateEntry(db, me, id, {
+      labelIds: [label.id],
+      dueDate: '2027-01-31',
+      isDone: true,
+      isFavorite: true,
+    });
     setEntryAssignees(db, me, id, [guest.id]);
     addComment(db, guest, id, 'A comment');
 
@@ -119,6 +124,7 @@ describe('public links', () => {
       description: '',
       position: 2,
       dueDate: '2027-01-31',
+      isDone: true,
       labelIds: [label.id],
       attachmentCount: 0,
       url: 'https://example.com/page',

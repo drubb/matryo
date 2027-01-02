@@ -32,10 +32,11 @@ import {
 import { clearActivity, logActivity } from './activity.js';
 import { setEntryAssignees } from './assignees.js';
 import { getBreadcrumbs, isArchived, isDescendantOrSelf, locationOf } from './board-path.js';
-import { COLUMN_SELECT, mapColumn, type RawColumnRow } from './columns.js';
+import { COLUMN_SELECT, isDoneColumn, mapColumn, type RawColumnRow } from './columns.js';
 import { removeStalePeople } from './entry-people.js';
 import { contentWriter, readEntryContent, type ContentColumn } from './content.js';
 import { withTransaction } from './db.js';
+import { isDoneAfterMove } from '#lib/done.js';
 import { summarizeMarkdown } from '#lib/markdown-summary.js';
 import { DomainError } from './errors.js';
 import { notifyEntry, notifyUser } from './events.js';
@@ -47,7 +48,7 @@ import { moveToTrash } from './trash.js';
 import { syncEntryUploads } from './upload-access.js';
 import { hideVersions, keepVersion } from './versions.js';
 import { toVoting } from './votes.js';
-import { defaultColumns } from './workspace.js';
+import { defaultColumns, parseTemplateColumns, type NewColumn } from './workspace.js';
 
 export { DomainError };
 
@@ -64,6 +65,7 @@ interface RawEntryRow {
   site_name: string | null;
   embed_url: string | null;
   due_date: string | null;
+  done_at: string | null;
   archived_at: string | null;
   revision: number;
   label_ids?: string | null;
@@ -97,6 +99,7 @@ function mapEntry(actor: Actor, row: RawEntryRow): EntrySummary {
     position: row.position,
     isFavorite: Boolean(row.is_favorite),
     dueDate: row.due_date,
+    isDone: row.done_at !== null,
     archivedAt: row.archived_at,
     labelIds: row.label_ids ? row.label_ids.split(',') : [],
     assignees: JSON.parse(row.assignees_json) as Person[],
@@ -193,17 +196,8 @@ export function getTemplateColumns(
   return emptyColumns(parseTemplateColumns(row.columns_json));
 }
 
-const emptyColumns = (titles: readonly string[]): ContentColumn[] =>
-  titles.map((title) => ({ title, entries: [] }));
-
-export function parseTemplateColumns(json: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+const emptyColumns = (columns: readonly NewColumn[]): ContentColumn[] =>
+  columns.map((column) => ({ ...column, entries: [] }));
 
 /** Resolves the template option: null = no columns, undefined = default columns. */
 function resolveNewColumns(
@@ -451,8 +445,8 @@ export function createEntry(
     const description = input.description ?? '';
 
     db.prepare(
-      `INSERT INTO entries (id, column_id, type, title, description, position, url, preview_image, site_name, embed_url, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entries (id, column_id, type, title, description, position, url, preview_image, site_name, embed_url, created_by, done_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN datetime('now') END)`,
     ).run(
       id,
       columnId,
@@ -465,6 +459,7 @@ export function createEntry(
       input.type === 'link' ? (input.siteName ?? null) : null,
       input.type === 'link' ? (input.embedUrl ?? null) : null,
       actor.id,
+      Number(isDoneColumn(db, columnId)),
     );
 
     if (input.type === 'collection') {
@@ -557,6 +552,12 @@ function columnDetail(db: DatabaseSync, columnId: string): { column?: string } {
   return row.type === 'collection' ? {} : { column: row.title };
 }
 
+/** The value of `done_at` for an entry that changes now. */
+function doneAt(isDone: boolean | undefined): string | null | undefined {
+  if (isDone === undefined) return undefined;
+  return isDone ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null;
+}
+
 export interface EntryUpdate {
   title?: string;
   description?: string;
@@ -569,6 +570,7 @@ export interface EntryUpdate {
   siteName?: string | null;
   embedUrl?: string | null;
   dueDate?: string | null;
+  isDone?: boolean;
   labelIds?: string[];
   assigneeIds?: number[];
   archived?: boolean;
@@ -625,6 +627,8 @@ export function applyEntryUpdate(
     ['site_name', input.siteName],
     ['embed_url', input.embedUrl],
     ['due_date', input.dueDate],
+    // The time when it became done stays the same
+    ['done_at', input.isDone === Boolean(entry.done_at) ? undefined : doneAt(input.isDone)],
   ];
   const changes = content.filter(
     (c): c is [keyof RawEntryRow, string | null] => c[1] !== undefined && c[1] !== entry[c[0]],
@@ -653,7 +657,8 @@ export function applyEntryUpdate(
     const subject = { id: entryId, type: entry.type, title: input.title?.trim() ?? entry.title };
     // Boards have a log of their own, which people can see who do not see the board around it.
     const logBoardId = isContainerType(entry.type) ? entryId : boardAround(db, entryId)!;
-    const fields = new Set(changes.map(([column]) => FIELD_NAMES[column] ?? 'link'));
+    const edited = changes.filter(([column]) => column !== 'done_at');
+    const fields = new Set(edited.map(([column]) => FIELD_NAMES[column] ?? 'link'));
     if (labelsChanged) fields.add('labels');
     if (assigned?.length === 0) fields.add('people');
     if (fields.size > 0) {
@@ -662,10 +667,15 @@ export function applyEntryUpdate(
     if (assigned?.length) {
       logActivity(db, actor, logBoardId, 'assigned', subject, { people: assigned });
     }
+    if (edited.length < changes.length) {
+      logActivity(db, actor, logBoardId, input.isDone ? 'completed' : 'reopened', subject);
+    }
     notifyEntry(db, entryId);
   }
   if (changes.length > 0) syncEntryUploads(db, actor, entryId);
-  if (changes.some(([column]) => column === 'due_date')) withdrawReminders(db, entryId);
+  if (changes.some(([column]) => column === 'due_date' || column === 'done_at')) {
+    withdrawReminders(db, entryId);
+  }
 
   // Favorites and the archive are organization, not content, so they leave the revision alone.
   if (isFavorite !== undefined) {
@@ -779,7 +789,20 @@ export function applyEntryUpdate(
     const changesBoard = oldBoardId !== destBoardId;
     notifyEntry(db, entryId, { inside: changesBoard });
     if (oldColumnId !== destColumnId) {
-      db.prepare(`UPDATE entries SET column_id = ? WHERE id = ?`).run(destColumnId, entryId);
+      const wasDone = input.isDone ?? Boolean(entry.done_at);
+      const isDone =
+        input.isDone ??
+        isDoneAfterMove(
+          wasDone,
+          { boardId: oldBoardId, marksDone: isDoneColumn(db, oldColumnId) },
+          { boardId: destBoardId, marksDone: isDoneColumn(db, destColumnId) },
+        );
+      db.prepare(
+        `UPDATE entries SET column_id = ?,
+           done_at = CASE WHEN ? THEN COALESCE(done_at, datetime('now')) END
+         WHERE id = ?`,
+      ).run(destColumnId, Number(isDone), entryId);
+      if (isDone && !wasDone) withdrawReminders(db, entryId);
     }
     if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
     if (changesBoard) {
@@ -931,12 +954,12 @@ export function convertContainer(
       // Insert new template columns FIRST so deleting the old hidden column never cascades entries
       const newColIds: string[] = [];
       const insertCol = db.prepare(
-        `INSERT INTO columns (id, board_id, title, position) VALUES (?, ?, ?, ?)`,
+        `INSERT INTO columns (id, board_id, title, position, marks_done) VALUES (?, ?, ?, ?, ?)`,
       );
-      columnsToCreate.forEach(({ title }, idx) => {
+      columnsToCreate.forEach(({ title, marksDone }, idx) => {
         const colId = crypto.randomUUID();
         newColIds.push(colId);
-        insertCol.run(colId, entryId, title, idx);
+        insertCol.run(colId, entryId, title, idx, Number(marksDone ?? false));
       });
 
       if (newColIds.length > 0) {

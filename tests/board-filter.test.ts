@@ -27,12 +27,21 @@ describe('matchesFilter', () => {
     url: 'https://example.com/post',
     labelIds: ['a', 'b'],
     dueDate: '2026-12-28',
+    isDone: false,
     assignees: [{ id: 7, username: 'ada', displayName: '' }],
   } as unknown as EntrySummary;
   const matches = (criteria: Partial<BoardFilterCriteria>, target = entry) =>
     matchesFilter(
       target,
-      { text: '', labelIds: [], due: 'any', person: 'any', votes: 'any', ...criteria },
+      {
+        text: '',
+        labelIds: [],
+        due: 'any',
+        status: 'any',
+        person: 'any',
+        votes: 'any',
+        ...criteria,
+      },
       NOW,
     );
 
@@ -77,5 +86,19 @@ describe('matchesFilter', () => {
     expect(matches({ due: 'overdue' }, overdue)).toBe(true);
     expect(matches({ due: 'none' }, undated)).toBe(true);
     expect(matches({ due: 'week' }, undated)).toBe(false);
+  });
+
+  it('filters by status, and does not count as due what is done', () => {
+    const done = { ...entry, dueDate: '2026-12-01', isDone: true };
+    const found = (criteria: Partial<BoardFilterCriteria>) => matches(criteria, done);
+    expect(found({})).toBe(true);
+    expect(found({ status: 'open' })).toBe(false);
+    expect(found({ status: 'done' })).toBe(true);
+    expect(matches({ status: 'open' })).toBe(true);
+    expect(matches({ status: 'done' })).toBe(false);
+    expect(found({ due: 'overdue' })).toBe(false);
+    expect(found({ due: 'week' })).toBe(false);
+    expect(found({ due: 'week', status: 'done' })).toBe(true);
+    expect(found({ due: 'none' })).toBe(false);
   });
 });

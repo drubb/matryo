@@ -55,7 +55,7 @@ export function createCalendar(
   },
 ): string {
   const stamp = now.toISOString().replace(/[-:]|\.\d+/g, '');
-  const events = listWork(db, actor).flatMap((item) => {
+  const events = listWork(db, actor, { includeDone: true }).flatMap((item) => {
     if (!item.dueDate || (onlyAssigned && item.isShared && !item.isAssigned)) return [];
     const link = origin + entryHref(item);
     return [
@@ -64,7 +64,7 @@ export function createCalendar(
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${toDate(item.dueDate)}`,
       `DTEND;VALUE=DATE:${toDate(dayAfter(item.dueDate))}`,
-      `SUMMARY:${escapeText(item.title)}`,
+      `SUMMARY:${escapeText(item.isDone ? `${item.title} ✓` : item.title)}`,
       // Not as LOCATION, since calendar apps look that up on a map
       `DESCRIPTION:${escapeText([...(item.location ? [item.location] : []), link].join('\n'))}`,
       `URL:${link}`,

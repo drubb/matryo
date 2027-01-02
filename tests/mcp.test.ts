@@ -373,6 +373,21 @@ describe('MCP tools for writing', () => {
     ).toMatchObject({ dueDate: null, archived: true });
   });
 
+  it('tell what is done, and change it', async () => {
+    updateEntry(db, me, card, { dueDate: '2026-03-01' });
+    const { revision } = await call('get_entry', { entryId: card });
+    expect(await call('update_entry', { entryId: card, revision, done: true })).toMatchObject({
+      done: true,
+    });
+    const board = await call('get_board', { boardId: shared });
+    expect(board.columns[0].entries[0].done).toBe(true);
+    expect(board.columns[2].marksEntriesAsDone).toBe(true);
+    expect((await call('search', { done: true })).results).toMatchObject([
+      { id: card, done: true },
+    ]);
+    expect((await call('list_my_work')).entries).toEqual([]);
+  });
+
   it('respect roles, owners, and labels of other people', async () => {
     createLabel(db, me, { name: 'Unused', color: 'red' });
     // Moving something to a board of another person gives it to them, which the app asks about

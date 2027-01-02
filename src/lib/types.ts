@@ -88,6 +88,7 @@ export interface EntrySummary {
   embedUrl?: string | null;
   /** Calendar date as YYYY-MM-DD. */
   dueDate: string | null;
+  isDone: boolean;
   archivedAt: string | null;
   labelIds: string[];
   /** People who take care of this entry. */
@@ -168,6 +169,8 @@ export type ActivityKind =
   | 'moved'
   | 'moved_in'
   | 'moved_out'
+  | 'completed'
+  | 'reopened'
   | 'archived'
   | 'unarchived'
   | 'deleted'
@@ -338,6 +341,8 @@ export interface ColumnWithEntries {
   boardId: string;
   title: string;
   position: number;
+  /** Whether entries become done when they are moved here or added. */
+  marksDone: boolean;
   isFavorite?: boolean;
   createdAt: string;
   updatedAt: string;
@@ -452,6 +457,7 @@ export interface WorkItem {
   /** Null if the user cannot see the board around the entry, or if there is none. */
   location: string | null;
   dueDate: string | null;
+  isDone: boolean;
   labels: Array<Pick<Label, 'id' | 'name' | 'color'>>;
   assignees: Person[];
   commentCount: number;
@@ -504,6 +510,7 @@ export interface BoardTemplate {
 
 export interface TemplateColumn {
   title: string;
+  marksDone: boolean;
   /** Number of entries in the column, including those on boards inside it. */
   entryCount: number;
 }
@@ -528,6 +535,8 @@ export interface SearchFilters {
   dueTo?: string;
   /** Only entries without a due date. */
   due?: 'none';
+  /** Only entries that are done, or only those that are not. */
+  done?: boolean;
 }
 
 export interface SearchResult {
@@ -541,6 +550,7 @@ export interface SearchResult {
   url?: string | null;
   location: string;
   dueDate: string | null;
+  isDone: boolean;
   archived: boolean;
 }
 

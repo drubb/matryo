@@ -328,6 +328,9 @@ describe('activity', () => {
     updateEntry(db, me, card, { columnId: doing });
     const trashId = deleteEntry(db, guest, card);
     restoreFromTrash(db, me, trashId);
+    updateEntry(db, me, card, { isDone: true });
+    updateEntry(db, guest, card, { isDone: false });
+    updateColumn(db, me, doing, { marksDone: true, completeEntries: true });
     updateEntry(db, me, card, { archived: true });
     expect(sentences(guest, shared).toReversed()).toEqual([
       'me changed the title and due date of “After”',
@@ -338,6 +341,9 @@ describe('activity', () => {
       'me moved “After” to “Later”',
       'guest deleted the card “After”',
       'me restored the card “After” from the trash',
+      'me marked “After” as done',
+      'guest marked “After” as not done',
+      'me marked all entries in “Later” as done',
       'me archived “After”',
     ]);
   });

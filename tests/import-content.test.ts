@@ -145,11 +145,11 @@ describe('import from Trello', () => {
     ]);
 
     const [first, second] = columns[0].entries.map((e) => read(e.id));
-    expect(first.dueDate).toBeNull();
-    expect(first.description).toBe(
-      'Text\n\n### Steps\n\n- [x] Dig\n- [ ] Water\n\nWas due on 2020-06-15 and is done',
-    );
-    expect(second.dueDate).toBe('2030-06-15');
+    expect(first).toMatchObject({ dueDate: '2020-06-15', isDone: true });
+    expect(first.description).toBe('Text\n\n### Steps\n\n- [x] Dig\n- [ ] Water');
+    expect(second).toMatchObject({ dueDate: '2030-06-15', isDone: false });
+    // The name of a list does not tell what it is used for
+    expect(columns.some((c) => c.marksDone)).toBe(false);
     expect(second.description).toBe(
       '### Attachments\n\n- [plan \\[1\\].pdf](<https://trello.com/1/plan%20(1).pdf>)',
     );

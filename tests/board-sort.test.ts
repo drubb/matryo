@@ -8,7 +8,7 @@ const entry = (
   createdAt: string,
   updatedAt: string,
   voteCount = 0,
-) => ({ title, dueDate, createdAt, updatedAt, voteCount }) as EntrySummary;
+) => ({ title, dueDate, isDone: false, createdAt, updatedAt, voteCount }) as EntrySummary;
 
 const ENTRIES = [
   entry('Step 10', null, '2026-01-02 10:00:00', '2026-03-01 10:00:00'),
@@ -28,6 +28,11 @@ describe('sorting a board', () => {
     ['votes', ['Bus', 'Step 10', 'step 2', 'Ärger']],
   ])('by %s', (order, titles) => {
     expect(sortEntries(ENTRIES, order).map((e) => e.title)).toEqual(titles);
+  });
+
+  it('puts what is done after what is still due', () => {
+    const done = { ...entry('Paid', '2025-01-01', '', ''), isDone: true };
+    expect(sortEntries([done, ...ENTRIES], 'due').at(-1)?.title).toBe('Paid');
   });
 
   describe('is remembered', () => {

@@ -157,6 +157,7 @@ function describeEntry(context: ToolContext, entry: EntrySummary) {
     columnId: entry.columnId,
     location: locationOf(db, actor, toDbId(actor, boardId), column),
     dueDate: entry.dueDate,
+    done: entry.isDone,
     labels,
     assignees: entry.assignees.map(personName),
     archived: entry.archivedAt !== null,
@@ -211,7 +212,7 @@ export const MCP_TOOLS: McpTool[] = [
     name: 'get_board',
     title: 'Open a board',
     description:
-      'Shows the columns of a board and the entries in them, in order. Texts are shortened, use get_entry for the full text. Archived entries are left out.',
+      'Shows the columns of a board and the entries in them, in order. Texts are shortened, use get_entry for the full text. Archived entries are left out. Some columns mark every entry that is moved there as done.',
     input: z.strictObject({ boardId: boardIdSchema }),
     run: (context, { boardId }) => {
       const { db, actor } = context;
@@ -234,6 +235,7 @@ export const MCP_TOOLS: McpTool[] = [
         columns: detail.columns.map((column) => ({
           id: column.id,
           title: column.title,
+          ...(column.marksDone ? { marksEntriesAsDone: true } : {}),
           entries: column.entries.map((entry) => {
             const text = shorten(entry.summary?.plainSnippet ?? entry.description);
             return {
@@ -246,6 +248,7 @@ export const MCP_TOOLS: McpTool[] = [
                 ? { tasks: `${entry.summary.tasksDone} of ${entry.summary.tasksTotal} done` }
                 : {}),
               ...(entry.dueDate ? { dueDate: entry.dueDate } : {}),
+              ...(entry.isDone ? { done: true } : {}),
               ...(entry.labelIds.length > 0
                 ? { labels: entry.labelIds.flatMap((labelId) => labels.get(labelId) ?? []) }
                 : {}),
@@ -280,6 +283,7 @@ export const MCP_TOOLS: McpTool[] = [
       dueFrom: dateSchema.optional(),
       dueTo: dateSchema.optional(),
       withoutDueDate: z.boolean().default(false),
+      done: z.boolean().optional().describe('Only entries that are done, or only open ones'),
       limit: z.number().int().min(1).max(100).default(30),
     }),
     run: (context, { query, withoutDueDate, limit, ...filters }) => ({
@@ -296,6 +300,7 @@ export const MCP_TOOLS: McpTool[] = [
         ...(hit.snippet ? { [hit.isComment ? 'comment' : 'text']: hit.snippet } : {}),
         ...(hit.url ? { url: hit.url } : {}),
         ...(hit.dueDate ? { dueDate: hit.dueDate } : {}),
+        ...(hit.isDone ? { done: true } : {}),
         ...(hit.archived ? { archived: true } : {}),
         location: hit.location,
         link: link(context, hit),
@@ -306,7 +311,7 @@ export const MCP_TOOLS: McpTool[] = [
     name: 'list_my_work',
     title: 'List due and assigned entries',
     description:
-      'Lists entries with a due date from all boards, soonest first, and entries that are assigned to the user.',
+      'Lists entries with a due date from all boards, soonest first, and entries that are assigned to the user. Entries that are done are left out.',
     input: z.strictObject({
       onlyAssigned: z.boolean().default(false).describe('Only what is assigned to the user'),
     }),
@@ -372,7 +377,7 @@ export const MCP_TOOLS: McpTool[] = [
     name: 'update_entry',
     title: 'Change or move an entry',
     description:
-      'Changes fields of an entry, archives it, or moves it to another column. Read it with get_entry first. Fields that are left out stay as they are.',
+      'Changes fields of an entry, marks it as done, archives it, or moves it to another column. Read it with get_entry first. Fields that are left out stay as they are.',
     writes: true,
     isIdempotent: false,
     input: z.strictObject({
@@ -392,9 +397,10 @@ export const MCP_TOOLS: McpTool[] = [
       labels: labelNames.optional().describe('Replaces all labels. Names of existing labels.'),
       columnId: id.optional().describe('Moves the entry to this column'),
       position: z.number().int().min(0).optional().describe('0 is the first entry of the column'),
+      done: z.boolean().optional().describe('Whether the entry is done'),
       archived: z.boolean().optional(),
     }),
-    run: (context, { entryId, revision, labels, ...changes }) => {
+    run: (context, { entryId, revision, labels, done, ...changes }) => {
       const { db, actor } = context;
       const labelIds =
         labels &&
@@ -402,7 +408,12 @@ export const MCP_TOOLS: McpTool[] = [
       try {
         return describeEntry(
           context,
-          updateEntry(db, actor, entryId, { ...changes, labelIds, expectedRevision: revision }),
+          updateEntry(db, actor, entryId, {
+            ...changes,
+            isDone: done,
+            labelIds,
+            expectedRevision: revision,
+          }),
         );
       } catch (err) {
         if (!(err instanceof DomainError) || err.status !== 428) throw err;

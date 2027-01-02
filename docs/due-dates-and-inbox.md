@@ -9,7 +9,7 @@
 
 Click an entry to open it on its board. If any of the entries are on shared boards, you can limit those to the ones assigned to you. Your browser remembers the choice.
 
-Matryo does not know whether an entry is done, so it stays on the page until you archive it, delete it, or remove its date and your assignment. Archived entries and everything inside archived boards are left out.
+An entry leaves the page when it is [done](user-guide.md#done). Archived entries and everything inside archived boards are left out as well. What is inside a board that is done stays, until it is done itself.
 
 ### In your calendar
 
@@ -19,7 +19,7 @@ Calendar apps can show everything with a due date next to your other appointment
 2. Copy the address. If you only want to see entries on shared boards that are assigned to you, tick the box below it first.
 3. Subscribe to the address in your calendar app, for example with "From URL" in Google Calendar or "Add Subscription Calendar" on an iPhone.
 
-Each entry is an event that lasts all day and links to its board. The app decides how often it looks for changes, which can take a day in Google Calendar. Services such as Google Calendar read the feed from their own servers, so your instance has to be reachable from the internet for them. Changes in the calendar do not reach Matryo.
+Each entry is an event that lasts all day and links to its board. Entries that are [done](user-guide.md#done) stay in the calendar and have a ✓ behind their title. The app decides how often it looks for changes, which can take a day in Google Calendar. Services such as Google Calendar read the feed from their own servers, so your instance has to be reachable from the internet for them. Changes in the calendar do not reach Matryo.
 
 Everyone who knows the address can read these entries, so [treat it like a password](security.md#calendar-feeds). To make it useless, revoke the token.
 
@@ -40,7 +40,7 @@ In the settings, you can choose which of these events appear in your inbox. Item
 Matryo reminds you of due dates with an item in your inbox, for entries that are assigned to you and for unassigned entries on your own boards. This happens once a day at 9 AM. In the settings, you can choose another hour and get the reminder up to two weeks before the date, or turn reminders off.
 
 - Each date causes one reminder. If you change the date, you get a new one. There is none for a date that you set for the same day after the reminders were sent, and none for dates in the past.
-- Archived entries and everything inside archived boards cause no reminders.
+- Entries that are done, archived entries, and everything inside archived boards cause no reminders. An unread reminder disappears when the entry gets done.
 - Reminders need your time zone. Matryo takes it from your browser when you open it for the first time, and you can change it in the settings, for example after moving.
 - If the server was off, it makes up for missed reminders when it starts again.
 

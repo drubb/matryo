@@ -1,6 +1,14 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
-  import { Archive, CalendarDays, FolderInput, Tag, Trash2 } from '@lucide/svelte';
+  import {
+    Archive,
+    CalendarDays,
+    Circle,
+    CircleCheck,
+    FolderInput,
+    Tag,
+    Trash2,
+  } from '@lucide/svelte';
   import type { BoardSelection } from '#lib/board-selection.svelte.js';
 
   let {
@@ -8,6 +16,7 @@
     onMove,
     onLabel,
     onDue,
+    onMarkDone,
     onArchive,
     onDelete,
     onDone,
@@ -16,12 +25,14 @@
     onMove: () => void;
     onLabel: () => void;
     onDue: () => void;
+    onMarkDone: (isDone: boolean) => void;
     onArchive: () => void;
     onDelete: () => void;
     onDone: () => void;
   } = $props();
 
   let count = $derived(selection.entries.length);
+  let allDone = $derived(count > 0 && selection.entries.every((e) => e.isDone));
   let hasAll = $derived(count > 0 && count === selection.visible.length);
 </script>
 
@@ -61,6 +72,11 @@
     {@render action(FolderInput, m.move(), onMove)}
     {@render action(Tag, m.labels(), onLabel)}
     {@render action(CalendarDays, m.due_date(), onDue)}
+    {@render action(
+      allDone ? Circle : CircleCheck,
+      allDone ? m.mark_as_not_done() : m.mark_as_done(),
+      () => onMarkDone(!allDone),
+    )}
     {@render action(Archive, m.archive(), onArchive)}
     {@render action(Trash2, m.delete(), onDelete, true)}
     <button
@@ -68,7 +84,7 @@
       onclick={onDone}
       class="shrink-0 cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)]"
     >
-      {m.done()}
+      {m.end_selection()}
     </button>
   </div>
 </div>
