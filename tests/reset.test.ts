@@ -20,8 +20,9 @@ import { addComment } from '../src/lib/server/comments.js';
 import { compactDatabase, openDatabase } from '../src/lib/server/db.js';
 import { DomainError } from '../src/lib/server/errors.js';
 import { liveVersion, openEventStream } from '../src/lib/server/events.js';
-import { createInvite, listInvites } from '../src/lib/server/links.js';
+import { createInvite, createResetLink, findLink, listInvites } from '../src/lib/server/links.js';
 import { countResetData, resetInstance, type ResetOptions } from '../src/lib/server/reset.js';
+import { createBackupTask } from '../src/lib/server/scheduled-backups.js';
 import { searchEntries } from '../src/lib/server/search.js';
 import { updateSettings } from '../src/lib/server/settings.js';
 import { emptyTrash } from '../src/lib/server/trash.js';
@@ -98,8 +99,10 @@ describe('the first admin', () => {
 
   it('is the oldest active admin in databases from before', () => {
     const oldest = addUser(db, 'oldest', 'admin');
-    addUser(db, 'newer', 'admin');
+    const newer = addUser(db, 'newer', 'admin');
     updateUser(db, oldest.id, { disabled: false });
+    // Other admins could still create a link for this account then
+    const links = [oldest.id, newer.id].map((id) => createResetLink(db, id).token);
     db.exec(`
       UPDATE users SET disabled_at = datetime('now') WHERE id = ${me.id};
       ALTER TABLE users DROP COLUMN is_first_admin;
@@ -108,6 +111,10 @@ describe('the first admin', () => {
     db = openDatabase(path.join(data, 'matryo.db'));
     const first = listUsers(db).filter((u) => u.isFirstAdmin);
     expect(first.map((u) => u.username)).toEqual(['oldest']);
+    expect(links.map((token) => findLink(db, 'reset', token)?.userId)).toEqual([
+      undefined,
+      newer.id,
+    ]);
     // Nobody else becomes one later
     updateUser(db, me.id, { disabled: false });
     expect(listUsers(db).filter((u) => u.isFirstAdmin)).toHaveLength(1);
@@ -227,6 +234,10 @@ describe('a reset', () => {
     me = actorOf(db, me.id);
     add(me, 'Fresh');
     expect(searchEntries(db, me, 'fresh')).toHaveLength(1);
+    // Turned off only while everything is deleted
+    expect(db.prepare(`SELECT v FROM entries_fts_config WHERE k = 'secure-delete'`).get()).toEqual({
+      v: 1,
+    });
   });
 
   it('empties tables that it does not know', async () => {
@@ -324,6 +335,116 @@ describe('a reset', () => {
     expect(files()).toEqual([]);
   });
 
+  /** Runs something while the first file is copied to a backup. */
+  const duringCopy = (run: () => unknown) => {
+    const { copyFile } = fs.promises;
+    vi.spyOn(fs.promises, 'copyFile').mockImplementationOnce(async (from, to) => {
+      await copyFile(from, to);
+      await run();
+    });
+  };
+  const inBackup = (backup: string | null, query: string) => {
+    const copy = openDatabase(path.join(root, 'elsewhere', backup!, 'matryo.db'));
+    try {
+      return searchEntries(copy, actorOf(copy, me.id), query).length;
+    } finally {
+      copy.close();
+    }
+  };
+
+  it('has changes in its backup that were made while it was saved', async () => {
+    write('data/uploads/a.webp');
+    duringCopy(() => {
+      add(me, 'Latecomer');
+      write('data/uploads/files/late');
+      fs.writeFileSync(path.join(data, 'uploads/a.webp'), 'converted image');
+    });
+    const { backup } = await reset({ saveBackup: true });
+    expect(inBackup(backup, 'latecomer')).toBe(1);
+    const saved = (name: string) =>
+      fs.readFileSync(path.join(root, 'elsewhere', backup!, 'uploads', name), 'utf8');
+    expect([saved('a.webp'), saved('files/late')]).toEqual(['converted image', 'content']);
+    expect(files().filter((name) => name.startsWith('data/'))).toEqual([]);
+  });
+
+  it('cannot be started again while it is running', async () => {
+    write('data/uploads/a.webp');
+    const second = vi.fn();
+    duringCopy(() => reset().catch(second));
+    await reset({ saveBackup: true });
+    expect(second).toHaveBeenCalledWith(expect.objectContaining({ status: 409 }));
+    // Also after one that failed
+    fs.rmSync(path.join(root, 'elsewhere'), { recursive: true });
+    write('elsewhere');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(reset({ saveBackup: true })).rejects.toMatchObject({ status: 500 });
+    expect(await reset()).toMatchObject({ isComplete: true });
+  });
+
+  it('finds all files if the database is a symbolic link', async () => {
+    const link = path.join(data, 'matryo.db');
+    const disk = path.join(root, 'disk');
+    db.close();
+    fs.mkdirSync(disk);
+    fs.renameSync(link, path.join(disk, 'real.db'));
+    fs.symlinkSync(path.join(disk, 'real.db'), link);
+    db = openDatabase(link);
+    add(me, 'Precious');
+    write('data/uploads/a.webp');
+    const { backup } = await reset({ saveBackup: true });
+    expect(files()).toContain(`elsewhere/${backup}/uploads/a.webp`);
+    expect(inBackup(backup, 'precious')).toBe(1);
+
+    write(`disk/backups/pre-import-${STAMP}.db`, `data/matryo.db.bak-v3-${STAMP}`);
+    await reset({ deleteBackups: true });
+    expect(files().filter((name) => !name.startsWith('disk/real.db'))).toEqual([]);
+  });
+
+  it('waits for a scheduled backup and deletes it too', async () => {
+    write('data/uploads/a.webp');
+    const dir = path.join(root, 'elsewhere');
+    const dbPath = path.join(data, 'matryo.db');
+    const runTask = createBackupTask({ dbPath, dir, intervalMs: 1, keep: 9 });
+    let resetting: ReturnType<typeof reset> | undefined;
+    duringCopy(async () => {
+      resetting = reset({ deleteBackups: true });
+      await runTask(); // Starts nothing now
+      expect(fs.readdirSync(dir)).toHaveLength(1);
+      expect(countResetData(db).entries).toBe(1);
+    });
+    add(me, 'Precious');
+    await runTask();
+    expect(await resetting).toMatchObject({ isComplete: true });
+    expect(files()).toEqual([]);
+    expect(fs.readdirSync(dir)).toEqual([]);
+
+    await runTask();
+    expect(fs.readdirSync(dir)).toHaveLength(1);
+  });
+
+  it('deletes a backup that was completed under another name in the meantime', async () => {
+    const name = `elsewhere/matryo-backup-${STAMP}`;
+    write(`${name}.partial/uploads/a.webp`);
+    const { rm } = fs.promises;
+    vi.spyOn(fs.promises, 'rm').mockImplementationOnce((file, options) => {
+      fs.renameSync(path.join(root, `${name}.partial`), path.join(root, name));
+      return rm(file, options);
+    });
+    expect(await reset({ deleteBackups: true })).toMatchObject({ isComplete: true });
+    expect(files()).toEqual([]);
+  });
+
+  it('works without a folder of backups that cannot be read, and tells about it', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    add(me, 'Precious');
+    write('elsewhere', `data/backups/pre-import-${STAMP}.db`); // A file instead of a folder
+    expect(countResetData(db).backups).toBe(1);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(await reset({ deleteBackups: true })).toMatchObject({ isComplete: false });
+    expect(files()).toEqual(['elsewhere']);
+    expect(countResetData(db).entries).toBe(0);
+  });
+
   it('deletes nothing if the backup fails', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     add(me, 'Precious');
@@ -333,6 +454,16 @@ describe('a reset', () => {
     });
     expect(logged).toHaveBeenCalledOnce();
     expect(files()).toEqual(['data/uploads/a.webp', 'elsewhere']);
+    expect(searchEntries(db, me, 'precious')).toHaveLength(1);
+  });
+
+  it('deletes nothing if the backup fails at the very end', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    add(me, 'Precious');
+    write('data/uploads/a.webp');
+    duringCopy(() => fs.rmSync(path.join(root, 'elsewhere'), { recursive: true }));
+    await expect(reset({ saveBackup: true })).rejects.toMatchObject({ status: 500 });
+    expect(files()).toEqual(['data/uploads/a.webp']);
     expect(searchEntries(db, me, 'precious')).toHaveLength(1);
   });
 

@@ -93,7 +93,9 @@ Without Docker, stop Matryo, delete `matryo.db-wal` and `matryo.db-shm`, copy `m
 
 A reset always deletes the boards of all accounts with everything in them: cards, comments, images, attached files, labels, templates, public links, and the trash. Everyone then starts with an empty Home. The account of the first admin always stays, with its password and settings.
 
-Unless you turn it off, Matryo saves a [backup](#backups) first, as `matryo-before-reset-…` in `BACKUP_DIR` or in `backups/` next to the database. If that fails, nothing is deleted. The backup contains the data of all accounts, and Matryo never deletes it on its own, so remove it once nobody needs it anymore. To get everything back, [restore it](#restore).
+Unless you turn it off, Matryo saves a [backup](#backups) first, as `matryo-before-reset-…` in `BACKUP_DIR` or in `backups/` next to the database. If that fails, nothing is deleted. People can go on working until the backup is complete, and it contains their changes as well. The backup contains the data of all accounts, and Matryo never deletes it on its own, so remove it once nobody needs it anymore. To get everything back, [restore it](#restore).
+
+With many files, or while a scheduled backup is running, a reset can take several minutes. If a proxy ends the request in the meantime, the page shows an error, but the reset goes on. Until it is done, Matryo refuses to start another one.
 
 You decide whether to delete these as well:
 

@@ -802,6 +802,9 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         ALTER TABLE users ADD COLUMN is_first_admin INTEGER NOT NULL DEFAULT 0;
         UPDATE users SET is_first_admin = 1 WHERE id = (
           SELECT id FROM users WHERE role = 'admin' ORDER BY disabled_at IS NOT NULL, id LIMIT 1);
+        -- Another admin may have created one, which is not possible anymore
+        DELETE FROM account_links
+          WHERE user_id IN (SELECT id FROM users WHERE is_first_admin = 1);
         INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);
         INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');
         PRAGMA user_version = 21;
