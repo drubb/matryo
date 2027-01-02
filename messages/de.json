@@ -2015,7 +2015,7 @@
   "before_a_restore": "Vor dem Wiederherstellen",
   "before_an_import": "Vor einem Import",
   "before_an_update": "Vor einem Update",
-  "backup_is_not_complete": "Nicht vollständig. Es wird noch gespeichert oder wurde abgebrochen.",
+  "backup_is_not_complete": "Nicht vollständig, weil es abgebrochen wurde.",
   "backup_has_only_the_database": "Nur die Datenbank, ohne Dateien. Lässt sich nur direkt auf dem Server wiederherstellen.",
   "backup_is_from_a_newer_version": "Aus einer neueren Version von Matryo. Aktualisiere Matryo, um es wiederherzustellen.",
   "backup_is_damaged": "Beschädigt. Es enthält keine lesbare Datenbank.",
@@ -2037,5 +2037,8 @@
   "this_backup_cannot_be_restored": "Dieses Backup lässt sich hier nicht wiederherstellen",
   "the_backup_is_damaged_so_nothing_was_changed": "Das Backup ist nicht lesbar, deshalb wurde nichts geändert. Einzelheiten stehen im Log des Servers.",
   "the_restore_failed_so_nothing_was_changed": "Das Backup ließ sich nicht wiederherstellen, deshalb wurde nichts geändert. Einzelheiten stehen im Log des Servers.",
-  "only_the_first_admin_can_do_that": "Das geht nur mit dem ersten Admin-Konto"
+  "only_the_first_admin_can_do_that": "Das geht nur mit dem ersten Admin-Konto",
+  "backup_is_still_being_saved": "Es wird noch gespeichert oder wurde vor ein paar Minuten abgebrochen.",
+  "this_backup_is_still_being_saved": "Dieses Backup wird vielleicht noch gespeichert. Falls es abgebrochen wurde, kannst du es nach 10 Minuten löschen.",
+  "your_account_is_not_in_this_backup": "Dein Konto ist in diesem Backup nicht enthalten, deshalb wurde nichts geändert. Es lässt sich nur direkt auf dem Server wiederherstellen."
 }

@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { LoaderCircle, RotateCcw, Trash2 } from '@lucide/svelte';
-  import { apiRequest } from '#lib/api.js';
+  import { ApiError, apiRequest } from '#lib/api.js';
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import RestoreBackupDialog from '#lib/components/RestoreBackupDialog.svelte';
   import { formatFileSize } from '#lib/file-size.js';
@@ -22,26 +22,40 @@
   let error = $state('');
   let status = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Only the answer to the last question counts. Older ones do not know about a new task. */
+  let question = 0;
+  let hasLeft = false;
 
   let isRunning = $derived(watched !== null);
 
   onMount(() => {
     void load();
-    return () => clearTimeout(timer);
+    return () => {
+      hasLeft = true;
+      question++;
+      clearTimeout(timer);
+    };
   });
 
   async function load() {
     clearTimeout(timer);
+    if (hasLeft) return;
+    const current = ++question;
     try {
-      overview = await apiRequest<BackupOverview>('/api/admin/backups');
+      const answer = await apiRequest<BackupOverview>('/api/admin/backups');
+      if (current !== question) return;
+      overview = answer;
       const { task } = overview;
       if (task?.status === 'running') watched = task;
       else if (watched) await finish(watched, task);
     } catch (err) {
+      if (current !== question) return;
+      // Signed out, so asking again would only disturb the next sign-in
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) watched = null;
       // The server can be busy for a moment, so a running task is asked for again
       if (!watched) error = messageOf(err);
     }
-    if (watched) timer = setTimeout(load, ASK_AGAIN_MS);
+    if (watched && !hasLeft) timer = setTimeout(load, ASK_AGAIN_MS);
   }
 
   async function finish(seen: BackupTask, task: BackupTask | null) {
@@ -70,8 +84,9 @@
     error = '';
     status = '';
     watched = task;
+    question++;
     clearTimeout(timer);
-    timer = setTimeout(load, ASK_AGAIN_MS / 3);
+    if (!hasLeft) timer = setTimeout(load, ASK_AGAIN_MS / 3);
   }
 
   async function create() {
@@ -115,6 +130,7 @@
     'before-update': m.before_an_update,
   };
   const PROBLEMS: Record<Exclude<BackupInfo['state'], 'complete'>, () => string> = {
+    saving: m.backup_is_still_being_saved,
     partial: m.backup_is_not_complete,
     'database-only': m.backup_has_only_the_database,
     newer: m.backup_is_from_a_newer_version,
@@ -222,16 +238,18 @@
                 <RotateCcw class="h-4 w-4" />
               </button>
             {/if}
-            <button
-              type="button"
-              disabled={busy || isRunning}
-              onclick={() => (deleting = backup)}
-              aria-label={m.delete_backup_from_time({ time: timeOf(backup) })}
-              title={m.delete_backup()}
-              class="{iconButtonClass} hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-            >
-              <Trash2 class="h-4 w-4" />
-            </button>
+            {#if backup.state !== 'saving'}
+              <button
+                type="button"
+                disabled={busy || isRunning}
+                onclick={() => (deleting = backup)}
+                aria-label={m.delete_backup_from_time({ time: timeOf(backup) })}
+                title={m.delete_backup()}
+                class="{iconButtonClass} hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+              >
+                <Trash2 class="h-4 w-4" />
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>

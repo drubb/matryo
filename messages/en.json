@@ -1681,7 +1681,7 @@
   "before_a_restore": "Before a restore",
   "before_an_import": "Before an import",
   "before_an_update": "Before an update",
-  "backup_is_not_complete": "Not complete. It is still being saved, or it was interrupted.",
+  "backup_is_not_complete": "Not complete, because it was interrupted.",
   "backup_has_only_the_database": "Only the database, without files. It can only be restored on the server itself.",
   "backup_is_from_a_newer_version": "From a newer version of Matryo. Update Matryo to restore it.",
   "backup_is_damaged": "Damaged. It has no database that can be read.",
@@ -1703,5 +1703,8 @@
   "this_backup_cannot_be_restored": "This backup cannot be restored here",
   "the_backup_is_damaged_so_nothing_was_changed": "The backup cannot be read, so nothing was changed. The server log has the details.",
   "the_restore_failed_so_nothing_was_changed": "The backup could not be restored, so nothing was changed. The server log has the details.",
-  "only_the_first_admin_can_do_that": "Only the first admin can do that"
+  "only_the_first_admin_can_do_that": "Only the first admin can do that",
+  "backup_is_still_being_saved": "It is still being saved, or it was interrupted a few minutes ago.",
+  "this_backup_is_still_being_saved": "This backup may still be in progress. If it was interrupted, you can delete it after 10 minutes.",
+  "your_account_is_not_in_this_backup": "Your account is not in this backup, so nothing was changed. You can only restore it on the server itself."
 }

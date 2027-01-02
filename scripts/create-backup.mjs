@@ -176,6 +176,10 @@ export async function createBackup(options) {
     } finally {
       db.close();
     }
+    // Copying files creates a deleted folder again, which must not look like a complete backup
+    if (await isMissing(path.join(partial, 'matryo.db'))) {
+      throw new Error('The backup was deleted while it was being saved');
+    }
     await fs.rename(partial, target);
   } catch (err) {
     await fs.rm(partial, { recursive: true, force: true }).catch(() => {});

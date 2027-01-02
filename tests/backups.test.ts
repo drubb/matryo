@@ -19,7 +19,7 @@ import { deleteBackup, getBackupOverview, startBackup } from '../src/lib/server/
 import { createEntry, deleteEntry, getBoardDetail } from '../src/lib/server/boards.js';
 import { addComment } from '../src/lib/server/comments.js';
 import { LATEST_SCHEMA_VERSION, openDatabase } from '../src/lib/server/db.js';
-import { liveVersion } from '../src/lib/server/events.js';
+import { liveVersion, publicVersion } from '../src/lib/server/events.js';
 import { createInvite, createResetLink } from '../src/lib/server/links.js';
 import { resetInstance } from '../src/lib/server/reset.js';
 import { removeRestoreLeftovers, startRestore } from '../src/lib/server/restore.js';
@@ -52,6 +52,15 @@ const write = (name: string, content = 'content') => {
   const file = path.join(root, name);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
+};
+/** Makes a folder look as if nothing had been written to it for a while. */
+const age = (name: string) => {
+  const dir = path.join(root, name);
+  const long = new Date(Date.now() - 3_600_000);
+  for (const item of fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+    fs.utimesSync(path.join(dir, item), long, long);
+  }
+  fs.utimesSync(dir, long, long);
 };
 const read = (name: string) => fs.readFileSync(path.join(root, name), 'utf8');
 const exists = (name: string) => fs.existsSync(path.join(root, name));
@@ -123,6 +132,8 @@ describe('the list of backups', () => {
     write(`data/backups/pre-import-2026-01-02T03-04-05-006Z.db`);
     write(`data/matryo.db.bak-v3-${STAMP}`);
     write(`backups/matryo-scheduled-${STAMP}.partial/matryo.db`);
+    age(`backups/matryo-scheduled-${STAMP}.partial`);
+    write('backups/matryo-scheduled-2026-01-01T01-00-00-000Z.partial/matryo.db');
     write(`backups/matryo-before-reset-${STAMP}/matryo.db`);
     write(`backups/holiday-photos/matryo.db`);
     write(`backups/matryo-backup-notes.txt`);
@@ -148,6 +159,7 @@ describe('the list of backups', () => {
       'manual complete',
       'scheduled complete',
       'scheduled partial',
+      'scheduled saving',
     ]);
   });
 
@@ -162,6 +174,33 @@ describe('the list of backups', () => {
     });
     vi.stubEnv('BACKUP_INTERVAL_HOURS', '24h');
     expect(await getBackupOverview(db)).toMatchObject({ schedule: null });
+  });
+});
+
+describe('the folders of backups', () => {
+  it('are read once, even if a link leads to them', async () => {
+    const real = path.join(root, 'disk');
+    db.close();
+    fs.renameSync(data, real);
+    fs.symlinkSync(real, data);
+    vi.stubEnv('BACKUP_DIR', '');
+    db = openDatabase(path.join(data, 'matryo.db'));
+    expect(db.location()).toBe(path.join(real, 'matryo.db'));
+    backups = path.join(data, 'backups');
+    const name = await save();
+    expect((await getBackupOverview(db)).backups.map((b) => b.name)).toEqual([name]);
+    await deleteBackup(db, name);
+    expect((await getBackupOverview(db)).backups).toEqual([]);
+  });
+
+  it('can have copies of the same backup, which are shown once', async () => {
+    const name = await save();
+    const copy = path.join(data, 'backups', name);
+    fs.cpSync(path.join(backups, name), copy, { recursive: true });
+    expect((await getBackupOverview(db)).backups.map((b) => b.name)).toEqual([name]);
+    // The copy is not deleted along with it
+    await deleteBackup(db, name);
+    expect([fs.readdirSync(backups), fs.existsSync(copy)]).toEqual([[], true]);
   });
 });
 
@@ -180,6 +219,34 @@ describe('a new backup', () => {
     // The folder that is being written is no leftover
     expect(during).toMatchObject({ backups: [], task: { status: 'running' } });
     expect(exists(`backups/${task.backup}/uploads/a.webp`)).toBe(true);
+  });
+
+  it('is never reported as done without being in the list', async () => {
+    const earlier = await save();
+    write('data/uploads/a.webp');
+    let answer: Promise<Awaited<ReturnType<typeof getBackupOverview>>> | undefined;
+    const { open } = fs.promises;
+    duringCopy(() => {
+      // The task ends while the page waits for the details of the other backup
+      vi.spyOn(fs.promises, 'open').mockImplementationOnce(async (...args) => {
+        await finished();
+        return open(...args);
+      });
+      answer = getBackupOverview(db);
+    });
+    startBackup();
+    const { backup } = await finished();
+    const { task, backups: shown } = await answer!;
+    expect([task?.status, shown.map((b) => b.name)]).toEqual(['running', [earlier]]);
+    expect((await getBackupOverview(db)).backups.map((b) => b.name)).toEqual([backup, earlier]);
+  });
+
+  it('fails if its folder is deleted, instead of losing the database', async () => {
+    write('data/uploads/a.webp');
+    write('data/uploads/files/b');
+    duringCopy(() => fs.rmSync(backups, { recursive: true }));
+    await expect(save()).rejects.toThrow('was deleted');
+    expect(fs.readdirSync(backups)).toEqual([]);
   });
 
   it('tells if it failed', async () => {
@@ -224,6 +291,50 @@ describe('deleting a backup', () => {
     await deleteBackup(db, `pre-import-${STAMP}.db`);
     expect(fs.readdirSync(backups)).toEqual(['other']);
     expect((await getBackupOverview(db)).backups).toEqual([]);
+  });
+});
+
+describe('deleting a backup in parts', () => {
+  it('is not possible while it is being saved', async () => {
+    const name = `matryo-scheduled-${STAMP}.partial`;
+    write(`backups/${name}/uploads/a.webp`);
+    await expect(deleteBackup(db, name)).rejects.toMatchObject({ status: 409 });
+    expect(exists(`backups/${name}/uploads/a.webp`)).toBe(true);
+    age(`backups/${name}`);
+    await deleteBackup(db, name);
+    expect(fs.readdirSync(backups)).toEqual([]);
+  });
+
+  it('cannot overlap with a restore, a new backup, or a reset', async () => {
+    add(me, 'Precious');
+    const name = await save();
+    const other = await save();
+    const { rm } = fs.promises;
+    const errors: number[] = [];
+    let resetting: Promise<unknown> | undefined;
+    vi.spyOn(fs.promises, 'rm').mockImplementationOnce(async (file, options) => {
+      for (const start of [() => restore(other), async () => startBackup()]) {
+        await start().catch((err) => errors.push(err.status));
+      }
+      const admin = getSessionUser(db, session)!.user;
+      const nothing = { saveBackup: false, deleteUsers: false, deleteTokens: false };
+      resetting = resetInstance(db, admin, { ...nothing, deleteBackups: false });
+      expect(found('precious')).toBe(1);
+      return rm(file, options);
+    });
+    await deleteBackup(db, name);
+    await resetting;
+    expect(errors).toEqual([409, 409]);
+    expect([fs.readdirSync(backups), found('precious')]).toEqual([[other], 0]);
+  });
+
+  it('leaves nothing that looks complete if it fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const name = await save();
+    vi.spyOn(fs.promises, 'rm').mockRejectedValueOnce(new Error('busy'));
+    await expect(deleteBackup(db, name)).rejects.toMatchObject({ status: 500 });
+    expect(fs.readdirSync(backups)).toEqual([`${name}.partial`]);
+    await expect(restore(name)).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -295,6 +406,58 @@ describe('restoring a backup', () => {
     ]);
     expect(getUserByApiToken(db, token)).not.toBeNull();
     expect(db.prepare('SELECT * FROM account_links').all()).toEqual([]);
+  });
+
+  it('never signs the first admin in to another account', async () => {
+    const bob = addUser(db, 'bob');
+    db.exec(`UPDATE users SET password_hash = 'old-' || username`);
+    const name = await save();
+    const copy = new DatabaseSync(path.join(backups, name, 'matryo.db'));
+    copy.exec(`${UNDO_SINCE_V11} PRAGMA user_version = 10;`);
+    copy.close();
+    // Updating the backup marks the other account, which was the only admin then
+    db.exec(`
+      UPDATE users SET password_hash = 'new-' || username;
+      UPDATE users SET is_first_admin = 0, role = 'user' WHERE id = ${me.id};
+      UPDATE users SET is_first_admin = 1, role = 'admin' WHERE id = ${bob.id};`);
+    const theirs = session;
+    session = createSession(db, bob.id);
+    await startRestore(db, { id: bob.id, sessionHash: hashToken(session) }, name, {
+      saveBackup: false,
+    });
+    expect(await finished()).toMatchObject({ status: 'done' });
+    expect(getSessionUser(db, session)?.user).toMatchObject({ id: bob.id, isFirstAdmin: true });
+    expect(getSessionUser(db, theirs)).toBeNull();
+    const users = db.prepare('SELECT password_hash AS p, role, is_first_admin AS f FROM users');
+    expect(users.all()).toEqual([
+      { p: 'old-me', role: 'admin', f: 0 },
+      { p: 'new-bob', role: 'admin', f: 1 },
+    ]);
+  });
+
+  it('refuses a backup without the account of the first admin', async () => {
+    const name = await save();
+    add(me, 'Newcard');
+    const file = path.join(backups, name, 'matryo.db');
+    const copy = new DatabaseSync(file);
+    // The same ID in another installation
+    copy.exec(`UPDATE users SET created_at = '2020-01-01 00:00:00'`);
+    copy.close();
+    expect(await restore(name, true)).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('Your account is not in this backup'),
+    });
+    expect([found('newcard'), fs.readdirSync(backups)]).toEqual([1, [name]]);
+  });
+
+  it('makes open public pages load everything again', async () => {
+    const board = createEntry(db, me, getBoardDetail(db, me, 'root').columns[0].id, {
+      type: 'board',
+      title: 'Public',
+    });
+    const before = publicVersion(board.id);
+    await restore(await save());
+    expect(publicVersion(board.id)).not.toBe(before);
   });
 
   it('saves the current data first, with changes from the meantime', async () => {

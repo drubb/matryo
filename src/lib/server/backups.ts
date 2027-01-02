@@ -29,6 +29,12 @@ const IMPORT_COPY_RE = /^pre-import-([\dTZ-]+)\.db$/;
 const MIGRATION_COPY_RE = /^\.bak-v\d+-([\dTZ-]+)$/;
 const STAMP_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-\d{3}Z$/;
 
+/**
+ * A backup without its final name that has changed in this time is still being saved. Another
+ * process can do that, so there is no other way to know.
+ */
+const SAVING_MS = 10 * 60 * 1000;
+
 interface FoundBackup {
   path: string;
   name: string;
@@ -63,14 +69,17 @@ export function findBackups(db: DatabaseSync): { backups: FoundBackup[]; isCompl
       return [];
     }
   };
-  const folders = new Set([
-    getBackupDir(),
-    path.join(dataDir, 'backups'),
-    // Copies from before an import are next to the file itself, which can be somewhere else
-    path.join(path.dirname(db.location() ?? dbPath), 'backups'),
-  ]);
+  // Different paths can lead to the same folder, since any part of them can be a link
+  const folders = new Map(
+    [
+      // Copies from before an import are next to the file itself, which can be somewhere else
+      path.join(path.dirname(db.location() ?? dbPath), 'backups'),
+      path.join(dataDir, 'backups'),
+      getBackupDir(),
+    ].map((dir) => [realPath(dir), dir]),
+  );
   const backups = [
-    ...[...folders].flatMap((dir) =>
+    ...[...folders.values()].toReversed().flatMap((dir) =>
       find(dir, (name) => {
         const copy = IMPORT_COPY_RE.exec(name);
         if (copy) return { kind: 'before-import', stamp: copy[1], isPartial: false };
@@ -84,6 +93,14 @@ export function findBackups(db: DatabaseSync): { backups: FoundBackup[]; isCompl
     }),
   ];
   return { backups, isComplete };
+}
+
+function realPath(dir: string): string {
+  try {
+    return fs.realpathSync(dir);
+  } catch {
+    return path.resolve(dir); // It does not exist, or cannot be read
+  }
 }
 
 /** Reads the version of the schema from the file, without opening it as a database. */
@@ -101,19 +118,31 @@ async function readSchemaVersion(file: string): Promise<number | null> {
 }
 
 async function stateOf(backup: FoundBackup): Promise<BackupInfo['state']> {
-  if (backup.isPartial) return 'partial';
+  if (backup.isPartial) {
+    // Gone means that it has just got its final name
+    const changedAt = await measure(backup.path).then(
+      (found) => found.changedAt,
+      () => Infinity,
+    );
+    return Date.now() - changedAt < SAVING_MS ? 'saving' : 'partial';
+  }
   if (backup.kind === 'before-import' || backup.kind === 'before-update') return 'database-only';
   const version = await readSchemaVersion(path.join(backup.path, 'matryo.db'));
   if (!version) return 'damaged';
   return version > LATEST_SCHEMA_VERSION ? 'newer' : 'complete';
 }
 
-async function sizeOf(file: string): Promise<number> {
+/** Adds up the size of all files, and finds the last change of any of them. */
+async function measure(file: string): Promise<{ size: number; changedAt: number }> {
   const stat = await fs.promises.stat(file);
-  if (!stat.isDirectory()) return stat.size;
-  let size = 0;
-  for (const name of await fs.promises.readdir(file)) size += await sizeOf(path.join(file, name));
-  return size;
+  if (!stat.isDirectory()) return { size: stat.size, changedAt: stat.mtimeMs };
+  const sum = { size: 0, changedAt: stat.mtimeMs };
+  for (const name of await fs.promises.readdir(file)) {
+    const { size, changedAt } = await measure(path.join(file, name));
+    sum.size += size;
+    sum.changedAt = Math.max(sum.changedAt, changedAt);
+  }
+  return sum;
 }
 
 /** Backups do not change, and adding up many files takes a while. */
@@ -124,7 +153,10 @@ async function describe(backup: FoundBackup): Promise<BackupInfo> {
   const state = await stateOf(backup);
   let size = sizes.get(backup.path) ?? null;
   if (size === null && !backup.isPartial) {
-    size = await sizeOf(backup.path).catch(() => null);
+    size = await measure(backup.path).then(
+      (found) => found.size,
+      () => null,
+    );
     if (size !== null) sizes.set(backup.path, size);
   }
   return {
@@ -138,11 +170,17 @@ async function describe(backup: FoundBackup): Promise<BackupInfo> {
 
 /** Everything that the page with the backups shows. */
 export async function getBackupOverview(db: DatabaseSync): Promise<BackupOverview> {
+  // Read before the folders, or a task could end in between and be reported without its backup
+  const current = task && { ...task };
   const { backups, isComplete } = findBackups(db);
   // The page shows a task that is running on its own
-  const since = task?.status === 'running' ? task.startedAt : null;
+  const since = current?.status === 'running' ? current.startedAt : null;
   const shown = [];
+  const names = new Set<string>();
   for (const backup of backups.toSorted((a, b) => b.stamp.localeCompare(a.stamp))) {
+    // A copy in another folder. `requireBackup` takes the first one as well.
+    if (names.has(backup.name)) continue;
+    names.add(backup.name);
     const info = await describe(backup);
     if (backup.isPartial && since && info.createdAt && info.createdAt >= since) continue;
     shown.push(info);
@@ -159,7 +197,7 @@ export async function getBackupOverview(db: DatabaseSync): Promise<BackupOvervie
     isComplete,
     folder: getBackupDir(),
     schedule,
-    task: task && { ...task },
+    task: current,
   };
 }
 
@@ -175,9 +213,10 @@ export async function requireBackup(
 
 /** What is running, or else what was the last one since the start of the server. */
 let task: BackupTask | null = null;
+let isDeleting = false;
 
 function requireNoTask(): void {
-  if (task?.status === 'running' || shouldJobsStop()) {
+  if (task?.status === 'running' || isDeleting || shouldJobsStop()) {
     throw new DomainError(409, m.a_backup_or_reset_is_already_running());
   }
 }
@@ -231,16 +270,32 @@ export function startBackup(): BackupTask {
 
 export async function deleteBackup(db: DatabaseSync, name: string): Promise<void> {
   requireNoTask();
-  const backup = await requireBackup(db, name);
+  isDeleting = true;
   try {
-    await fs.promises.rm(backup.path, { recursive: true, force: true });
-  } catch (err) {
-    console.error(`[matryo] Could not delete ${backup.path}:`, err);
-    throw new DomainError(500, m.the_backup_could_not_be_deleted());
+    await runAsJob(async () => {
+      const backup = await requireBackup(db, name);
+      if (backup.info.state === 'saving') {
+        throw new DomainError(409, m.this_backup_is_still_being_saved());
+      }
+      try {
+        let target = backup.path;
+        if (!target.endsWith('.partial') && fs.statSync(target).isDirectory()) {
+          // If only a part of it can be deleted, the rest must not look like a complete backup
+          target = `${backup.path}.partial`;
+          await fs.promises.rename(backup.path, target);
+        }
+        await fs.promises.rm(target, { recursive: true, force: true });
+      } catch (err) {
+        console.error(`[matryo] Could not delete ${backup.path}:`, err);
+        throw new DomainError(500, m.the_backup_could_not_be_deleted());
+      } finally {
+        sizes.delete(backup.path);
+      }
+      console.log(`[matryo] The first admin has deleted the backup ${backup.path}`);
+    });
   } finally {
-    sizes.delete(backup.path);
+    isDeleting = false;
   }
-  console.log(`[matryo] The first admin has deleted the backup ${backup.path}`);
 }
 
 /**

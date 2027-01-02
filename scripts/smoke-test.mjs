@@ -3504,6 +3504,49 @@ async function runUploadAndBrowserTests() {
       assert.ok(await page.$('button[aria-label="Sign out"]'));
     });
 
+    await test('the page with the backups stops asking when it is left or signed out', async () => {
+      // Answers that a task is running, and refuses from the second question on if `isSignedOut`
+      const open = async (isSignedOut) => {
+        await page.goto(`${srv.origin}/settings/tokens`, { waitUntil: 'networkidle2' });
+        await page.evaluate((isSignedOut) => {
+          const { fetch } = window;
+          window.questions = 0;
+          window.fetch = async (url, options) => {
+            if (url !== '/api/admin/backups') return fetch(url, options);
+            window.questions++;
+            await new Promise((r) => setTimeout(r, 300));
+            if (isSignedOut && window.questions > 1) {
+              return Response.json({ error: 'Signed out' }, { status: 403 });
+            }
+            const task = { id: 'x', kind: 'create', status: 'running' };
+            return Response.json({
+              backups: [],
+              isComplete: true,
+              folder: '',
+              schedule: null,
+              task,
+            });
+          };
+        }, isSignedOut);
+        await page.click('nav a[href="/settings/backups"]');
+      };
+      const questions = (count) =>
+        page.waitForFunction((count) => window.questions === count, {}, count);
+
+      await open(false);
+      await questions(1);
+      await page.click('nav a[href="/settings/tokens"]');
+      await page.waitForSelector('nav a[href="/settings/tokens"][aria-current="page"]');
+      await new Promise((r) => setTimeout(r, 2500));
+      assert.equal(await page.evaluate(() => window.questions), 1);
+
+      await open(true);
+      await questions(2);
+      await page.waitForSelector('main [role="alert"]');
+      await new Promise((r) => setTimeout(r, 2500));
+      assert.equal(await page.evaluate(() => window.questions), 2);
+    });
+
     await test('the first admin can save, restore, and delete backups', async () => {
       const uploads = path.join(tmpDir, 'uploads');
       const firstUpload = () => fs.readdirSync(uploads).find((name) => name.endsWith('.webp'));

@@ -83,9 +83,9 @@ Under **Settings → Backups**, the first admin can restore a backup while Matry
 - Matryo copies and checks the backup before it changes anything. If a step fails until then, everything stays as it was. Backups of earlier versions are updated on the way. Ones from a newer version are refused.
 - People can go on working until the data is replaced, which can take several minutes with many files. Their changes are lost as well, but the backup of the current data contains them.
 - Everyone has to sign in again and turn on push messages again. Only you stay signed in, and you keep your current password.
-- Accounts, passwords, API tokens, and public links are as they were when the backup was made. Check them if you have deleted an account, changed a password, or revoked a token since then. Open invites and links to reset a password stop working.
+- You stay the first admin, even if the backup is from a time when your account had another role. Other accounts, passwords, API tokens, and public links are as they were when the backup was made. Check them if you have deleted an account, changed a password, or revoked a token since then. Open invites and links to reset a password stop working.
 
-The page restores only complete backups with files from `BACKUP_DIR` and from `backups/` next to the database. To use one from another place, copy its folder there without changing its name. [Copies of only the database](#copies-before-risky-changes) are in the list too, but you can only restore them by hand.
+The page restores only complete backups with files from `BACKUP_DIR` and from `backups/` next to the database. To use one from another place, copy its folder there without changing its name. Your account has to be in the backup, so you can only restore one from another installation by hand. [Copies of only the database](#copies-before-risky-changes) are in the list too, but you can only restore them by hand.
 
 If Matryo does not start anymore, or on a new server, restore a backup by hand:
 

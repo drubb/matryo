@@ -577,10 +577,10 @@ export interface BackupInfo {
   createdAt: string | null;
   size: number | null;
   /**
-   * Only `complete` ones can be restored. The others are still being saved or were interrupted, have
+   * Only `complete` ones can be restored. The others are still being saved, were interrupted, have
    * no files, come from a newer version of Matryo, or have no readable database.
    */
-  state: 'complete' | 'partial' | 'database-only' | 'newer' | 'damaged';
+  state: 'complete' | 'saving' | 'partial' | 'database-only' | 'newer' | 'damaged';
 }
 
 export interface BackupTask {

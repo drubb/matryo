@@ -9,7 +9,7 @@ import { prepareSafetyBackup, requireBackup, startTask } from './backups.js';
 import { listDataFiles, listFilesIn, removeDataFiles, removeFile } from './data-files.js';
 import { compactDatabase, emptyTables, listTables, openDatabase, withTransaction } from './db.js';
 import { DomainError } from './errors.js';
-import { closeStreams, notifyEveryone } from './events.js';
+import { closeStreams, notifyEveryone, notifyPublicBoards } from './events.js';
 import { withoutJobs } from './jobs.js';
 import { getDatabasePath } from './scheduled-backups.js';
 import { getUploadsDir } from './uploads.js';
@@ -32,20 +32,31 @@ export async function removeRestoreLeftovers(): Promise<void> {
   }
 }
 
-/** Copies the database, checks it, and updates it. Returns the path of the copy. */
-async function prepareDatabase(backup: string, workDir: string): Promise<string> {
+/**
+ * Copies the database, checks it, and updates it. Returns the path of the copy.
+ *
+ * The backup must have the account of the first admin. Ones from before schema version 21 do not say
+ * who that was, so the update can only guess, and another account could get the password and session.
+ */
+async function prepareDatabase(
+  backup: string,
+  workDir: string,
+  admin: { id: number; createdAt: string },
+): Promise<string> {
   const file = path.join(workDir, 'matryo.db');
   await fs.promises.copyFile(path.join(backup, 'matryo.db'), file);
   // Only there if someone has opened the backup
   const log = path.join(backup, 'matryo.db-wal');
   if (fs.existsSync(log)) await fs.promises.copyFile(log, `${file}-wal`);
+  let hasAdmin: boolean;
   try {
     const db = openDatabase(file);
     try {
       const check = db.prepare('PRAGMA quick_check(1)').get() as { quick_check: string };
       if (check.quick_check !== 'ok') throw new Error(check.quick_check);
-      const admin = db.prepare('SELECT 1 FROM users WHERE is_first_admin = 1').get();
-      if (!admin) throw new Error('There is no first admin');
+      // The name can change, and another installation can have the same ID
+      const account = db.prepare('SELECT 1 FROM users WHERE id = ? AND created_at = ?');
+      hasAdmin = account.get(admin.id, admin.createdAt) !== undefined;
     } finally {
       db.close();
     }
@@ -53,6 +64,7 @@ async function prepareDatabase(backup: string, workDir: string): Promise<string>
     console.error(`[matryo] Could not restore ${backup}:`, err);
     throw new DomainError(409, m.the_backup_is_damaged_so_nothing_was_changed());
   }
+  if (!hasAdmin) throw new DomainError(409, m.your_account_is_not_in_this_backup());
   return file;
 }
 
@@ -128,16 +140,14 @@ function replaceAccess(db: DatabaseSync, adminId: number, sessionHash: string): 
     .get(sessionHash, adminId) as { expires_at: string } | undefined;
   return () => {
     db.exec('DELETE FROM push_devices; DELETE FROM sessions; DELETE FROM account_links;');
-    const { id } = db
-      .prepare(
-        `UPDATE users SET password_hash = ?, role = 'admin', disabled_at = NULL
-         WHERE is_first_admin = 1 RETURNING id`,
-      )
-      .get(password_hash) as { id: number };
+    db.prepare('UPDATE users SET is_first_admin = (id = ?)').run(adminId);
+    db.prepare(
+      `UPDATE users SET password_hash = ?, role = 'admin', disabled_at = NULL WHERE id = ?`,
+    ).run(password_hash, adminId);
     if (session) {
       db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(
         sessionHash,
-        id,
+        adminId,
         session.expires_at,
       );
     }
@@ -147,6 +157,7 @@ function replaceAccess(db: DatabaseSync, adminId: number, sessionHash: string): 
        ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
     ).run(LAST_RESET_KEY, crypto.randomUUID());
     notifyEveryone(db);
+    notifyPublicBoards();
   };
 }
 
@@ -191,7 +202,10 @@ async function restore(
   try {
     await removeRestoreLeftovers();
     await fs.promises.mkdir(workDir, { recursive: true });
-    const file = await prepareDatabase(backup, workDir);
+    const { createdAt } = db
+      .prepare('SELECT created_at AS createdAt FROM users WHERE id = ?')
+      .get(admin.id) as { createdAt: string };
+    const file = await prepareDatabase(backup, workDir, { id: admin.id, createdAt });
     if (options.saveBackup) safety = await prepareSafetyBackup(db, 'restore');
     // Files that are missing now do not disturb anyone, and there is less to do afterwards
     names = listFilesIn(source).map((item) => path.relative(source, item));
