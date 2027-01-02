@@ -2,13 +2,13 @@ import { m } from '#lib/paraglide/messages.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { createBackup } from '../../../scripts/create-backup.mjs';
+import { prepareBackup } from '../../../scripts/create-backup.mjs';
 import type { SessionUser } from './auth.js';
 import { compactDatabase, PRE_IMPORT_BACKUP_RE, withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { closeStreams, notifyEveryone } from './events.js';
 import { localeOf, withLocale } from './locale.js';
-import { getBackupDir } from './scheduled-backups.js';
+import { getBackupDir, getDatabasePath, withoutScheduledBackups } from './scheduled-backups.js';
 import { getSiteIconsDir } from './site-icons.js';
 import { getThumbnailsDir } from './thumbnails.js';
 import { getTrelloApiKey, setTrelloApiKey } from './trello.js';
@@ -58,29 +58,44 @@ function listFiles(dir: string): string[] {
     .map((item) => path.join(item.parentPath, item.name));
 }
 
-/** Lists only what Matryo has named itself, since the folders can hold other files as well. */
-function listBackups(db: DatabaseSync): string[] {
-  const dataDir = path.dirname(getUploadsDir());
-  const dbName = path.basename(db.location() ?? 'matryo.db');
-  const find = (dir: string, matches: (name: string) => boolean) =>
-    fs.existsSync(dir)
-      ? fs
-          .readdirSync(dir)
-          .filter(matches)
-          .map((name) => path.join(dir, name))
-      : [];
+/**
+ * Lists only what Matryo has named itself, since the folders can hold other files as well. Folders
+ * that cannot be read are left out, and `isComplete` is false then.
+ */
+function listBackups(db: DatabaseSync): { paths: string[]; isComplete: boolean } {
+  const dbPath = getDatabasePath();
+  const dataDir = path.dirname(dbPath);
+  const dbName = path.basename(dbPath);
+  let isComplete = true;
+  const find = (dir: string, matches: (name: string) => boolean) => {
+    try {
+      return fs
+        .readdirSync(dir)
+        .filter(matches)
+        .map((name) => path.join(dir, name));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        isComplete = false;
+        console.error(`[matryo] Could not look for backups in ${dir}:`, err);
+      }
+      return [];
+    }
+  };
   const inBackups = (name: string) => BACKUP_RE.test(name) || PRE_IMPORT_BACKUP_RE.test(name);
-  return [
+  const folders = new Set([
+    path.join(dataDir, 'backups'),
+    // Copies from before an import are next to the file itself, which can be somewhere else
+    path.join(path.dirname(db.location() ?? dbPath), 'backups'),
+    getBackupDir(),
+  ]);
+  const paths = [
     ...find(
       dataDir,
       (name) => name.startsWith(dbName) && MIGRATION_BACKUP_RE.test(name.slice(dbName.length)),
     ),
-    // Copies from before an import are always here, whatever BACKUP_DIR says
-    ...new Set([
-      ...find(path.join(dataDir, 'backups'), inBackups),
-      ...find(getBackupDir(), inBackups),
-    ]),
+    ...[...folders].flatMap((dir) => find(dir, inBackups)),
   ];
+  return { paths, isComplete };
 }
 
 /** What a reset would delete, for the question before it. */
@@ -93,25 +108,39 @@ export function countResetData(db: DatabaseSync) {
     invites: count(`account_links WHERE kind = 'invite' AND expires_at > datetime('now')`),
     tokens: count('api_tokens'),
     hasTrelloKey: getTrelloApiKey(db) !== null,
-    backups: listBackups(db).length,
+    backups: listBackups(db).paths.length,
   };
 }
 
-/** Saves a backup that no later one replaces. Returns the name of its folder. */
-async function backupBeforeReset(db: DatabaseSync): Promise<string> {
+function backupFailed(err: unknown): DomainError {
+  console.error('[matryo] Could not save a backup, so the reset was cancelled:', err);
+  return new DomainError(500, m.the_backup_failed_so_nothing_was_deleted());
+}
+
+/**
+ * Prepares a backup that no later one replaces. People can go on working in the meantime. The
+ * returned function completes it, right before everything is deleted, and returns the name of its
+ * folder.
+ */
+async function prepareBackupBeforeReset(db: DatabaseSync): Promise<() => string> {
   try {
-    const dbPath = db.location();
-    if (!dbPath) throw new Error('The database has no file');
-    const target = await createBackup({
-      dbPath,
+    if (!db.location()) throw new Error('The database has no file');
+    const { finish } = await prepareBackup({
+      dbPath: getDatabasePath(),
       outRoot: getBackupDir(),
       prefix: 'matryo-before-reset-',
     });
-    console.log(`[matryo] Saved a backup to ${target}`);
-    return path.basename(target);
+    return () => {
+      try {
+        const target = finish();
+        console.log(`[matryo] Saved a backup to ${target}`);
+        return path.basename(target);
+      } catch (err) {
+        throw backupFailed(err);
+      }
+    };
   } catch (err) {
-    console.error('[matryo] Could not save a backup, so the reset was cancelled:', err);
-    throw new DomainError(500, m.the_backup_failed_so_nothing_was_deleted());
+    throw backupFailed(err);
   }
 }
 
@@ -127,9 +156,15 @@ function clearDatabase(db: DatabaseSync, adminId: number, options: ResetOptions)
   withTransaction(db, () => {
     // Accounts have no Home for a moment. This ends with the transaction.
     db.exec('PRAGMA defer_foreign_keys = ON;');
+    // Removing the words of each entry on its own would block the server for seconds. Rebuilding the
+    // empty index removes them all at once.
+    db.exec(`INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 0);`);
     for (const { name } of tables) {
       if (!ACCOUNT_TABLES.has(name)) db.exec(`DELETE FROM "${name}"`);
     }
+    db.exec(`
+      INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');
+      INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);`);
     if (options.deleteUsers) {
       db.prepare('DELETE FROM users WHERE id != ?').run(adminId);
       db.exec('DELETE FROM account_links;');
@@ -154,19 +189,62 @@ function clearDatabase(db: DatabaseSync, adminId: number, options: ResetOptions)
   });
 }
 
-/** Returns false if something could not be removed from the disk. The log has the details then. */
+/** Returns false if it could not be removed. The log has the details then. */
+async function remove(file: string): Promise<boolean> {
+  try {
+    await fs.promises.rm(file, { recursive: true, force: true });
+    return true;
+  } catch (err) {
+    console.error(`[matryo] Could not delete ${file}:`, err);
+    return false;
+  }
+}
+
+/** Returns false if there may still be backups. */
+async function deleteAllBackups(db: DatabaseSync): Promise<boolean> {
+  // `scripts/backup.mjs` can be writing one right now, which gets another name when it is complete.
+  // So this looks for what is left, and tries again once.
+  for (let i = 0; i < 2; i++) {
+    for (const file of listBackups(db).paths) await remove(file);
+  }
+  const { paths, isComplete } = listBackups(db);
+  return isComplete && paths.length === 0;
+}
+
+let isResetting = false;
+
+/** `isComplete` is false if something could not be removed from the disk. */
 export async function resetInstance(
   db: DatabaseSync,
   admin: SessionUser,
   options: ResetOptions,
 ): Promise<{ isComplete: boolean; backup: string | null }> {
   requireFirstAdmin(admin);
-  const backup = options.saveBackup && !options.deleteBackups ? await backupBeforeReset(db) : null;
-  // Listed before anything is deleted, so that files added from now on are never among them
-  const files = [getUploadsDir(), getSiteIconsDir(), getThumbnailsDir()].flatMap(listFiles);
-  if (options.deleteBackups) files.push(...listBackups(db));
+  // A proxy can end the request during a long backup. Trying again must not start a second reset,
+  // which would delete what people have added after the first one.
+  if (isResetting) throw new DomainError(409, m.a_reset_is_already_running());
+  isResetting = true;
+  try {
+    return await withoutScheduledBackups(() => runReset(db, admin, options));
+  } finally {
+    isResetting = false;
+  }
+}
 
+async function runReset(
+  db: DatabaseSync,
+  admin: SessionUser,
+  options: ResetOptions,
+): Promise<{ isComplete: boolean; backup: string | null }> {
+  const savesBackup = options.saveBackup && !options.deleteBackups;
+  const finishBackup = savesBackup ? await prepareBackupBeforeReset(db) : null;
+
+  // No `await` from here until the database is empty, or changes in between would be lost
+  const backup = finishBackup?.() ?? null;
+  // Files added from now on are never among these
+  const files = [getUploadsDir(), getSiteIconsDir(), getThumbnailsDir()].flatMap(listFiles);
   clearDatabase(db, admin.id, options);
+
   // Open pages connect again and find out that they have missed something
   closeStreams();
   console.log('[matryo] The first admin has reset this instance. All boards were deleted.');
@@ -179,12 +257,8 @@ export async function resetInstance(
     console.error('[matryo] Could not remove the deleted data from the database file:', err);
   }
   for (const file of files) {
-    try {
-      await fs.promises.rm(file, { recursive: true, force: true });
-    } catch (err) {
-      isComplete = false;
-      console.error(`[matryo] Could not delete ${file}:`, err);
-    }
+    if (!(await remove(file))) isComplete = false;
   }
+  if (options.deleteBackups && !(await deleteAllBackups(db))) isComplete = false;
   return { isComplete, backup };
 }

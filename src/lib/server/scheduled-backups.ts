@@ -20,9 +20,17 @@ export interface BackupSchedule {
   keep: number;
 }
 
+/**
+ * The path from the settings. Unlike `db.location()`, it does not follow symbolic links, and
+ * `uploads/` is next to this one.
+ */
+export function getDatabasePath(env: NodeJS.ProcessEnv = process.env): string {
+  return path.resolve(env.DATABASE_PATH?.trim() || './data/matryo.db');
+}
+
 export function getBackupDir(env: NodeJS.ProcessEnv = process.env): string {
-  const dbPath = path.resolve(env.DATABASE_PATH?.trim() || './data/matryo.db');
-  return path.resolve(env.BACKUP_DIR?.trim() || path.join(path.dirname(dbPath), 'backups'));
+  const dataDir = path.dirname(getDatabasePath(env));
+  return path.resolve(env.BACKUP_DIR?.trim() || path.join(dataDir, 'backups'));
 }
 
 /** Reads the settings, or returns null if there are no scheduled backups. Throws if one is wrong. */
@@ -40,7 +48,7 @@ export function readBackupSchedule(env: NodeJS.ProcessEnv = process.env): Backup
   const hours = wholeNumber('BACKUP_INTERVAL_HOURS', 0, 0);
   if (hours === 0) return null;
   return {
-    dbPath: path.resolve(env.DATABASE_PATH?.trim() || './data/matryo.db'),
+    dbPath: getDatabasePath(env),
     dir: getBackupDir(env),
     intervalMs: hours * HOUR_MS,
     keep: wholeNumber('BACKUP_KEEP', DEFAULT_KEEP, 1),
@@ -103,6 +111,21 @@ export async function runDueBackup(
   return target;
 }
 
+let running: Promise<unknown> = Promise.resolve();
+let isPaused = false;
+
+/** Waits for a scheduled backup that is running, and starts no other one until the task is done. */
+export async function withoutScheduledBackups<T>(task: () => Promise<T>): Promise<T> {
+  isPaused = true;
+  try {
+    // The backup reports its errors itself
+    await running.catch(() => {});
+    return await task();
+  } finally {
+    isPaused = false;
+  }
+}
+
 /** Checks whether a backup is due. After a failure, it waits an hour before trying again. */
 export function createBackupTask(
   schedule: BackupSchedule,
@@ -111,9 +134,10 @@ export function createBackupTask(
   let notBefore = -Infinity;
   return async () => {
     const now = clock();
-    if (now < notBefore) return;
+    if (isPaused || now < notBefore) return;
     try {
-      await runDueBackup(schedule, now);
+      running = runDueBackup(schedule, now);
+      await running;
     } catch (err) {
       notBefore = now + HOUR_MS;
       console.error('[matryo] Scheduled backup failed, trying again in an hour:', err);
