@@ -14,6 +14,7 @@ backups
 .git
 .gitignore
 extension
+site
 tests
 scripts/*
 !scripts/backup.mjs
