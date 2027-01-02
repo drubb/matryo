@@ -39,12 +39,18 @@ interface InboxRow {
   parent_visible: number | null;
 }
 
+/**
+ * Reminders that nobody has read wait while their entry is done, and come back when it is open again.
+ * The condition needs the aliases `i` and `e`.
+ */
+const IS_WAITING = `(i.kind = 'due' AND i.read_at IS NULL AND e.done_at IS NOT NULL)`;
+
 /** Everything in a user's inbox about entries they can see. Bind `visibleBoardsParams` first. */
 const FROM_VISIBLE_ITEMS = `FROM inbox_items i
   JOIN entries e ON e.id = i.entry_id
   LEFT JOIN columns c ON c.id = e.column_id
   LEFT JOIN users u ON u.id = i.actor_id
-  WHERE i.user_id = ? AND ${VISIBLE_ENTRY}`;
+  WHERE i.user_id = ? AND NOT ${IS_WAITING} AND ${VISIBLE_ENTRY}`;
 
 /**
  * Tells a user about something that somebody else did. Items only point to the entry, so they show
@@ -106,6 +112,17 @@ export function withdrawReminders(db: DatabaseSync, entryId: string): void {
     .prepare(
       `DELETE FROM inbox_items WHERE entry_id = ? AND kind = 'due' AND read_at IS NULL
        RETURNING user_id`,
+    )
+    .all(entryId) as Array<{ user_id: number }>;
+  if (rows.length > 0) notifyInbox(rows.map((r) => r.user_id));
+}
+
+/** Updates the counters of everyone with an unread reminder, after the entry was done or reopened. */
+export function notifyReminders(db: DatabaseSync, entryId: string): void {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT user_id FROM inbox_items
+       WHERE entry_id = ? AND kind = 'due' AND read_at IS NULL`,
     )
     .all(entryId) as Array<{ user_id: number }>;
   if (rows.length > 0) notifyInbox(rows.map((r) => r.user_id));
@@ -228,9 +245,11 @@ export function markAsRead(
     const { changes } = db
       .prepare(
         `UPDATE inbox_items SET read_at = datetime('now')
-         WHERE user_id = ? AND read_at IS NULL AND ${condition}`,
+         WHERE user_id = ? AND read_at IS NULL AND ${condition} AND id NOT IN (
+           SELECT i.id FROM inbox_items i JOIN entries e ON e.id = i.entry_id
+           WHERE i.user_id = ? AND ${IS_WAITING})`,
       )
-      .run(actor.id, ...values);
+      .run(actor.id, ...values, actor.id);
     if (Number(changes) > 0) notifyInbox([actor.id]);
   });
 }

@@ -26,6 +26,7 @@
   } from '#lib/types.js';
   import { ApiError, apiRequest } from '#lib/api.js';
   import { collectMoveBoardOptions } from '#lib/dnd.js';
+  import { isDoneAfterMove } from '#lib/done.js';
   import { onImageError } from '#lib/image-error.js';
   import { personName } from '#lib/people.js';
   import { deriveEmbedUrl } from '#lib/url.js';
@@ -91,6 +92,8 @@
   let embedUrl = $state<string | null>(null);
   let dueDate = $state('');
   let isDone = $state(false);
+  /** What was loaded or chosen by hand, while `isDone` also follows the column that is chosen. */
+  let chosenDone = false;
   let labelIds = $state<string[]>([]);
   let assigneeIds = $state<number[]>([]);
   let hasUnsavedComment = $state(false);
@@ -233,6 +236,7 @@
     embedUrl = source.embedUrl ?? null;
     dueDate = source.dueDate ?? '';
     isDone = source.isDone;
+    chosenDone = source.isDone;
     labelIds = source.labelIds;
     assigneeIds = source.assignees.map((p) => p.id);
     brokenImage = null;
@@ -299,6 +303,19 @@
     return isSameColumn ? col.itemCount : col.itemCount + 1;
   });
 
+  /** Shows what the chosen column does, so that nothing else is saved than what can be seen. */
+  function followColumn() {
+    const marksDone = (columnId: string | null) =>
+      moveTargets.some((b) => b.columns.some((c) => c.id === columnId && c.marksDone));
+    isDone = isSameColumn
+      ? chosenDone
+      : isDoneAfterMove(
+          chosenDone,
+          { boardId: currentBoardId, marksDone: marksDone(currentColumnId) },
+          { boardId: targetBoardId, marksDone: marksDone(targetColumnId) },
+        );
+  }
+
   function handleTargetBoardChange() {
     const board = moveTargets.find((b) => b.id === targetBoardId);
     if (!board) return;
@@ -314,6 +331,7 @@
       targetColumnId = '';
       targetPosition = board.id === currentBoardId ? String(currentIndex) : 'top';
     }
+    followColumn();
   }
 
   function handleTargetColumnChange() {
@@ -324,6 +342,7 @@
     } else {
       targetPosition = 'top';
     }
+    followColumn();
   }
 
   function handleDialogCancel(e: Event) {
@@ -461,6 +480,7 @@
     if (!entry) return;
     try {
       fillFrom(await apiRequest<EntrySummary>(`/api/entries/${encodeURIComponent(entry.id)}`));
+      followColumn();
       initialSnapshot = makeSnapshot();
       error = '';
     } catch (err) {
@@ -540,6 +560,8 @@
           }
         }
       }
+      // Otherwise, the server would decide by the column, whatever was chosen here
+      if ((patch.columnId || patch.targetBoardId) && !isSameColumn) patch.isDone = isDone;
       if (Object.keys(patch).length > 0) {
         if (!overwrite && base) patch.expectedRevision = base.revision;
         await onSave(patch);
@@ -787,6 +809,7 @@
                   type="checkbox"
                   name="done"
                   bind:checked={isDone}
+                  onchange={(e) => (chosenDone = e.currentTarget.checked)}
                   class="h-4 w-4 cursor-pointer accent-[var(--accent)]"
                 />
                 {m.is_done()}

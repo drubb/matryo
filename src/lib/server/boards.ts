@@ -40,7 +40,7 @@ import { isDoneAfterMove } from '#lib/done.js';
 import { summarizeMarkdown } from '#lib/markdown-summary.js';
 import { DomainError } from './errors.js';
 import { notifyEntry, notifyUser } from './events.js';
-import { withdrawReminders } from './inbox.js';
+import { notifyReminders, withdrawReminders } from './inbox.js';
 import { listSharedLabels, setEntryLabels } from './labels.js';
 import { describeTransfer, getPerson, transferToOwner } from './members.js';
 import { isAllowedEmbedUrl } from './schemas.js';
@@ -328,7 +328,7 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
   const colRows = db
     .prepare(
       `${VISIBLE_BOARDS}
-       SELECT c.id, c.board_id, c.title, c.position
+       SELECT c.id, c.board_id, c.title, c.position, c.marks_done
        FROM columns c
        JOIN entries b ON b.id = c.board_id
        WHERE b.id IN (SELECT id FROM visible_boards) AND b.type = 'board'
@@ -339,6 +339,7 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
     board_id: string;
     title: string;
     position: number;
+    marks_done: number;
   }>;
 
   const boardNodes = new Map<string, BoardTreeNode>();
@@ -370,6 +371,7 @@ export function getBoardTree(db: DatabaseSync, actor: Actor): BoardTreeNode[] {
       boardId: toApiId(actor, c.board_id),
       title: c.title,
       position: c.position,
+      marksDone: Boolean(c.marks_done),
       boards: [],
     };
     colNodes.set(c.id, colNode);
@@ -673,9 +675,8 @@ export function applyEntryUpdate(
     notifyEntry(db, entryId);
   }
   if (changes.length > 0) syncEntryUploads(db, actor, entryId);
-  if (changes.some(([column]) => column === 'due_date' || column === 'done_at')) {
-    withdrawReminders(db, entryId);
-  }
+  if (changes.some(([column]) => column === 'due_date')) withdrawReminders(db, entryId);
+  if (changes.some(([column]) => column === 'done_at')) notifyReminders(db, entryId);
 
   // Favorites and the archive are organization, not content, so they leave the revision alone.
   if (isFavorite !== undefined) {
@@ -802,7 +803,7 @@ export function applyEntryUpdate(
            done_at = CASE WHEN ? THEN COALESCE(done_at, datetime('now')) END
          WHERE id = ?`,
       ).run(destColumnId, Number(isDone), entryId);
-      if (isDone && !wasDone) withdrawReminders(db, entryId);
+      if (isDone !== wasDone) notifyReminders(db, entryId);
     }
     if (newOwnerId !== ownerId) transferToOwner(db, entryId, newOwnerId);
     if (changesBoard) {

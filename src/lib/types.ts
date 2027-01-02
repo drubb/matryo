@@ -473,6 +473,7 @@ export interface BoardTreeColumn {
   boardId: string;
   title: string;
   position: number;
+  marksDone: boolean;
   boards: BoardTreeNode[];
 }
 

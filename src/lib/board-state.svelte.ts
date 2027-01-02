@@ -187,16 +187,17 @@ export class BoardState {
         this.replaceColumn(columnId, { entries: entries.map((e) => ({ ...e, isDone: true })) });
       },
       () => this.patchColumn(columnId, { marksDone, completeEntries }),
-      { failure: m.failed_to_change_the_column(), scope: 'board' },
+      { failure: m.failed_to_change_the_column() },
     );
   }
 
-  toggleDone(entry: Pick<EntrySummary, 'id' | 'isDone'>): Promise<boolean> {
+  /** Done entries hide their reminders, whose number the layout shows. */
+  toggleDone(entry: Pick<EntrySummary, 'id' | 'isDone' | 'dueDate'>): Promise<boolean> {
     const isDone = !entry.isDone;
     return this.optimistic(
       () => this.replaceEntry(entry.id, { isDone }),
       () => this.patchEntry(entry.id, { isDone }),
-      { failure: m.failed_to_change_the_status(), scope: 'board' },
+      { failure: m.failed_to_change_the_status(), scope: entry.dueDate ? 'all' : 'board' },
     );
   }
 
@@ -299,16 +300,22 @@ export class BoardState {
     const source = this.findEntry(entryId);
     if (!source) return;
     if (source.column.id === destColumnId && source.index === position) return;
+    const target = this.columns.find((c) => c.id === destColumnId);
+    const wasDone = source.entry.isDone;
+    const isDone =
+      target && target.id !== source.column.id
+        ? isDoneAfterMove(wasDone, source.column, target)
+        : wasDone;
     await this.optimistic(
       () => {
         this.moveEntryLocally(entryId, destColumnId, position);
-        const target = this.columns.find((c) => c.id === destColumnId);
-        if (!target || target.id === source.column.id) return;
-        const isDone = isDoneAfterMove(source.entry.isDone, source.column, target);
         this.replaceEntry(entryId, { isDone });
       },
       () => this.patchEntry(entryId, { columnId: destColumnId, position }),
-      { failure: m.failed_to_move_entry(), scope: this.scopeFor(source.entry) },
+      {
+        failure: m.failed_to_move_entry(),
+        scope: isDone !== wasDone && source.entry.dueDate ? 'all' : this.scopeFor(source.entry),
+      },
     );
   }
 

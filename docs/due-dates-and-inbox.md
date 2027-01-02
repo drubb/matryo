@@ -40,7 +40,7 @@ In the settings, you can choose which of these events appear in your inbox. Item
 Matryo reminds you of due dates with an item in your inbox, for entries that are assigned to you and for unassigned entries on your own boards. This happens once a day at 9 AM. In the settings, you can choose another hour and get the reminder up to two weeks before the date, or turn reminders off.
 
 - Each date causes one reminder. If you change the date, you get a new one. There is none for a date that you set for the same day after the reminders were sent, and none for dates in the past.
-- Entries that are done, archived entries, and everything inside archived boards cause no reminders. An unread reminder disappears when the entry gets done.
+- Entries that are done, archived entries, and everything inside archived boards cause no reminders. An unread reminder disappears when the entry gets done, and comes back if you open the entry again.
 - Reminders need your time zone. Matryo takes it from your browser when you open it for the first time, and you can change it in the settings, for example after moving.
 - If the server was off, it makes up for missed reminders when it starts again.
 

@@ -148,6 +148,15 @@ describe('live updates', () => {
     expect((await guests.take())[0]).toMatchObject({ boards: [inner], sidebar: true });
   });
 
+  it('reach people on a board that became done together with its column', async () => {
+    share(inner, guest);
+    const guests = listen(guest);
+    await guests.take();
+    updateColumn(db, me, column(me, shared), { marksDone: true, completeEntries: true });
+    expect((await guests.take())[0]).toMatchObject({ boards: [inner] });
+    expect(getBoardDetail(db, guest, inner).board.isDone).toBe(true);
+  });
+
   it('end with the session and with the account', async () => {
     share(shared, guest);
     const [ended, active] = [listen(guest), listen(guest)];

@@ -8,7 +8,7 @@ import { locationOf } from './board-path.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEntry, notifyUser } from './events.js';
-import { withdrawReminders } from './inbox.js';
+import { notifyReminders } from './inbox.js';
 import { moveToTrash } from './trash.js';
 
 export interface RawColumnRow {
@@ -188,7 +188,11 @@ function completeEntries(db: DatabaseSync, actor: Actor, boardId: string, column
     )
     .all(columnId) as Array<{ id: string }>;
   if (changed.length === 0) return;
-  for (const { id } of changed) withdrawReminders(db, id);
+  for (const { id } of changed) {
+    notifyReminders(db, id);
+    // Boards may be open for people who cannot see the one around them
+    notifyEntry(db, id);
+  }
   const { title } = db.prepare('SELECT title FROM columns WHERE id = ?').get(columnId) as {
     title: string;
   };

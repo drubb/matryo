@@ -108,7 +108,7 @@ describe('reminders', () => {
     expect(reminders()).toEqual(['Trashed 2026-03-10']);
   });
 
-  it('leave out what is done, and disappear unread when it gets done', () => {
+  it('wait while an entry is done, and come back when it is open again', () => {
     const open = due('Open', '2026-03-10');
     const done = due('Done', '2026-03-10');
     updateEntry(db, me, done, { isDone: true });
@@ -119,9 +119,23 @@ describe('reminders', () => {
     const { columns } = getBoardDetail(db, me, ROOT_BOARD_ID);
     updateEntry(db, me, open, { columnId: columns.find((c) => c.marksDone)!.id });
     expect(reminders()).toEqual([]);
+    expect(countUnread(db, me)).toBe(0);
+    // What nobody could see is not marked as read either
+    markAsRead(db, me, { upTo: 1000 });
     updateEntry(db, me, open, { columnId: columns[0].id });
+    expect(reminders()).toEqual(['Open 2026-03-10']);
+    expect(countUnread(db, me)).toBe(1);
+
+    // The same if it was done while the reminders were sent
+    updateEntry(db, me, done, { isDone: false });
+    expect(reminders().toSorted()).toEqual(['Done 2026-03-10', 'Open 2026-03-10']);
     at('2026-03-11T09:00');
-    expect(reminders()).toEqual([]);
+    expect(reminders()).toHaveLength(2);
+
+    // Those that were read stay in the list, and a new date still removes the others
+    markAsRead(db, me, { upTo: 1000 });
+    updateEntry(db, me, open, { isDone: true });
+    expect(reminders()).toHaveLength(2);
   });
 
   it('can be turned off, without a flood when they are turned on again', () => {

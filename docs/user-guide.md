@@ -36,7 +36,7 @@ If a board becomes a collection, all entries stay, but its columns are gone. On 
 
 Every entry can be done: cards, links, collections, and boards. Click the check mark that appears on a card, or tick **Done** next to the due date in its dialog. The entry stays where it is and gets a green check mark. Its due date is no longer overdue, and it leaves [My work](due-dates-and-inbox.md#my-work) and the reminders. To take the mark back, do the same again. A board that is done says nothing about what is inside it.
 
-A column can do this for you. Click the check mark next to its name, and entries become done when you move them there or add them. They are open again when you move them back to another column of the same board. If the column already has open entries, Matryo asks whether to mark them as well. You can still change each entry by hand. If you turn the check mark of a column off, its entries stay as they are.
+A column can do this for you. Click the check mark next to its name, and entries become done when you move them there or add them. They are open again when you move them back to another column of the same board. If the column already has open entries, Matryo asks whether to mark them as well. In the dialog of an entry, **Done** changes as soon as you choose such a column. You can still change each entry by hand. If you turn the check mark of a column off, its entries stay as they are.
 
 In new boards with the usual columns, **Done** is such a column from the start. Columns from before version 2.17.0 only become one when you click their check mark.
 

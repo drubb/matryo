@@ -95,7 +95,7 @@ export interface MoveBoardOption {
   id: string;
   type: 'board' | 'collection';
   label: string;
-  columns: Array<{ id: string; title: string }>;
+  columns: Array<{ id: string; title: string; marksDone: boolean }>;
 }
 
 let currentActiveDrag: ActiveDrag | null = null;
@@ -210,7 +210,7 @@ export function collectMoveBoardOptions(
           id: n.id,
           type: n.type,
           label: nextPrefix,
-          columns: n.columns.map((c) => ({ id: c.id, title: c.title })),
+          columns: n.columns.map(({ id, title, marksDone }) => ({ id, title, marksDone })),
         });
       }
       for (const col of n.columns) {

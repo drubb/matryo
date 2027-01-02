@@ -210,7 +210,11 @@
         summary: undefined,
       });
     }
-    await boardState.refresh(boardState.scopeFor(target));
+    // Both decide about reminders, whose number the layout shows
+    const changesReminders = updated.isDone !== target.isDone || updated.dueDate !== target.dueDate;
+    await boardState.refresh(
+      target.dueDate && changesReminders ? 'all' : boardState.scopeFor(target),
+    );
   }
 
   /** Changes by this tab are not announced to it, so the card gets the new numbers here. */
@@ -459,9 +463,17 @@
       toasts.show(m.you_have_no_votes_left_on_this_board(), 'info');
       return;
     }
+    await keepFocus(() => boardState.setVotes(entry, count));
+  }
+
+  function toggleDone(entry: EntrySummary) {
+    return keepFocus(() => boardState.toggleDone(entry));
+  }
+
+  /** On a sorted board, a change can move the card to another place, which takes the focus away. */
+  async function keepFocus(change: () => Promise<unknown>) {
     const button = document.activeElement as HTMLElement | null;
-    const isSaved = boardState.setVotes(entry, count);
-    // Sorted by votes, the card can change its place, which takes the focus away.
+    const isSaved = change();
     await tick();
     if (document.activeElement === document.body) button?.focus();
     await isSaved;
@@ -655,7 +667,7 @@
               keyboardDrag.startEntry(e);
             }}
             onToggleFavorite={(e) => boardState.toggleFavoriteEntry(e)}
-            onToggleDone={(e) => boardState.toggleDone(e)}
+            onToggleDone={toggleDone}
             {voting}
             onVote={vote}
             onEdit={openEntry}
@@ -706,7 +718,7 @@
           onDeleteColumn={deleteColumn}
           onCreateEntry={(id, payload) => boardState.createEntry(id, payload)}
           onToggleFavoriteEntry={(entry) => boardState.toggleFavoriteEntry(entry)}
-          onToggleDoneEntry={(entry) => boardState.toggleDone(entry)}
+          onToggleDoneEntry={toggleDone}
           {voting}
           onVote={vote}
           onEditEntry={openEntry}
