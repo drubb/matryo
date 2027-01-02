@@ -502,6 +502,17 @@ export interface BoardTemplate {
   updatedAt: string;
 }
 
+export interface TemplateColumn {
+  title: string;
+  /** Number of entries in the column, including those on boards inside it. */
+  entryCount: number;
+}
+
+/** A template as its editor needs it. */
+export interface BoardTemplateDetail extends Omit<BoardTemplate, 'columns'> {
+  columns: TemplateColumn[];
+}
+
 export interface CascadeStats {
   cards: number;
   boards: number;

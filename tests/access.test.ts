@@ -216,6 +216,7 @@ const ENDPOINTS: Record<string, Endpoint> = {
     body: { name: 'x', boardId: 'ALICE_BOARD', includeEntries: true },
     shared: [201, 201],
   },
+  'GET /api/templates/[id]': { scope: 'item', tokens: READERS, shared: PRIVATE },
   // Taken back here, since a template for everyone is no secret. The test for those is further down.
   'PATCH /api/templates/[id]': {
     scope: 'item',

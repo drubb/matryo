@@ -162,20 +162,57 @@ export const updateColumnSchema = z
     { error: () => m.nothing_to_update() },
   );
 
-export const createTemplateSchema = z.object({
-  boardId: z.string().min(1, { error: () => m.board_id_is_required() }),
-  name: z
-    .string()
-    .trim()
-    .min(1, { error: () => m.template_name_is_required() })
-    .max(120),
-  description: z.string().max(1000).default(''),
-  /** Whether the entries of the board become part of the template, and not only its columns. */
-  includeEntries: z.boolean().default(false),
-  isShared: z.boolean().default(false),
-});
+const MAX_TEMPLATE_COLUMNS = 500;
 
-export const updateTemplateSchema = z.object({ isShared: z.boolean() });
+const templateNameSchema = z
+  .string()
+  .trim()
+  .min(1, { error: () => m.template_name_is_required() })
+  .max(120);
+const templateColumnSchema = z
+  .string()
+  .trim()
+  .min(1, { error: () => m.title_is_required() })
+  .max(120);
+
+export const createTemplateSchema = z
+  .object({
+    /** The board to save, unless there are `columns`. */
+    boardId: z.string().min(1).optional(),
+    columns: z.array(templateColumnSchema).max(MAX_TEMPLATE_COLUMNS).optional(),
+    name: templateNameSchema,
+    description: z.string().max(1000).default(''),
+    /** Whether the entries of the board become part of the template, and not only its columns. */
+    includeEntries: z.boolean().default(false),
+    isShared: z.boolean().default(false),
+  })
+  .refine((val) => (val.boardId === undefined) !== (val.columns === undefined), {
+    error: () => m.board_id_is_required(),
+  });
+
+export const updateTemplateSchema = z
+  .object({
+    name: templateNameSchema,
+    description: z.string().max(1000),
+    isShared: z.boolean(),
+    columns: z.object({
+      /** The columns that the changes are based on. Others mean that someone was faster. */
+      before: z.array(z.object({ title: z.string(), entryCount: z.number().int().min(0) })),
+      after: z
+        .array(
+          z.object({
+            title: templateColumnSchema,
+            /** Position in `before`, which decides about the entries. New columns have none. */
+            from: z.number().int().min(0).nullable(),
+          }),
+        )
+        .max(MAX_TEMPLATE_COLUMNS),
+    }),
+  })
+  .partial()
+  .refine((val) => Object.values(val).some((v) => v !== undefined), {
+    error: () => m.nothing_to_update(),
+  });
 
 export const httpUrlSchema = z
   .string()

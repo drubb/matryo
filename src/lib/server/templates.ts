@@ -1,14 +1,16 @@
 import { m } from '#lib/paraglide/messages.js';
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { BoardTemplate } from '#lib/types.js';
+import type { z } from 'zod';
+import type { BoardTemplate, BoardTemplateDetail, TemplateColumn } from '#lib/types.js';
 import { uncheckTasks } from '#lib/markdown-summary.js';
 import { requireEntry, type Actor } from './access.js';
-import { parseTemplateColumns } from './boards.js';
+import { getTemplateColumns, parseTemplateColumns } from './boards.js';
 import { entriesIn, readBoardContent, type ContentColumn } from './content.js';
 import { withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { notifyEveryone } from './events.js';
+import type { updateTemplateSchema } from './schemas.js';
 
 interface RawTemplateRow {
   id: string;
@@ -74,6 +76,28 @@ export function countSharedTemplates(db: DatabaseSync, userId: number): number {
   return Number(row.n);
 }
 
+/** Creates a template that only has columns. */
+export function createTemplate(
+  db: DatabaseSync,
+  actor: Actor,
+  input: { name: string; description?: string; columns: string[]; isShared?: boolean },
+): BoardTemplate {
+  const id = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO templates (id, user_id, name, description, columns_json, is_shared)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    actor.id,
+    input.name.trim(),
+    input.description ?? '',
+    JSON.stringify(input.columns),
+    input.isShared ? 1 : 0,
+  );
+  if (input.isShared) notifyEveryone(db);
+  return getTemplate(db, actor, id);
+}
+
 export function createTemplateFromBoard(
   db: DatabaseSync,
   actor: Actor,
@@ -94,18 +118,7 @@ export function createTemplateFromBoard(
   const columnTitles = colRows.map((c) => c.title);
 
   return withTransaction(db, () => {
-    const id = crypto.randomUUID();
-    db.prepare(
-      `INSERT INTO templates (id, user_id, name, description, columns_json, is_shared)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(
-      id,
-      actor.id,
-      input.name.trim(),
-      input.description ?? '',
-      JSON.stringify(columnTitles),
-      input.isShared ? 1 : 0,
-    );
+    const { id } = createTemplate(db, actor, { ...input, columns: columnTitles });
     if (input.includeEntries) {
       const content = readBoardContent(db, boardId);
       for (const entry of entriesIn(content)) {
@@ -115,7 +128,6 @@ export function createTemplateFromBoard(
       }
       storeTemplateContent(db, id, content);
     }
-    if (input.isShared) notifyEveryone(db);
     return getTemplate(db, actor, id);
   });
 }
@@ -146,25 +158,92 @@ export function readTemplateContents(
   return new Map(rows.map((r) => [r.template_id, JSON.parse(r.columns_json) as ContentColumn[]]));
 }
 
-/** Offers a template to all users or takes that back. Boards made from it stay as they are. */
+/** Reads a template of the user for changing it. */
+export function getTemplateDetail(
+  db: DatabaseSync,
+  actor: Actor,
+  templateId: string,
+): BoardTemplateDetail {
+  const columns = getTemplateColumns(db, actor, templateId);
+  return { ...getTemplate(db, actor, templateId), columns: columns.map(describeColumn) };
+}
+
+const describeColumn = (column: ContentColumn): TemplateColumn => ({
+  title: column.title,
+  entryCount: [...entriesIn([column])].length,
+});
+
+/** Changes a template or who can use it. Boards made from it stay as they are. */
 export function updateTemplate(
   db: DatabaseSync,
   actor: Actor,
   templateId: string,
-  input: { isShared: boolean },
+  input: z.output<typeof updateTemplateSchema>,
 ): BoardTemplate {
-  const template = getTemplate(db, actor, templateId);
-  if (template.owner) {
-    throw new DomainError(403, m.only_the_owner_can_change_this_template());
+  return withTransaction(db, () => {
+    const template = getTemplate(db, actor, templateId);
+    if (template.owner) {
+      throw new DomainError(403, m.only_the_owner_can_change_this_template());
+    }
+    const { name, description, isShared } = { ...template, ...input };
+    const hasNewColumns = input.columns && updateColumns(db, actor, templateId, input.columns);
+    if (
+      !hasNewColumns &&
+      name === template.name &&
+      description === template.description &&
+      isShared === template.isShared
+    ) {
+      return template;
+    }
+    db.prepare(
+      `UPDATE templates SET name = ?, description = ?, is_shared = ?, updated_at = datetime('now')
+       WHERE id = ?`,
+    ).run(name, description, isShared ? 1 : 0, templateId);
+    if (isShared || template.isShared) notifyEveryone(db);
+    return getTemplate(db, actor, templateId);
+  });
+}
+
+/** Entries stay in their column, and go with it. Returns whether there is anything to change. */
+function updateColumns(
+  db: DatabaseSync,
+  actor: Actor,
+  templateId: string,
+  { before, after }: NonNullable<z.output<typeof updateTemplateSchema>['columns']>,
+): boolean {
+  const current = getTemplateColumns(db, actor, templateId);
+  const isCurrent =
+    before.length === current.length &&
+    current.map(describeColumn).every((column, i) => {
+      const { title, entryCount } = before[i];
+      return title === column.title && entryCount === column.entryCount;
+    });
+  const used = after.flatMap(({ from }) => from ?? []);
+  if (
+    !isCurrent ||
+    new Set(used).size !== used.length ||
+    used.some((from) => from >= current.length)
+  ) {
+    throw new DomainError(409, m.this_template_was_changed_somewhere_else());
   }
-  if (template.isShared !== input.isShared) {
-    db.prepare(`UPDATE templates SET is_shared = ?, updated_at = datetime('now') WHERE id = ?`).run(
-      input.isShared ? 1 : 0,
-      templateId,
-    );
-    notifyEveryone(db);
+  if (
+    after.length === current.length &&
+    after.every(({ title, from }, i) => from === i && title === current[i].title)
+  ) {
+    return false;
   }
-  return getTemplate(db, actor, templateId);
+
+  const columns = after.map(({ title, from }) => ({
+    title,
+    entries: from === null ? [] : current[from].entries,
+  }));
+  db.prepare('UPDATE templates SET columns_json = ? WHERE id = ?').run(
+    JSON.stringify(columns.map((c) => c.title)),
+    templateId,
+  );
+  db.prepare('DELETE FROM template_contents WHERE template_id = ?').run(templateId);
+  storeTemplateContent(db, templateId, columns);
+  return true;
 }
 
 /** Admins can also delete templates that others offer to everyone. */

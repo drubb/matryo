@@ -1706,5 +1706,28 @@
   "only_the_first_admin_can_do_that": "Only the first admin can do that",
   "backup_is_still_being_saved": "It is still being saved, or it was interrupted a few minutes ago.",
   "this_backup_is_still_being_saved": "This backup may still be in progress. If it was interrupted, you can delete it after 10 minutes.",
-  "your_account_is_not_in_this_backup": "Your account is not in this backup, so nothing was changed. You can only restore it on the server itself."
+  "your_account_is_not_in_this_backup": "Your account is not in this backup, so nothing was changed. You can only restore it on the server itself.",
+  "edit_template": "Edit template",
+  "edit_template_name": "Edit template {name}",
+  "columns": "Columns",
+  "column_number": "Column {number}",
+  "title_of_column_number": "Title of column {number}",
+  "move_up": "Move up",
+  "move_down": "Move down",
+  "move_title_up": "Move {title} up",
+  "move_title_down": "Move {title} down",
+  "boards_made_from_this_template_stay": "Boards that were made from this template stay as they are.",
+  "changes_to_a_shared_template_apply_to_everyone": "This template is available to everyone, so the changes apply to all users. Boards that were made from it stay as they are.",
+  "this_template_was_changed_somewhere_else": "This template was changed somewhere else in the meantime. Close this dialog and open it again.",
+  "saving_removes_count_entries_from_template": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Saving also removes {count} entry in the removed columns from this template.",
+        "plural=other": "Saving also removes {count} entries in the removed columns from this template."
+      }
+    }
+  ],
+  "new_template": "New template"
 }

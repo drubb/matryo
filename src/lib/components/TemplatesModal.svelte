@@ -1,10 +1,13 @@
 <script lang="ts">
   import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { Layers, LayoutTemplate, Trash2, Users, X } from '@lucide/svelte';
-  import type { BoardTemplate } from '#lib/types.js';
+  import { Layers, LayoutTemplate, Pencil, Plus, Trash2, Users, X } from '@lucide/svelte';
+  import { apiRequest } from '#lib/api.js';
+  import { toasts } from '#lib/toast.svelte.js';
+  import type { BoardTemplate, BoardTemplateDetail } from '#lib/types.js';
   import { attachLightDismissFallback } from '#lib/dialog.js';
   import { personName } from '#lib/people.js';
+  import TemplateEditor from './TemplateEditor.svelte';
 
   let {
     open = false,
@@ -29,6 +32,8 @@
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let confirmingDeleteId = $state<string | null>(null);
   let deletingId = $state<string | null>(null);
+  /** The open editor. It has no template while a new one is created. */
+  let editor = $state<{ template: BoardTemplateDetail | null } | null>(null);
   let wasOpen = false;
   const headingId = `templates-modal-title-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -61,6 +66,15 @@
     if (dialogEl) dialogEl.returnValue = '';
     confirmingDeleteId = null;
     onClose();
+  }
+
+  async function handleEdit(tpl: BoardTemplate) {
+    try {
+      const url = `/api/templates/${encodeURIComponent(tpl.id)}`;
+      editor = { template: await apiRequest<BoardTemplateDetail>(url) };
+    } catch (err) {
+      toasts.showError(err, m.failed_to_load());
+    }
   }
 
   async function handleShare(tpl: BoardTemplate, input: HTMLInputElement) {
@@ -192,6 +206,17 @@
                   {/if}
                 {/if}
               </div>
+              {#if !tpl.owner}
+                <button
+                  type="button"
+                  onclick={() => handleEdit(tpl)}
+                  aria-label={m.edit_template_name({ name: tpl.name })}
+                  title={m.edit_template()}
+                  class="-mr-2 shrink-0 cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <Pencil class="h-4 w-4" />
+                </button>
+              {/if}
               {#if confirmingDeleteId !== tpl.id && (!tpl.owner || isAdmin)}
                 <button
                   type="button"
@@ -245,15 +270,28 @@
     </div>
 
     <div
-      class="flex items-center justify-end border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
+      class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg-muted)]/40 px-6 py-3.5"
     >
       <button
         type="button"
+        onclick={() => (editor = { template: null })}
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-hover)]"
+      >
+        <Plus class="h-4 w-4" />
+        {m.new_template()}
+      </button>
+      <button
+        type="button"
         onclick={() => dialogEl?.close()}
-        class="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
+        class="ml-auto cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)]"
       >
         {m.done()}
       </button>
     </div>
   </div>
 </dialog>
+
+<!-- Outside of the other dialog, which would take clicks in this one for clicks next to it -->
+{#if editor}
+  <TemplateEditor template={editor.template} {canShare} onClose={() => (editor = null)} />
+{/if}

@@ -98,9 +98,13 @@ When the title, text, or address of an entry is changed, Matryo keeps the versio
 
 With **More → Save as template** above a board, you save its columns, with their names and order, as a template. You can use it for new boards and when you turn a collection into a board.
 
-If you tick **Include the entries on this board**, new boards also start with its cards, links, collections, and boards. That suits work that repeats, such as the checklist for a new project. All tasks are open again. Due dates and everything that a [duplicate](#duplicating) leaves out are missing. A collection that becomes a board only gets the columns. To change a template, save the board again and delete the old one.
+If you tick **Include the entries on this board**, new boards also start with its cards, links, collections, and boards. That suits work that repeats, such as the checklist for a new project. All tasks are open again. Due dates and everything that a [duplicate](#duplicating) leaves out are missing. A collection that becomes a board only gets the columns. You cannot change entries in a template. To replace them, save the board again and delete the old template.
 
-Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can take it back, and only you or an admin can delete it. Boards that were made from it stay as they are. If the template contains entries, all users can read them and download their files, even if they cannot see the board it was made from. The option appears as soon as there is a second account.
+**Templates → New template** creates one without a board, just from the titles of its columns.
+
+Under **Templates → Edit template**, you change the name, the description, and the columns of your templates: add and remove columns, rename them, and move them up or down. Entries in the template stay in their column, and go with it if you remove it. Boards that were made from the template stay as they are.
+
+Templates are private. To offer one to all users, tick **Make available to everyone** when you save it, or **Available to everyone** later under **Templates**. Others can then use it for their boards and see who it is from. Only you can change it or take it back, and only you or an admin can delete it. Boards that were made from it stay as they are. If the template contains entries, all users can read them and download their files, even if they cannot see the board it was made from. The option appears as soon as there is a second account.
 
 ## Keyboard shortcuts
 

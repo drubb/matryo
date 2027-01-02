@@ -173,7 +173,12 @@ export function compactEntry(entry: EntrySummary): EntrySummary {
   return { ...entry, description: entry.description.slice(0, COMPACT_TEXT_LENGTH) };
 }
 
-function getTemplateColumns(db: DatabaseSync, actor: Actor, templateId: string): ContentColumn[] {
+/** The columns that a new board gets from a template, with their entries. */
+export function getTemplateColumns(
+  db: DatabaseSync,
+  actor: Actor,
+  templateId: string,
+): ContentColumn[] {
   const row = db
     .prepare(
       `SELECT t.columns_json, c.columns_json AS content FROM templates t
