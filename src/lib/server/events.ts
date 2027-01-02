@@ -201,6 +201,11 @@ export function notifyEveryone(db: DatabaseSync): void {
   enqueue({ boards: new Map(users.map(({ id }) => [id, new Set<string>()])), sidebar: true });
 }
 
+/** Announces that all data was replaced to everyone with an open public page. */
+export function notifyPublicBoards(): void {
+  enqueue({ boards: new Map(), publicBoards: [...publicCounters.keys()] });
+}
+
 /**
  * Announces a change of an entry to everyone who can see it. Call it before and after changes that
  * affect who that is.

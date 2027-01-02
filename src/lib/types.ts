@@ -565,3 +565,44 @@ export interface TrelloPage {
   /** Where the next page starts, or null after the last one. */
   next: string | null;
 }
+
+export type BackupKind =
+  'scheduled' | 'manual' | 'before-reset' | 'before-restore' | 'before-import' | 'before-update';
+
+export interface BackupInfo {
+  /** Of the folder or file, which also identifies it. */
+  name: string;
+  kind: BackupKind;
+  /** UTC, as in the database. Null if the name has an unusual time. */
+  createdAt: string | null;
+  size: number | null;
+  /**
+   * Only `complete` ones can be restored. The others are still being saved, were interrupted, have
+   * no files, come from a newer version of Matryo, or have no readable database.
+   */
+  state: 'complete' | 'saving' | 'partial' | 'database-only' | 'newer' | 'damaged';
+}
+
+export interface BackupTask {
+  id: string;
+  kind: 'create' | 'restore';
+  status: 'running' | 'done' | 'failed';
+  startedAt: string;
+  /** The new backup, or the one from before a restore. */
+  backup: string | null;
+  /** False if a few files could not be restored or removed. */
+  isComplete: boolean;
+  error: string | null;
+}
+
+export interface BackupOverview {
+  /** Newest first. */
+  backups: BackupInfo[];
+  /** False if a folder could not be read. */
+  isComplete: boolean;
+  /** Where new backups go. */
+  folder: string;
+  schedule: { hours: number; keep: number } | null;
+  /** What is running, or else what was the last one since the start of the server. */
+  task: BackupTask | null;
+}

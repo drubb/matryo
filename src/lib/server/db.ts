@@ -52,6 +52,35 @@ export function compactDatabase(db: DatabaseSync): void {
   if (busy) throw new Error('Something else is reading the database');
 }
 
+/**
+ * Empties all tables but those to keep. Runs inside a transaction of the caller. Removing the words
+ * of each entry from the search index on its own would block the server for seconds. Rebuilding the
+ * empty index removes them all at once.
+ */
+export function emptyTables(db: DatabaseSync, keep: Set<string> = new Set()): void {
+  const tables = listTables(db).filter(({ name }) => !keep.has(name));
+  db.exec(`INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 0);`);
+  for (const { name } of tables) db.exec(`DELETE FROM main."${name}"`);
+  db.exec(`
+    INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');
+    INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);`);
+}
+
+/** Lists the tables of this app, without those that SQLite manages itself. */
+export function listTables(
+  db: DatabaseSync,
+  schema = 'main',
+): Array<{ name: string; type: 'table' | 'virtual' }> {
+  return db
+    .prepare(
+      // Without its documents, the triggers of the search index have nothing to do for each entry
+      `SELECT name, type FROM pragma_table_list
+       WHERE schema = ? AND type IN ('table', 'virtual') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
+       ORDER BY name != 'entry_search_docs'`,
+    )
+    .all(schema) as Array<{ name: string; type: 'table' | 'virtual' }>;
+}
+
 function getSchemaVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return Number(row?.user_version ?? 0);
@@ -77,7 +106,7 @@ function backupBeforeMigration(db: DatabaseSync, dbPath: string, fromVersion: nu
   }
 }
 
-export const PRE_IMPORT_BACKUP_RE = /^pre-import-[\dTZ-]+\.db$/;
+const PRE_IMPORT_BACKUP_RE = /^pre-import-[\dTZ-]+\.db$/;
 const PRE_IMPORT_BACKUPS_KEPT = 5;
 
 /**

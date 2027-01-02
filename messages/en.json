@@ -830,7 +830,6 @@
   "appearance": "Appearance",
   "notifications": "Notifications",
   "account": "Account",
-  "data_backup": "Data & backup",
   "users": "Users",
   "username_is_too_short_sentence": "Username must be at least 2 characters.",
   "new_password_is_too_short_sentence": "New password must be at least 8 characters.",
@@ -1565,7 +1564,6 @@
   "this_is_an_export_of_your_trello_account": "This is an export of your Trello account, which contains no cards. Export a single board, or import directly from Trello.",
   "reset_matryo": "Reset Matryo",
   "delete_everything": "Delete everything",
-  "only_the_first_admin_can_reset_matryo": "Only the first admin can reset Matryo",
   "reset": "Reset",
   "first_admin": "First admin",
   "the_first_admin_always_stays_an_admin": "The first admin always stays an active admin",
@@ -1601,21 +1599,30 @@
     {
       "declarations": ["input count", "local plural = count: plural"],
       "selectors": ["plural"],
-      "match": { "plural=one": "{count} other account", "plural=other": "{count} other accounts" }
+      "match": {
+        "plural=one": "{count} other account",
+        "plural=other": "{count} other accounts"
+      }
     }
   ],
   "count_open_invites": [
     {
       "declarations": ["input count", "local plural = count: plural"],
       "selectors": ["plural"],
-      "match": { "plural=one": "{count} open invite", "plural=other": "{count} open invites" }
+      "match": {
+        "plural=one": "{count} open invite",
+        "plural=other": "{count} open invites"
+      }
     }
   ],
   "count_api_tokens": [
     {
       "declarations": ["input count", "local plural = count: plural"],
       "selectors": ["plural"],
-      "match": { "plural=one": "{count} API token", "plural=other": "{count} API tokens" }
+      "match": {
+        "plural=one": "{count} API token",
+        "plural=other": "{count} API tokens"
+      }
     }
   ],
   "the_api_key_for_trello": "The API key for Trello",
@@ -1623,11 +1630,81 @@
     {
       "declarations": ["input count", "local plural = count: plural"],
       "selectors": ["plural"],
-      "match": { "plural=one": "{count} backup", "plural=other": "{count} backups" }
+      "match": {
+        "plural=one": "{count} backup",
+        "plural=other": "{count} backups"
+      }
     }
   ],
   "matryo_was_reset_the_backup_is_in_folder": "Matryo was reset. The backup is in the folder {folder}.",
   "some_old_data_is_left_on_the_disk": "Not all of the old data could be removed from the disk. The server log has the details.",
-  "a_reset_is_already_running": "A reset is already running. Wait until it is done, then reload the page.",
-  "a_reset_link_for_the_first_admin_needs_the_server": "Reset links for the first admin can only be created on the server itself"
+  "a_reset_link_for_the_first_admin_needs_the_server": "Reset links for the first admin can only be created on the server itself",
+  "import_and_export": "Import & export",
+  "backups": "Backups",
+  "a_backup_has_the_data_of_all": "A backup contains the data of all accounts on this server, including images and attached files. Only you as the first admin see this page.",
+  "create_backup_now": "Create backup now",
+  "saving_a_backup": "Saving a backup. This can take several minutes. You can leave this page in the meantime.",
+  "restoring_a_backup": "Restoring the backup. This can take several minutes. What people change in the meantime is replaced as well.",
+  "the_backup_was_saved": "The backup {name} was saved.",
+  "the_backup_was_deleted": "The backup was deleted.",
+  "the_backup_was_restored": "The backup was restored.",
+  "the_backup_was_restored_the_old_data_is_in": "The backup was restored. The data from before is in the backup {name}.",
+  "some_files_could_not_be_restored_or_removed": "Not all files could be restored or removed. The server log has the details.",
+  "the_server_was_restarted_check_the_list": "The server was restarted in the meantime. Check in the list whether the backup is there.",
+  "new_backups_are_stored_in_folder": "New backups are stored in {#code}{folder}{/code} on the server. Copy them to another place regularly. If you lose this server, you lose them too otherwise.",
+  "a_backup_is_saved_every_count_hours": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Matryo saves a backup every hour.",
+        "plural=other": "Matryo saves a backup every {count} hours."
+      }
+    }
+  ],
+  "the_newest_count_scheduled_backups_stay": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Only the newest scheduled one stays.",
+        "plural=other": "The newest {count} scheduled ones stay."
+      }
+    }
+  ],
+  "there_are_no_scheduled_backups": "Scheduled backups are off. You can turn them on with {#code}BACKUP_INTERVAL_HOURS{/code} in the configuration of the server.",
+  "a_folder_with_backups_cannot_be_read": "Not all folders with backups can be read. The server log has the details.",
+  "there_are_no_backups_yet": "There are no backups yet.",
+  "scheduled_backup": "Scheduled",
+  "manual_backup": "Manual",
+  "before_a_reset": "Before a reset",
+  "before_a_restore": "Before a restore",
+  "before_an_import": "Before an import",
+  "before_an_update": "Before an update",
+  "backup_is_not_complete": "Not complete, because it was interrupted.",
+  "backup_has_only_the_database": "Only the database, without files. It can only be restored on the server itself.",
+  "backup_is_from_a_newer_version": "From a newer version of Matryo. Update Matryo to restore it.",
+  "backup_is_damaged": "Damaged. It has no database that can be read.",
+  "restore_backup": "Restore backup",
+  "restore_backup_from_time": "Restore the backup from {time}",
+  "delete_backup": "Delete backup",
+  "delete_backup_from_time": "Delete the backup from {time}",
+  "delete_this_backup_question": "Delete this backup?",
+  "the_backup_from_time_cannot_be_brought_back": "The backup from {time} will be deleted from the server. It cannot be brought back.",
+  "restore_this_backup_question": "Restore this backup?",
+  "everything_since_the_backup_is_lost": "The data of all accounts will be as it was on {time}. Everything that was added or changed since then is lost.",
+  "old_accounts_and_tokens_work_again": "Accounts, passwords, API tokens, and public links from back then work again, even if they were deleted or changed since.",
+  "everyone_else_has_to_sign_in_again": "Everyone else has to sign in again. You stay signed in and keep your current password.",
+  "the_only_way_back_to_the_current_data": "It is the only way back to the current data. If it cannot be saved, nothing is changed.",
+  "a_backup_or_reset_is_already_running": "A backup, a restore, or a reset is already running. Wait until it is done, then reload the page.",
+  "backup_not_found": "Backup not found",
+  "the_backup_failed": "The backup could not be saved. The server log has the details.",
+  "the_backup_could_not_be_deleted": "The backup could not be deleted completely. The server log has the details.",
+  "this_backup_cannot_be_restored": "This backup cannot be restored here",
+  "the_backup_is_damaged_so_nothing_was_changed": "The backup cannot be read, so nothing was changed. The server log has the details.",
+  "the_restore_failed_so_nothing_was_changed": "The backup could not be restored, so nothing was changed. The server log has the details.",
+  "only_the_first_admin_can_do_that": "Only the first admin can do that",
+  "backup_is_still_being_saved": "It is still being saved, or it was interrupted a few minutes ago.",
+  "this_backup_is_still_being_saved": "This backup may still be in progress. If it was interrupted, you can delete it after 10 minutes.",
+  "your_account_is_not_in_this_backup": "Your account is not in this backup, so nothing was changed. You can only restore it on the server itself."
 }

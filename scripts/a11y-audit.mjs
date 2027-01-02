@@ -607,7 +607,8 @@ async function main() {
         'notifications',
         'account',
         'tokens',
-        'backup',
+        'import-export',
+        'backups',
         'users',
         'reset',
       ]) {
@@ -624,7 +625,7 @@ async function main() {
           await page.waitForSelector('#created-api-token');
           await page.click('button[aria-label="Revoke token Chrome"]');
           await audit('new token');
-        } else if (section === 'backup') {
+        } else if (section === 'import-export') {
           await page.$eval('input[data-content-import]', (input) => {
             const file =
               '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><A HREF="https://example.com">A</A></DL>';
@@ -662,6 +663,16 @@ async function main() {
               body: '{"key":null}',
             }),
           );
+        } else if (section === 'backups') {
+          await page.click('main section button');
+          const restore = 'li[data-backup^="matryo-backup-"] button[aria-label^="Restore"]';
+          await page.waitForSelector(`${restore}:not([disabled])`, { timeout: 30_000 });
+          await audit('list of backups');
+          await page.click(restore);
+          await page.waitForSelector('dialog[open] input[type="password"]');
+          await audit('restore a backup');
+          await page.keyboard.press('Escape');
+          await page.waitForFunction(() => !document.querySelector('dialog[open]'));
         } else if (section === 'users') {
           await page.waitForSelector('button[aria-label="Delete guest"]');
           await page.click('button[aria-label="Delete guest"]');

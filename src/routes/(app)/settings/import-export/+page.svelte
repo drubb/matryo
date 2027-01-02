@@ -111,7 +111,7 @@
 
 <section class="space-y-3">
   <div>
-    <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.data_backup()}</h2>
+    <h2 class="text-sm font-semibold text-[var(--text-primary)]">{m.import_and_export()}</h2>
     <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
       <ParaglideMessage message={m.export_your_boards_as_one_zip_file} inputs={{}}>
         {#snippet code({ children })}<code class="rounded bg-[var(--bg-muted)] px-1 font-mono">

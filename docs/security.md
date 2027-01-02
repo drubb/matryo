@@ -8,7 +8,7 @@ Fixes are published in a new release, so check first whether the problem still o
 
 ## Limits of privacy
 
-The app shows boards only to their owner, the people they are shared with, and everyone who has a [public link](#public-links) to them. Admins are no exception. However, an admin can create a reset link and use it to get into any account but that of the first admin, and whoever runs the server can read the database, uploads, and backups.
+The app shows boards only to their owner, the people they are shared with, and everyone who has a [public link](#public-links) to them. Admins are no exception. However, an admin can create a reset link and use it to get into any account but that of the first admin, and whoever runs the server can read the database, uploads, and backups. The first admin can create, restore, and delete [backups](administration.md#backups) in the app, but not download them or look into them.
 
 ## Accounts and sessions
 

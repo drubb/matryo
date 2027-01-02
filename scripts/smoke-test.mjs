@@ -2457,8 +2457,8 @@ async function runUploadAndBrowserTests() {
 
       // Without a saved copy, a token is lost after leaving the page
       await create('Once', 'write');
-      await page.click('nav a[href="/settings/backup"]');
-      await page.waitForSelector('nav a[href="/settings/backup"][aria-current="page"]');
+      await page.click('nav a[href="/settings/import-export"]');
+      await page.waitForSelector('nav a[href="/settings/import-export"][aria-current="page"]');
       await page.click('nav a[href="/settings/tokens"]');
       await page.waitForSelector('button[aria-label="Revoke token Once"]');
       assert.equal(await page.$('#created-api-token'), null);
@@ -3502,6 +3502,119 @@ async function runUploadAndBrowserTests() {
       await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('a')]);
       assert.equal(new URL(page.url()).pathname, '/my-work');
       assert.ok(await page.$('button[aria-label="Sign out"]'));
+    });
+
+    await test('the page with the backups stops asking when it is left or signed out', async () => {
+      // Answers that a task is running, and refuses from the second question on if `isSignedOut`
+      const open = async (isSignedOut) => {
+        await page.goto(`${srv.origin}/settings/tokens`, { waitUntil: 'networkidle2' });
+        await page.evaluate((isSignedOut) => {
+          const { fetch } = window;
+          window.questions = 0;
+          window.fetch = async (url, options) => {
+            if (url !== '/api/admin/backups') return fetch(url, options);
+            window.questions++;
+            await new Promise((r) => setTimeout(r, 300));
+            if (isSignedOut && window.questions > 1) {
+              return Response.json({ error: 'Signed out' }, { status: 403 });
+            }
+            const task = { id: 'x', kind: 'create', status: 'running' };
+            return Response.json({
+              backups: [],
+              isComplete: true,
+              folder: '',
+              schedule: null,
+              task,
+            });
+          };
+        }, isSignedOut);
+        await page.click('nav a[href="/settings/backups"]');
+      };
+      const questions = (count) =>
+        page.waitForFunction((count) => window.questions === count, {}, count);
+
+      await open(false);
+      await questions(1);
+      await page.click('nav a[href="/settings/tokens"]');
+      await page.waitForSelector('nav a[href="/settings/tokens"][aria-current="page"]');
+      await new Promise((r) => setTimeout(r, 2500));
+      assert.equal(await page.evaluate(() => window.questions), 1);
+
+      await open(true);
+      await questions(2);
+      await page.waitForSelector('main [role="alert"]');
+      await new Promise((r) => setTimeout(r, 2500));
+      assert.equal(await page.evaluate(() => window.questions), 2);
+    });
+
+    await test('the first admin can save, restore, and delete backups', async () => {
+      const uploads = path.join(tmpDir, 'uploads');
+      const firstUpload = () => fs.readdirSync(uploads).find((name) => name.endsWith('.webp'));
+      const titles = () =>
+        page.evaluate(async () => JSON.stringify(await (await fetch('/api/boards/tree')).json()));
+      const addBoard = (title) =>
+        page.evaluate(async (title) => {
+          const { columns } = await (await fetch('/api/boards/root')).json();
+          const res = await fetch(`/api/columns/${columns[0].id}/entries`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'board', title }),
+          });
+          return res.status;
+        }, title);
+      const says = (text) =>
+        page.waitForFunction(
+          (text) => document.querySelector('main [role="status"]')?.textContent.includes(text),
+          { timeout: 30_000 },
+          text,
+        );
+
+      // The address from before there was a page for backups
+      await page.goto(`${srv.origin}/settings/backup`, { waitUntil: 'networkidle2' });
+      assert.equal(new URL(page.url()).pathname, '/settings/import-export');
+      await page.click('nav a[href="/settings/backups"]');
+      await page.waitForSelector('nav a[href="/settings/backups"][aria-current="page"]');
+      await clickText('Create backup now', 'main');
+      await says('was saved');
+      const [name] = fs
+        .readdirSync(path.join(tmpDir, 'backups'))
+        .filter((f) => f.startsWith('matryo-backup-'));
+      const row = `li[data-backup="${name}"]`;
+      await page.waitForSelector(row);
+
+      assert.equal(await addBoard('Added later'), 201);
+      assert.match(await titles(), /Added later/);
+      const image = firstUpload();
+      const bytes = fs.readFileSync(path.join(uploads, image));
+      fs.rmSync(path.join(uploads, image));
+
+      const restore = async (password) => {
+        await page.waitForSelector(`${row} button[aria-label^="Restore"]:not([disabled])`);
+        await page.click(`${row} button[aria-label^="Restore"]`);
+        await page.waitForSelector('dialog[open] input[type="password"]');
+        await page.type('dialog[open] input[type="password"]', password);
+        await page.keyboard.press('Enter');
+      };
+      await restore('wrong-password');
+      await page.waitForSelector('dialog[open] [role="alert"]');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+      assert.match(await titles(), /Added later/);
+
+      await restore(PASS);
+      await says('was restored');
+      assert.doesNotMatch(await titles(), /Added later/);
+      assert.match(await titles(), /Team Board/);
+      assert.ok(fs.readFileSync(path.join(uploads, image)).equals(bytes));
+      assert.equal(await page.$('main [role="alert"]'), null);
+      await page.waitForSelector('li[data-backup^="matryo-before-restore-"]');
+
+      await page.click(`${row} button[aria-label^="Delete"]`);
+      await page.waitForSelector('dialog[open] button[value="confirm"]');
+      await page.click('dialog[open] button[value="confirm"]');
+      await says('was deleted');
+      assert.equal(await page.$(row), null);
+      assert.ok(!fs.existsSync(path.join(tmpDir, 'backups', name)));
     });
 
     await test('the first admin can reset Matryo and keeps the account', async () => {

@@ -1060,7 +1060,6 @@
   "appearance": "Darstellung",
   "notifications": "Benachrichtigungen",
   "account": "Konto",
-  "data_backup": "Daten & Backup",
   "users": "Personen",
   "username_is_too_short_sentence": "Der Benutzername braucht mindestens 2 Zeichen.",
   "new_password_is_too_short_sentence": "Das neue Passwort braucht mindestens 8 Zeichen.",
@@ -1899,7 +1898,6 @@
   "this_is_an_export_of_your_trello_account": "Das ist ein Export deines Trello-Kontos, der keine Karten enthält. Exportiere ein einzelnes Board oder importiere direkt aus Trello.",
   "reset_matryo": "Matryo zurücksetzen",
   "delete_everything": "Alles löschen",
-  "only_the_first_admin_can_reset_matryo": "Nur das erste Admin-Konto kann Matryo zurücksetzen",
   "reset": "Zurücksetzen",
   "first_admin": "Erstes Admin-Konto",
   "the_first_admin_always_stays_an_admin": "Das erste Admin-Konto bleibt immer ein aktives Admin-Konto",
@@ -1935,7 +1933,10 @@
     {
       "declarations": ["input count", "local plural = count: plural"],
       "selectors": ["plural"],
-      "match": { "plural=one": "{count} anderes Konto", "plural=other": "{count} andere Konten" }
+      "match": {
+        "plural=one": "{count} anderes Konto",
+        "plural=other": "{count} andere Konten"
+      }
     }
   ],
   "count_open_invites": [
@@ -1952,7 +1953,10 @@
     {
       "declarations": ["input count", "local plural = count: plural"],
       "selectors": ["plural"],
-      "match": { "plural=one": "{count} API-Token", "plural=other": "{count} API-Token" }
+      "match": {
+        "plural=one": "{count} API-Token",
+        "plural=other": "{count} API-Token"
+      }
     }
   ],
   "the_api_key_for_trello": "Der API-Schlüssel für Trello",
@@ -1960,11 +1964,81 @@
     {
       "declarations": ["input count", "local plural = count: plural"],
       "selectors": ["plural"],
-      "match": { "plural=one": "{count} Backup", "plural=other": "{count} Backups" }
+      "match": {
+        "plural=one": "{count} Backup",
+        "plural=other": "{count} Backups"
+      }
     }
   ],
   "matryo_was_reset_the_backup_is_in_folder": "Matryo wurde zurückgesetzt. Das Backup liegt im Ordner {folder}.",
   "some_old_data_is_left_on_the_disk": "Nicht alle alten Daten ließen sich vom Datenträger entfernen. Einzelheiten stehen im Log des Servers.",
-  "a_reset_is_already_running": "Matryo wird schon zurückgesetzt. Warte, bis das fertig ist, und lade die Seite dann neu.",
-  "a_reset_link_for_the_first_admin_needs_the_server": "Links zum Zurücksetzen gibt es für das erste Admin-Konto nur direkt auf dem Server"
+  "a_reset_link_for_the_first_admin_needs_the_server": "Links zum Zurücksetzen gibt es für das erste Admin-Konto nur direkt auf dem Server",
+  "import_and_export": "Import & Export",
+  "backups": "Backups",
+  "a_backup_has_the_data_of_all": "Ein Backup enthält die Daten aller Konten auf diesem Server, mit Bildern und angehängten Dateien. Diese Seite wird nur im ersten Admin-Konto angezeigt.",
+  "create_backup_now": "Jetzt ein Backup erstellen",
+  "saving_a_backup": "Ein Backup wird gespeichert. Das kann einige Minuten dauern. Du kannst die Seite so lange verlassen.",
+  "restoring_a_backup": "Das Backup wird wiederhergestellt. Das kann einige Minuten dauern. Was in der Zwischenzeit geändert wird, wird ebenfalls ersetzt.",
+  "the_backup_was_saved": "Das Backup {name} wurde gespeichert.",
+  "the_backup_was_deleted": "Das Backup wurde gelöscht.",
+  "the_backup_was_restored": "Das Backup wurde wiederhergestellt.",
+  "the_backup_was_restored_the_old_data_is_in": "Das Backup wurde wiederhergestellt. Die Daten von vorher liegen im Backup {name}.",
+  "some_files_could_not_be_restored_or_removed": "Nicht alle Dateien ließen sich wiederherstellen oder entfernen. Einzelheiten stehen im Log des Servers.",
+  "the_server_was_restarted_check_the_list": "Der Server wurde zwischendurch neu gestartet. Prüfe in der Liste, ob das Backup da ist.",
+  "new_backups_are_stored_in_folder": "Neue Backups liegen auf dem Server unter {#code}{folder}{/code}. Kopiere sie regelmäßig an einen anderen Ort. Sonst gehen sie mit diesem Server verloren.",
+  "a_backup_is_saved_every_count_hours": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Matryo speichert jede Stunde ein Backup.",
+        "plural=other": "Matryo speichert alle {count} Stunden ein Backup."
+      }
+    }
+  ],
+  "the_newest_count_scheduled_backups_stay": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Nur das neueste geplante bleibt erhalten.",
+        "plural=other": "Die neuesten {count} geplanten bleiben erhalten."
+      }
+    }
+  ],
+  "there_are_no_scheduled_backups": "Geplante Backups sind ausgeschaltet. Du kannst sie in der Konfiguration des Servers mit {#code}BACKUP_INTERVAL_HOURS{/code} einschalten.",
+  "a_folder_with_backups_cannot_be_read": "Nicht alle Ordner mit Backups sind lesbar. Einzelheiten stehen im Log des Servers.",
+  "there_are_no_backups_yet": "Es gibt noch keine Backups.",
+  "scheduled_backup": "Geplant",
+  "manual_backup": "Manuell",
+  "before_a_reset": "Vor dem Zurücksetzen",
+  "before_a_restore": "Vor dem Wiederherstellen",
+  "before_an_import": "Vor einem Import",
+  "before_an_update": "Vor einem Update",
+  "backup_is_not_complete": "Nicht vollständig, weil es abgebrochen wurde.",
+  "backup_has_only_the_database": "Nur die Datenbank, ohne Dateien. Lässt sich nur direkt auf dem Server wiederherstellen.",
+  "backup_is_from_a_newer_version": "Aus einer neueren Version von Matryo. Aktualisiere Matryo, um es wiederherzustellen.",
+  "backup_is_damaged": "Beschädigt. Es enthält keine lesbare Datenbank.",
+  "restore_backup": "Backup wiederherstellen",
+  "restore_backup_from_time": "Backup vom {time} wiederherstellen",
+  "delete_backup": "Backup löschen",
+  "delete_backup_from_time": "Backup vom {time} löschen",
+  "delete_this_backup_question": "Dieses Backup löschen?",
+  "the_backup_from_time_cannot_be_brought_back": "Das Backup vom {time} wird vom Server gelöscht und lässt sich nicht zurückholen.",
+  "restore_this_backup_question": "Dieses Backup wiederherstellen?",
+  "everything_since_the_backup_is_lost": "Die Daten aller Konten sind danach auf dem Stand vom {time}. Alles, was seitdem dazugekommen ist oder geändert wurde, geht verloren.",
+  "old_accounts_and_tokens_work_again": "Konten, Passwörter, API-Token und öffentliche Links von damals gelten wieder, auch wenn sie seitdem gelöscht oder geändert wurden.",
+  "everyone_else_has_to_sign_in_again": "Alle anderen müssen sich neu anmelden. Du bleibst angemeldet und behältst dein aktuelles Passwort.",
+  "the_only_way_back_to_the_current_data": "Nur damit kommst du zu den jetzigen Daten zurück. Falls das nicht klappt, wird nichts geändert.",
+  "a_backup_or_reset_is_already_running": "Es läuft schon ein Backup, eine Wiederherstellung oder ein Zurücksetzen. Warte, bis das fertig ist, und lade die Seite dann neu.",
+  "backup_not_found": "Backup nicht gefunden",
+  "the_backup_failed": "Das Backup ließ sich nicht speichern. Einzelheiten stehen im Log des Servers.",
+  "the_backup_could_not_be_deleted": "Das Backup ließ sich nicht vollständig löschen. Einzelheiten stehen im Log des Servers.",
+  "this_backup_cannot_be_restored": "Dieses Backup lässt sich hier nicht wiederherstellen",
+  "the_backup_is_damaged_so_nothing_was_changed": "Das Backup ist nicht lesbar, deshalb wurde nichts geändert. Einzelheiten stehen im Log des Servers.",
+  "the_restore_failed_so_nothing_was_changed": "Das Backup ließ sich nicht wiederherstellen, deshalb wurde nichts geändert. Einzelheiten stehen im Log des Servers.",
+  "only_the_first_admin_can_do_that": "Das geht nur mit dem ersten Admin-Konto",
+  "backup_is_still_being_saved": "Es wird noch gespeichert oder wurde vor ein paar Minuten abgebrochen.",
+  "this_backup_is_still_being_saved": "Dieses Backup wird vielleicht noch gespeichert. Falls es abgebrochen wurde, kannst du es nach 10 Minuten löschen.",
+  "your_account_is_not_in_this_backup": "Dein Konto ist in diesem Backup nicht enthalten, deshalb wurde nichts geändert. Es lässt sich nur direkt auf dem Server wiederherstellen."
 }
