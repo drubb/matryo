@@ -1,14 +1,16 @@
 import { m } from '#lib/paraglide/messages.js';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { prepareBackup } from '../../../scripts/create-backup.mjs';
+import { isUploadFolder, LAST_RESET_KEY, prepareBackup } from '../../../scripts/create-backup.mjs';
 import type { SessionUser } from './auth.js';
 import { compactDatabase, PRE_IMPORT_BACKUP_RE, withTransaction } from './db.js';
 import { DomainError } from './errors.js';
 import { closeStreams, notifyEveryone } from './events.js';
+import { withoutJobs } from './jobs.js';
 import { localeOf, withLocale } from './locale.js';
-import { getBackupDir, getDatabasePath, withoutScheduledBackups } from './scheduled-backups.js';
+import { getBackupDir, getDatabasePath } from './scheduled-backups.js';
 import { getSiteIconsDir } from './site-icons.js';
 import { getThumbnailsDir } from './thumbnails.js';
 import { getTrelloApiKey, setTrelloApiKey } from './trello.js';
@@ -50,13 +52,21 @@ export function requireFirstAdmin(user: SessionUser): void {
   if (!user.isFirstAdmin) throw new DomainError(403, m.only_the_first_admin_can_reset_matryo());
 }
 
-function listFiles(dir: string): string[] {
+/** A folder can be a link to another disk. Its files are listed then, but not the link. */
+function listFilesIn(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((item) => !item.isDirectory())
-    .map((item) => path.join(item.parentPath, item.name));
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((item) => {
+    const file = path.join(dir, item.name);
+    return isUploadFolder(item) ? listFilesIn(file) : [file];
+  });
 }
+
+const listFiles = () =>
+  [getUploadsDir(), getSiteIconsDir(), getThumbnailsDir()].flatMap(listFilesIn);
+
+/** The part of a name that stays the same in the trash and for thumbnails. */
+const fileIdOf = (file: string) =>
+  /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i.exec(path.basename(file))?.[0];
 
 /**
  * Lists only what Matryo has named itself, since the folders can hold other files as well. Folders
@@ -174,6 +184,12 @@ function clearDatabase(db: DatabaseSync, adminId: number, options: ResetOptions)
       setTrelloApiKey(db, null);
     }
 
+    // Tells a backup in another process that it is missing files
+    db.prepare(
+      `INSERT INTO app_meta (key, value) VALUES (?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    ).run(LAST_RESET_KEY, crypto.randomUUID());
+
     const users = db.prepare('SELECT id, root_board_id FROM users').all() as Array<{
       id: number;
       root_board_id: string;
@@ -225,7 +241,8 @@ export async function resetInstance(
   if (isResetting) throw new DomainError(409, m.a_reset_is_already_running());
   isResetting = true;
   try {
-    return await withoutScheduledBackups(() => runReset(db, admin, options));
+    // Cleanups and conversions could move old files or write them again
+    return await withoutJobs(() => runReset(db, admin, options));
   } finally {
     isResetting = false;
   }
@@ -242,7 +259,7 @@ async function runReset(
   // No `await` from here until the database is empty, or changes in between would be lost
   const backup = finishBackup?.() ?? null;
   // Files added from now on are never among these
-  const files = [getUploadsDir(), getSiteIconsDir(), getThumbnailsDir()].flatMap(listFiles);
+  const files = listFiles();
   clearDatabase(db, admin.id, options);
 
   // Open pages connect again and find out that they have missed something
@@ -258,6 +275,12 @@ async function runReset(
   }
   for (const file of files) {
     if (!(await remove(file))) isComplete = false;
+  }
+  // Requests that were still running can have stored a thumbnail of an old image since
+  const oldIds = new Set(files.map(fileIdOf));
+  oldIds.delete(undefined);
+  for (const file of listFiles()) {
+    if (oldIds.has(fileIdOf(file)) && !(await remove(file))) isComplete = false;
   }
   if (options.deleteBackups && !(await deleteAllBackups(db))) isComplete = false;
   return { isComplete, backup };

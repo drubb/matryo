@@ -111,21 +111,6 @@ export async function runDueBackup(
   return target;
 }
 
-let running: Promise<unknown> = Promise.resolve();
-let isPaused = false;
-
-/** Waits for a scheduled backup that is running, and starts no other one until the task is done. */
-export async function withoutScheduledBackups<T>(task: () => Promise<T>): Promise<T> {
-  isPaused = true;
-  try {
-    // The backup reports its errors itself
-    await running.catch(() => {});
-    return await task();
-  } finally {
-    isPaused = false;
-  }
-}
-
 /** Checks whether a backup is due. After a failure, it waits an hour before trying again. */
 export function createBackupTask(
   schedule: BackupSchedule,
@@ -134,10 +119,9 @@ export function createBackupTask(
   let notBefore = -Infinity;
   return async () => {
     const now = clock();
-    if (isPaused || now < notBefore) return;
+    if (now < notBefore) return;
     try {
-      running = runDueBackup(schedule, now);
-      await running;
+      await runDueBackup(schedule, now);
     } catch (err) {
       notBefore = now + HOUR_MS;
       console.error('[matryo] Scheduled backup failed, trying again in an hour:', err);

@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { sniffImageExtension } from './image-type.js';
 import { convertImage } from './images.js';
-import { startJob } from './jobs.js';
+import { shouldJobsStop, startJob } from './jobs.js';
 import { registerUpload } from './upload-access.js';
 import { getUploadsDir, saveUpload, UPLOAD_FILENAME_RE } from './uploads.js';
 
@@ -90,6 +90,7 @@ export async function convertStoredImages(
   const result = { converted: 0, unreadable: 0 };
   let saved = 0;
   for (const { filename, is_preview } of waiting) {
+    if (shouldJobsStop()) break;
     if (!UPLOAD_FILENAME_RE.test(filename)) continue;
     const file = path.join(dir, filename);
     // Files in the trash get their turn when they come back
