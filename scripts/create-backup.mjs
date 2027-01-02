@@ -14,14 +14,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
-// Used by scripts/backup.mjs and by the server, for scheduled backups and before a reset.
+// Used by scripts/backup.mjs and by the server.
 
 /** Copies everything in a single step, so changes by the server cannot make it start over. */
 const ALL_PAGES = 0x7fffffff;
 
 /** @typedef {{ dbPath: string, outRoot: string, prefix: string, now?: Date }} BackupOptions */
 
-/** Key in `app_meta` with a new value after each reset of the server. */
+/** Key in `app_meta` with a new value after each reset and each restored backup. */
 export const LAST_RESET_KEY = 'last_reset';
 
 /** Folders that Matryo creates in `uploads/`. They can be links, for example to a larger disk. */
@@ -100,15 +100,16 @@ async function copyFolder(from, to, flush = false) {
  *
  * @param {string} from
  * @param {string} to
+ * @param {Set<string>} skip Files in `from` that do not belong into the copy.
  */
-function copyChangesSync(from, to) {
+function copyChangesSync(from, to, skip) {
   mkdirSync(to, { recursive: true });
   for (const item of readdirSync(from, { withFileTypes: true })) {
     const source = path.join(from, item.name);
     const target = path.join(to, item.name);
     if (isUploadFolder(item)) {
-      copyChangesSync(source, target);
-    } else if (item.isFile()) {
+      copyChangesSync(source, target, skip);
+    } else if (item.isFile() && !skip.has(source)) {
       const current = statSync(source, { throwIfNoEntry: false });
       const copy = statSync(target, { throwIfNoEntry: false });
       if (!current) continue;
@@ -168,7 +169,9 @@ export async function createBackup(options) {
       if (!(await isMissing(uploads))) await copyFolder(uploads, path.join(partial, 'uploads'));
       // Files of this copy of the database may have been deleted before it was their turn
       if (readLastReset(db) !== lastReset) {
-        throw new Error('Matryo was reset while this backup was being saved, so it was discarded');
+        throw new Error(
+          'Matryo was reset or restored while this backup was being saved, so it was discarded',
+        );
       }
     } finally {
       db.close();
@@ -182,24 +185,26 @@ export async function createBackup(options) {
 }
 
 /**
- * Prepares a backup for deleting everything right after it. This copies the files, which can take
+ * Prepares a backup for replacing everything right after it. This copies the files, which can take
  * long. `finish` then adds the database and the files that have changed since. It does not pause, so
  * nothing can change between the backup and what the caller does next in the same step.
  *
  * @param {BackupOptions} options
- * @returns {Promise<{ finish: () => string }>} `finish` returns the path of the backup.
+ * @returns {Promise<{ finish: (skip?: Set<string>) => string, discard: () => Promise<void> }>}
+ *   `finish` returns the path of the backup. It leaves out the files in `skip`.
  */
 export async function prepareBackup(options) {
   const { uploads, target, partial } = await createFolder(options);
   const copies = path.join(partial, 'uploads');
+  const discard = () => fs.rm(partial, { recursive: true, force: true }).catch(() => {});
   try {
     if (!(await isMissing(uploads))) await copyFolder(uploads, copies, true);
   } catch (err) {
-    await fs.rm(partial, { recursive: true, force: true }).catch(() => {});
+    await discard();
     throw err;
   }
 
-  const finish = () => {
+  const finish = (skip = new Set()) => {
     try {
       const copy = path.join(partial, 'matryo.db');
       const db = new DatabaseSync(options.dbPath, { readOnly: true });
@@ -211,7 +216,7 @@ export async function prepareBackup(options) {
       // The originals are about to be deleted, so a power failure must not damage the copies.
       // SQLite does not wait for the disk here.
       flushFileSync(copy);
-      if (existsSync(uploads)) copyChangesSync(uploads, copies);
+      if (existsSync(uploads)) copyChangesSync(uploads, copies, skip);
       flushFolderSync(partial);
       renameSync(partial, target);
       flushFolderSync(options.outRoot);
@@ -225,5 +230,5 @@ export async function prepareBackup(options) {
     }
     return target;
   };
-  return { finish };
+  return { finish, discard };
 }

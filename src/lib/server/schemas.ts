@@ -123,6 +123,11 @@ export const resetInstanceSchema = z.object({
   deleteBackups: z.boolean().default(false),
 });
 
+export const restoreBackupSchema = resetInstanceSchema.pick({
+  currentPassword: true,
+  saveBackup: true,
+});
+
 export const createApiTokenSchema = z.object({
   name: z
     .string()

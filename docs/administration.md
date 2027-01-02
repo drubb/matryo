@@ -21,6 +21,8 @@ pnpm reset-password <username>   # without Docker
 
 A backup is a folder with a consistent copy of the database and `uploads/`, which holds images and attached files. It contains the data of all accounts, so keep it as safe as the server itself. Site icons (`site-icons/`) and small versions of images (`thumbnails/`) are not included, because Matryo downloads or creates them again when they are needed.
 
+**Settings → Backups** lists the backups on this server with their date, kind, and size. There, you can create one, [restore](#restore) one, or delete it. Only the first admin sees this page, since backups contain the boards of everyone. For the same reason, it has no download: copy backups on the server itself.
+
 ### Scheduled backups
 
 Set `BACKUP_INTERVAL_HOURS`, and Matryo creates backups on its own while it is running:
@@ -48,6 +50,10 @@ The container runs as the user with UID 1000, who needs write access to that fol
 
 ### Manual backups
 
+**Settings → Backups → Create backup now** saves a backup as `matryo-backup-…` in the same folder as the scheduled ones. You can leave the page in the meantime. Matryo never deletes these backups on its own.
+
+On the server, a script does the same, for example for your own schedule:
+
 ```bash
 docker exec matryo node scripts/backup.mjs /app/data/backups
 pnpm backup [target-dir]         # without Docker, default: ./backups
@@ -65,11 +71,23 @@ docker cp matryo:/app/data/backups ./matryo-backups
 
 Even without scheduled backups, Matryo saves copies of the database: before a schema migration (`matryo.db.bak-v…` next to the database) and before an import (`backups/pre-import-….db`, the newest five are kept).
 
-Users can export their own boards as a ZIP file under **Settings → Data & backup**. See [Export and import](apps-and-import.md#export-and-import) for what that covers.
+Users can export their own boards as a ZIP file under **Settings → Import & export**. See [Export and import](apps-and-import.md#export-and-import) for what that covers.
 
 ### Restore
 
-Restoring replaces the current data. Everything that was added or changed since the backup is lost.
+Restoring replaces the current data of all accounts. Everything that was added or changed since the backup is lost.
+
+Under **Settings → Backups**, the first admin can restore a backup while Matryo is running. This needs their password.
+
+- Unless you turn it off, Matryo first saves the current data as `matryo-before-restore-…`. Restore that one to undo it all. It stays until you delete it.
+- Matryo copies and checks the backup before it changes anything. If a step fails until then, everything stays as it was. Backups of earlier versions are updated on the way. Ones from a newer version are refused.
+- People can go on working until the data is replaced, which can take several minutes with many files. Their changes are lost as well, but the backup of the current data contains them.
+- Everyone has to sign in again and turn on push messages again. Only you stay signed in, and you keep your current password.
+- Accounts, passwords, API tokens, and public links are as they were when the backup was made. Check them if you have deleted an account, changed a password, or revoked a token since then. Open invites and links to reset a password stop working.
+
+The page restores only complete backups with files from `BACKUP_DIR` and from `backups/` next to the database. To use one from another place, copy its folder there without changing its name. [Copies of only the database](#copies-before-risky-changes) are in the list too, but you can only restore them by hand.
+
+If Matryo does not start anymore, or on a new server, restore a backup by hand:
 
 ```bash
 docker stop matryo
@@ -93,7 +111,7 @@ Without Docker, stop Matryo, delete `matryo.db-wal` and `matryo.db-shm`, copy `m
 
 A reset always deletes the boards of all accounts with everything in them: cards, comments, images, attached files, labels, templates, public links, and the trash. Everyone then starts with an empty Home. The account of the first admin always stays, with its password and settings.
 
-Unless you turn it off, Matryo saves a [backup](#backups) first, as `matryo-before-reset-…` in `BACKUP_DIR` or in `backups/` next to the database. If that fails, nothing is deleted. People can go on working until the backup is complete, and it contains their changes as well. The backup contains the data of all accounts, and Matryo never deletes it on its own, so remove it once nobody needs it anymore. To get everything back, [restore it](#restore).
+Unless you turn it off, Matryo saves a [backup](#backups) first, as `matryo-before-reset-…` in the same folder as the other backups. If that fails, nothing is deleted. People can go on working until the backup is complete, and it contains their changes as well. The backup contains the data of all accounts, and Matryo never deletes it on its own, so delete it under **Settings → Backups** once nobody needs it anymore. To get everything back, [restore it](#restore).
 
 With many files, or while a scheduled backup is running, a reset can take several minutes. Do not run `scripts/backup.mjs` at the same time: a backup that is not complete when the data is deleted fails with an error. If a proxy ends the request in the meantime, the page shows an error, but the reset goes on. Until it is done, Matryo refuses to start another one.
 
@@ -101,7 +119,7 @@ You decide whether to delete these as well:
 
 - **All other accounts**, including open invites. Otherwise, all accounts stay.
 - **API tokens and the API key for Trello**. The tokens of all accounts are deleted, which ends calendar feeds and the access of browser extensions and scripts. For [imports from Trello](#direct-import-from-trello), an admin has to add a key again.
-- **All backups on this server**, in which case no new one is saved: scheduled and manual ones and those from earlier resets in `backups/` next to the database and in `BACKUP_DIR`, and the copies from before imports and migrations. Backups in other places stay in any case.
+- **All backups on this server**, in which case no new one is saved: scheduled and manual ones and those from before a reset or a restore in `backups/` next to the database and in `BACKUP_DIR`, and the copies from before imports and migrations. Backups in other places stay in any case.
 
 Scheduled backups go on after a reset, so new ones gradually replace the old ones, as set with `BACKUP_KEEP`. Copy a backup to another place if you want to keep it.
 
@@ -109,7 +127,7 @@ Scheduled backups go on after a reset, so new ones gradually replace the old one
 
 People can [import boards directly from Trello](apps-and-import.md#from-trello-or-your-browser), including attached files, once an admin has added an API key. One key is enough for everyone on the server. Without one, only the import of JSON files is offered.
 
-1. Open **Settings → Data & backup → API key for Trello** and follow the link to Trello.
+1. Open **Settings → Import & export → API key for Trello** and follow the link to Trello.
 2. Create a Power-Up. It only registers your server at Trello, so you do not have to program or publish anything. People see its name when they allow access.
 3. Open its tab **Trello Auth**, generate an API key, and save it in Matryo. Do not use the secret next to it, which Matryo does not need.
 

@@ -52,7 +52,7 @@ docker run -d \
 - Files of any type on cards and links
 - Export and import as a ZIP file, including images and files
 - Import of Trello boards and browser bookmarks
-- Scheduled backups
+- Backups on a schedule or on demand, which can be restored in the app
 - API tokens for scripts and the browser extension, each with its own scope and expiry date
 - A built-in MCP server, so AI assistants can read your boards and, if you allow it, add to them
 - A [Chrome extension](extension/README.md) that saves the current tab as a link

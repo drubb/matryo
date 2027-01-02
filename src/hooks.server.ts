@@ -18,6 +18,7 @@ import { formatLocaleOfRequest, localeOfRequest, withLocale } from '#lib/server/
 import { scheduleImageConversion } from '#lib/server/image-uploads.js';
 import { schedulePreviewImageBackfill } from '#lib/server/preview-images.js';
 import { scheduleReminders } from '#lib/server/reminders.js';
+import { removeRestoreLeftovers } from '#lib/server/restore.js';
 import { scheduleBackups } from '#lib/server/scheduled-backups.js';
 import { scheduleSiteIconCleanup } from '#lib/server/site-icons.js';
 import { scheduleThumbnailCleanup } from '#lib/server/thumbnails.js';
@@ -82,6 +83,7 @@ function extractBearerToken(header: string | null): string | undefined {
 
 /** Runs when the server starts, so backups and reminders do not wait for the first request. */
 export const init: ServerInit = () => {
+  void removeRestoreLeftovers();
   scheduleBackups();
   scheduleReminders();
 };

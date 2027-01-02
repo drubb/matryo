@@ -3,7 +3,16 @@
   import type { Snippet } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { Bell, Database, KeyRound, Palette, RotateCcw, UserRound, Users } from '@lucide/svelte';
+  import {
+    ArrowLeftRight,
+    Bell,
+    DatabaseBackup,
+    KeyRound,
+    Palette,
+    RotateCcw,
+    UserRound,
+    Users,
+  } from '@lucide/svelte';
   import GitHubIcon from '#lib/components/GitHubIcon.svelte';
   import type { LayoutData } from './$types';
 
@@ -18,8 +27,14 @@
     { path: '/settings/notifications', label: m.notifications(), icon: Bell },
     { path: '/settings/account', label: m.account(), icon: UserRound },
     { path: '/settings/tokens', label: m.api_tokens(), icon: KeyRound },
-    { path: '/settings/backup', label: m.data_backup(), icon: Database },
+    { path: '/settings/import-export', label: m.import_and_export(), icon: ArrowLeftRight },
     { path: '/settings/users', label: m.users(), icon: Users, for: 'admins' },
+    {
+      path: '/settings/backups',
+      label: m.backups(),
+      icon: DatabaseBackup,
+      for: 'first-admin',
+    },
     { path: '/settings/reset', label: m.reset(), icon: RotateCcw, for: 'first-admin' },
   ];
 

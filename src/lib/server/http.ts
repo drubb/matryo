@@ -91,6 +91,13 @@ export function requireAdmin(locals: App.Locals): SessionUser {
   return user;
 }
 
+/** For what concerns the data of all accounts, such as backups. */
+export function requireFirstAdmin(locals: App.Locals): SessionUser {
+  const user = requireAdmin(locals);
+  if (!user.isFirstAdmin) throw new DomainError(403, m.only_the_first_admin_can_do_that());
+  return user;
+}
+
 export function handleError(err: unknown): Response {
   if (err instanceof DomainError) {
     return json({ error: err.message }, { status: err.status });

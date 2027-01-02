@@ -1,3 +1,6 @@
+import { m } from '#lib/paraglide/messages.js';
+import { DomainError } from './errors.js';
+
 const started = new Set<string>();
 const running = new Set<Promise<void>>();
 /** What should have started during a pause. */
@@ -46,8 +49,30 @@ export function shouldJobsStop(): boolean {
   return isPaused;
 }
 
-/** Waits for jobs that are running, and starts others only after the task. */
+/** Runs something once, which `withoutJobs` waits for as it does for jobs. */
+export async function runAsJob<T>(task: () => Promise<T>): Promise<T> {
+  if (isPaused) throw new DomainError(409, m.a_backup_or_reset_is_already_running());
+  const run = task();
+  const done = run.then(
+    () => {},
+    () => {},
+  );
+  running.add(done);
+  try {
+    return await run;
+  } finally {
+    running.delete(done);
+  }
+}
+
+/**
+ * Waits for jobs that are running, and starts others only after the task. There can be only one such
+ * task at a time.
+ */
 export async function withoutJobs<T>(task: () => Promise<T>): Promise<T> {
+  // A proxy can end the request of a long task. Trying again must not start a second one, which
+  // would delete what people have added after the first one.
+  if (isPaused) throw new DomainError(409, m.a_backup_or_reset_is_already_running());
   isPaused = true;
   try {
     await Promise.all(running);

@@ -59,7 +59,7 @@ Assistants that only support signing in with OAuth cannot connect. Before you co
 
 ## Export and import
 
-Under **Settings → Data & backup**, you can save your boards as a ZIP file, including images and [attached files](user-guide.md#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
+Under **Settings → Import & export**, you can save your boards as a ZIP file, including images and [attached files](user-guide.md#files), and import such a file. JSON files from version 2.7.0 and older can be imported as well.
 
 - The ZIP file contains the data in `matryo.json`, and images and files in folders, so you can also open them without Matryo.
 - An export covers only your own boards, including comments with the names of their authors, but without earlier versions of entries and without votes of other people and visitors.
@@ -69,7 +69,7 @@ Under **Settings → Data & backup**, you can save your boards as a ZIP file, in
 
 ### From Trello or your browser
 
-**Settings → Data & backup → From other apps** adds content from other apps as a new board or collection in the first column of Home, or at its end if Home is a collection. Nothing else changes, and deleting the new board takes it all back.
+**Settings → Import & export → From other apps** adds content from other apps as a new board or collection in the first column of Home, or at its end if Home is a collection. Nothing else changes, and deleting the new board takes it all back.
 
 There are two ways to import a Trello board:
 

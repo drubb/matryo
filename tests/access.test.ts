@@ -249,6 +249,11 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'PUT /api/admin/trello-key': { scope: 'admin', body: { key: null } },
   // Without a password, since the other tests need their data. See tests/reset.test.ts
   'POST /api/admin/reset': { scope: 'admin', body: {} },
+  // Only for the first admin. See tests/backups.test.ts
+  'GET /api/admin/backups': { scope: 'admin' },
+  'POST /api/admin/backups': { scope: 'admin' },
+  'DELETE /api/admin/backups/[name]': { scope: 'admin' },
+  'POST /api/admin/backups/[name]/restore': { scope: 'admin', body: {} },
 };
 
 const PNG = Buffer.from(
@@ -425,6 +430,7 @@ function itemUrl(route: string, f: Fixture): string {
     [/^\/api\/push\/devices\//, f.device],
     [/^\/api\/admin\/users\//, String(users.bob.id)],
     [/^\/api\/admin\/invites\//, 'none'],
+    [/^\/api\/admin\/backups\//, 'none'],
   ];
   const id = kinds.find(([regex]) => regex.test(route))?.[1] ?? '';
   return route
