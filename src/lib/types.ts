@@ -58,6 +58,8 @@ export interface BoardMembers {
 export interface UserAccount extends CurrentUser {
   id: number;
   disabled: boolean;
+  /** Always stays an active admin, and can reset the instance. */
+  isFirstAdmin: boolean;
   /** Number of this user's boards that other people can open. */
   sharedBoards: number;
   sharedTemplates: number;

@@ -228,7 +228,8 @@ describe('public links', () => {
 
   it('stop working on their last day, and while the account is disabled', () => {
     const token = publish(open);
-    addUser(db, 'second-admin', 'admin');
+    // The first admin cannot be disabled
+    db.exec('UPDATE users SET is_first_admin = 0');
     updateUser(db, me.id, { disabled: true });
     expect(() => titles(token)).toThrow('no longer works');
     updateUser(db, me.id, { disabled: false });
@@ -314,7 +315,8 @@ describe('public links', () => {
     const file = path.join(dir, 'matryo.db');
     try {
       const old = openTestDb(file);
-      old.db.exec('DROP TABLE public_links; DROP TABLE visitor_votes; PRAGMA user_version = 17;');
+      old.db.exec(`DROP TABLE public_links; DROP TABLE visitor_votes;
+        ALTER TABLE users DROP COLUMN is_first_admin; PRAGMA user_version = 17;`);
       old.db.close();
       const migrated = openDatabase(file);
       expect(migrated.prepare('SELECT COUNT(*) AS n FROM public_links').get()).toEqual({ n: 0 });

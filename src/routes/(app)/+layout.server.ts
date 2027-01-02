@@ -29,6 +29,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
       username: user.username,
       displayName: user.displayName,
       role: user.role,
+      isFirstAdmin: user.isFirstAdmin,
     },
     boardTree: getBoardTree(db, user),
     favorites: listFavorites(db, user),

@@ -218,6 +218,7 @@ describe('rules for votes', () => {
       ALTER TABLE entries DROP COLUMN vote_limit;
       ALTER TABLE entries DROP COLUMN votes_stack;
       DROP TABLE public_links; DROP TABLE visitor_votes;
+      ALTER TABLE users DROP COLUMN is_first_admin;
       PRAGMA user_version = 15;`);
     migrateAndSeed(db);
     const isOn = (id: string) => getBoardDetail(db, me, id).voting.enabled;

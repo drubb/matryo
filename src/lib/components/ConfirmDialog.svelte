@@ -6,6 +6,7 @@
     open = false,
     title,
     message,
+    details = [],
     confirmLabel = m.confirm(),
     cancelLabel = m.cancel(),
     destructive = false,
@@ -15,6 +16,8 @@
     open: boolean;
     title: string;
     message: string;
+    /** What the question is about, as a list below it. */
+    details?: string[];
     confirmLabel?: string;
     cancelLabel?: string;
     destructive?: boolean;
@@ -66,6 +69,13 @@
   <form method="dialog" class="p-6">
     <h1 id={titleId} class="text-lg font-semibold text-[var(--text-primary)]">{title}</h1>
     <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{message}</p>
+    {#if details.length > 0}
+      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--text-primary)]">
+        {#each details as detail (detail)}
+          <li>{detail}</li>
+        {/each}
+      </ul>
+    {/if}
     <div class="mt-6 flex items-center justify-end gap-2.5">
       <button
         type="submit"

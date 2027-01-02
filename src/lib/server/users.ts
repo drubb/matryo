@@ -18,6 +18,7 @@ interface UserRow {
   role: UserRole;
   disabled_at: string | null;
   root_board_id: string;
+  is_first_admin: number;
   created_at: string;
 }
 
@@ -28,6 +29,7 @@ function mapUser(db: DatabaseSync, row: UserRow): UserAccount {
     displayName: row.display_name,
     role: row.role,
     disabled: row.disabled_at !== null,
+    isFirstAdmin: Boolean(row.is_first_admin),
     sharedBoards: countSharedBoards(db, { id: row.id, rootBoardId: row.root_board_id }),
     sharedTemplates: countSharedTemplates(db, row.id),
     createdAt: row.created_at,
@@ -47,15 +49,9 @@ export function listUsers(db: DatabaseSync): UserAccount[] {
   return rows.map((row) => mapUser(db, row));
 }
 
-/** Without an active admin, nobody could invite people or create reset links. */
-function assertOtherAdmin(db: DatabaseSync, user: UserRow): void {
-  if (user.role !== 'admin' || user.disabled_at) return;
-  const other = db
-    .prepare(
-      `SELECT 1 AS hit FROM users WHERE role = 'admin' AND disabled_at IS NULL AND id != ? LIMIT 1`,
-    )
-    .get(user.id);
-  if (!other) throw new DomainError(400, m.at_least_one_active_admin_is_required());
+/** Without an active admin, nobody could invite people or create reset links. So one always stays. */
+function assertNotFirstAdmin(user: UserRow): void {
+  if (user.is_first_admin) throw new DomainError(400, m.the_first_admin_always_stays_an_admin());
 }
 
 export function updateUser(
@@ -65,7 +61,7 @@ export function updateUser(
 ): UserAccount {
   return withTransaction(db, () => {
     const user = getUserRow(db, id);
-    if (input.disabled || (input.role && input.role !== 'admin')) assertOtherAdmin(db, user);
+    if (input.disabled || (input.role && input.role !== 'admin')) assertNotFirstAdmin(user);
     if (input.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(input.role, id);
     if (input.disabled !== undefined) {
       db.prepare(
@@ -85,7 +81,7 @@ export function updateUser(
 export function deleteUser(db: DatabaseSync, id: number): void {
   withTransaction(db, () => {
     const user = getUserRow(db, id);
-    assertOtherAdmin(db, user);
+    assertNotFirstAdmin(user);
     notifyOwnBoards(db, { id, rootBoardId: user.root_board_id });
     if (countSharedTemplates(db, id) > 0) notifyEveryone(db);
     db.prepare('DELETE FROM users WHERE id = ?').run(id);

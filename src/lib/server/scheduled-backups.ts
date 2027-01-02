@@ -20,6 +20,11 @@ export interface BackupSchedule {
   keep: number;
 }
 
+export function getBackupDir(env: NodeJS.ProcessEnv = process.env): string {
+  const dbPath = path.resolve(env.DATABASE_PATH?.trim() || './data/matryo.db');
+  return path.resolve(env.BACKUP_DIR?.trim() || path.join(path.dirname(dbPath), 'backups'));
+}
+
 /** Reads the settings, or returns null if there are no scheduled backups. Throws if one is wrong. */
 export function readBackupSchedule(env: NodeJS.ProcessEnv = process.env): BackupSchedule | null {
   const wholeNumber = (name: string, fallback: number, min: number) => {
@@ -34,10 +39,9 @@ export function readBackupSchedule(env: NodeJS.ProcessEnv = process.env): Backup
 
   const hours = wholeNumber('BACKUP_INTERVAL_HOURS', 0, 0);
   if (hours === 0) return null;
-  const dbPath = path.resolve(env.DATABASE_PATH?.trim() || './data/matryo.db');
   return {
-    dbPath,
-    dir: path.resolve(env.BACKUP_DIR?.trim() || path.join(path.dirname(dbPath), 'backups')),
+    dbPath: path.resolve(env.DATABASE_PATH?.trim() || './data/matryo.db'),
+    dir: getBackupDir(env),
     intervalMs: hours * HOUR_MS,
     keep: wholeNumber('BACKUP_KEEP', DEFAULT_KEEP, 1),
   };

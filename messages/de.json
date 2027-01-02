@@ -974,7 +974,6 @@
   "title_already_exists_in_the_workspace": "\"{title}\" gibt es schon",
   "add_a_column_to_home_before_restoring": "Füge Home eine Spalte hinzu, bevor du das wiederherstellst",
   "only_the_owner_of_the_board_can": "Das kann jetzt nur noch wiederherstellen, wer das Board besitzt",
-  "at_least_one_active_admin_is_required": "Mindestens ein aktiver Admin ist nötig",
   "only_the_owner_can_delete_earlier_versions": "Nur wer das Board besitzt, kann frühere Versionen löschen",
   "only_cards_and_links_can_have_votes": "Nur Karten und Links können Stimmen haben",
   "voting_is_turned_off_on_this_board": "Auf diesem Board ist die Abstimmung ausgeschaltet",
@@ -1897,5 +1896,74 @@
   "the_api_key_was_saved": "Der API-Schlüssel wurde gespeichert.",
   "the_api_key_was_removed": "Der API-Schlüssel wurde entfernt.",
   "use_another_token": "Anderes Token verwenden",
-  "this_is_an_export_of_your_trello_account": "Das ist ein Export deines Trello-Kontos, der keine Karten enthält. Exportiere ein einzelnes Board oder importiere direkt aus Trello."
+  "this_is_an_export_of_your_trello_account": "Das ist ein Export deines Trello-Kontos, der keine Karten enthält. Exportiere ein einzelnes Board oder importiere direkt aus Trello.",
+  "reset_matryo": "Matryo zurücksetzen",
+  "delete_everything": "Alles löschen",
+  "only_the_first_admin_can_reset_matryo": "Nur das erste Admin-Konto kann Matryo zurücksetzen",
+  "reset": "Zurücksetzen",
+  "first_admin": "Erstes Admin-Konto",
+  "the_first_admin_always_stays_an_admin": "Das erste Admin-Konto bleibt immer ein aktives Admin-Konto",
+  "empty_this_server_and_start_again": "Leere diesen Server und fang mit einem leeren Home neu an. Dein Konto bleibt erhalten, mit Passwort und Einstellungen. Diese Seite wird nur im ersten Admin-Konto angezeigt.",
+  "danger_all_data_will_be_deleted": "Gefahr: Alle Daten werden gelöscht",
+  "a_reset_deletes_the_boards_of_all_accounts": "Das Zurücksetzen löscht Boards, Karten, Bilder, Dateien, Labels, Vorlagen und Papierkorb {#strong}aller Konten{/strong} auf diesem Server. Nur ein Backup kann sie zurückbringen, und nur für alle zusammen. Wer seine Boards später noch braucht, muss sie vorher exportieren.",
+  "also_delete": "Außerdem löschen",
+  "all_other_accounts": "Alle anderen Konten",
+  "other_people_keep_their_account_otherwise": "Auch offene Einladungen. Sonst bleiben alle Konten erhalten und bekommen ein leeres Home.",
+  "api_tokens_and_the_key_for_trello": "API-Token und den API-Schlüssel für Trello",
+  "calendar_feeds_and_imports_stop_working": "Kalender-Feeds, Browser-Erweiterung, Skripte und der Import aus Trello funktionieren dann erst wieder, wenn du sie neu einrichtest.",
+  "all_backups_on_this_server": "Alle Backups auf diesem Server",
+  "backups_contain_the_old_data": "Sonst bleiben sie erhalten und enthalten weiter die alten Daten.",
+  "delete_all_data_question": "Alle Daten löschen?",
+  "matryo_was_reset": "Matryo wurde zurückgesetzt.",
+  "save_a_backup_first": "Vorher ein Backup speichern",
+  "the_backup_stays_on_this_server": "Es bleibt mit den Daten aller Konten auf diesem Server. Falls das nicht klappt, wird nichts gelöscht.",
+  "not_possible_if_all_backups_are_deleted": "Nicht möglich, wenn alle Backups gelöscht werden.",
+  "the_backup_failed_so_nothing_was_deleted": "Das Backup ließ sich nicht speichern, deshalb wurde nichts gelöscht. Einzelheiten stehen im Log des Servers.",
+  "this_will_be_deleted_from_host_after_a_backup": "Nach einem Backup wird das von {host} gelöscht:",
+  "this_will_be_deleted_from_host_without_a_backup": "Das wird ohne neues Backup von {host} gelöscht und lässt sich nicht rückgängig machen:",
+  "count_entries_of_all_accounts": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} Eintrag auf den Boards aller Konten",
+        "plural=other": "{count} Einträge auf den Boards aller Konten"
+      }
+    }
+  ],
+  "count_other_accounts": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": { "plural=one": "{count} anderes Konto", "plural=other": "{count} andere Konten" }
+    }
+  ],
+  "count_open_invites": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} offene Einladung",
+        "plural=other": "{count} offene Einladungen"
+      }
+    }
+  ],
+  "count_api_tokens": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": { "plural=one": "{count} API-Token", "plural=other": "{count} API-Token" }
+    }
+  ],
+  "the_api_key_for_trello": "Der API-Schlüssel für Trello",
+  "count_backups": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": { "plural=one": "{count} Backup", "plural=other": "{count} Backups" }
+    }
+  ],
+  "matryo_was_reset_the_backup_is_in_folder": "Matryo wurde zurückgesetzt. Das Backup liegt im Ordner {folder}.",
+  "some_old_data_is_left_on_the_disk": "Nicht alle alten Daten ließen sich vom Datenträger entfernen. Einzelheiten stehen im Log des Servers.",
+  "a_reset_link_for_the_first_admin_needs_the_server": "Links zum Zurücksetzen gibt es für das erste Admin-Konto nur direkt auf dem Server"
 }

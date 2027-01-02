@@ -8,7 +8,7 @@ Fixes are published in a new release, so check first whether the problem still o
 
 ## Limits of privacy
 
-The app shows boards only to their owner, the people they are shared with, and everyone who has a [public link](#public-links) to them. Admins are no exception. However, an admin can create a reset link and use it to get into an account, and whoever runs the server can read the database, uploads, and backups.
+The app shows boards only to their owner, the people they are shared with, and everyone who has a [public link](#public-links) to them. Admins are no exception. However, an admin can create a reset link and use it to get into any account but that of the first admin, and whoever runs the server can read the database, uploads, and backups.
 
 ## Accounts and sessions
 
@@ -16,7 +16,8 @@ The app shows boards only to their owner, the people they are shared with, and e
 - Session tokens, API tokens, and invite and reset links are stored only as SHA-256 hashes.
 - Creating the first account requires a one-time setup code, unless `MATRYO_USERNAME` and `MATRYO_PASSWORD` are set.
 - Changing the password ends all other sessions and, by default, revokes all API tokens. A password reset signs the account out everywhere and always revokes them.
-- Sign-in, setup, and password changes are limited to 10 failed attempts in 15 minutes. Sign-ins are counted per IP address and username, with an additional limit of 50 per IP address. The counters are kept in memory.
+- Nobody can take the admin role from the first admin, or disable or delete that account. Only the first admin can [reset the server](administration.md#starting-from-scratch), with their password and not with an API token. Other admins cannot create a password reset link for this account either, since it would let them in.
+- Sign-in, setup, password changes, and resets are limited to 10 failed attempts in 15 minutes. Sign-ins are counted per IP address and username, with an additional limit of 50 per IP address. The counters are kept in memory.
 
 ## API tokens
 

@@ -744,7 +744,6 @@
   "title_already_exists_in_the_workspace": "\"{title}\" already exists in the workspace",
   "add_a_column_to_home_before_restoring": "Add a column to Home before restoring this item",
   "only_the_owner_of_the_board_can": "Only the owner of the board can restore this item now",
-  "at_least_one_active_admin_is_required": "At least one active admin is required",
   "only_the_owner_can_delete_earlier_versions": "Only the owner can delete earlier versions",
   "only_cards_and_links_can_have_votes": "Only cards and links can have votes",
   "voting_is_turned_off_on_this_board": "Voting is turned off on this board",
@@ -1563,5 +1562,71 @@
   "the_api_key_was_saved": "The API key was saved.",
   "the_api_key_was_removed": "The API key was removed.",
   "use_another_token": "Use another token",
-  "this_is_an_export_of_your_trello_account": "This is an export of your Trello account, which contains no cards. Export a single board, or import directly from Trello."
+  "this_is_an_export_of_your_trello_account": "This is an export of your Trello account, which contains no cards. Export a single board, or import directly from Trello.",
+  "reset_matryo": "Reset Matryo",
+  "delete_everything": "Delete everything",
+  "only_the_first_admin_can_reset_matryo": "Only the first admin can reset Matryo",
+  "reset": "Reset",
+  "first_admin": "First admin",
+  "the_first_admin_always_stays_an_admin": "The first admin always stays an active admin",
+  "empty_this_server_and_start_again": "Empty this server and start again with an empty Home. Your account stays, with its password and settings. Only you as the first admin see this page.",
+  "danger_all_data_will_be_deleted": "Danger: all data will be deleted",
+  "a_reset_deletes_the_boards_of_all_accounts": "A reset deletes the boards, cards, images, files, labels, templates, and trash of {#strong}all accounts{/strong} on this server. Only a backup can bring them back, and only for everyone at once. If anyone needs their boards later, they have to export them first.",
+  "also_delete": "Also delete",
+  "all_other_accounts": "All other accounts",
+  "other_people_keep_their_account_otherwise": "Includes open invites. Otherwise, everyone keeps their account and gets an empty Home.",
+  "api_tokens_and_the_key_for_trello": "API tokens and the API key for Trello",
+  "calendar_feeds_and_imports_stop_working": "Calendar feeds, the browser extension, scripts, and the import from Trello stop working until you set them up again.",
+  "all_backups_on_this_server": "All backups on this server",
+  "backups_contain_the_old_data": "Otherwise, they stay and still contain the old data.",
+  "delete_all_data_question": "Delete all data?",
+  "matryo_was_reset": "Matryo was reset.",
+  "save_a_backup_first": "Save a backup first",
+  "the_backup_stays_on_this_server": "It stays on this server with the data of all accounts. If it cannot be saved, nothing is deleted.",
+  "not_possible_if_all_backups_are_deleted": "Not possible if all backups are deleted.",
+  "the_backup_failed_so_nothing_was_deleted": "The backup could not be saved, so nothing was deleted. The server log has the details.",
+  "this_will_be_deleted_from_host_after_a_backup": "After a backup, this will be deleted from {host}:",
+  "this_will_be_deleted_from_host_without_a_backup": "This will be deleted from {host} without a new backup, and cannot be undone:",
+  "count_entries_of_all_accounts": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{count} entry on the boards of all accounts",
+        "plural=other": "{count} entries on the boards of all accounts"
+      }
+    }
+  ],
+  "count_other_accounts": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": { "plural=one": "{count} other account", "plural=other": "{count} other accounts" }
+    }
+  ],
+  "count_open_invites": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": { "plural=one": "{count} open invite", "plural=other": "{count} open invites" }
+    }
+  ],
+  "count_api_tokens": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": { "plural=one": "{count} API token", "plural=other": "{count} API tokens" }
+    }
+  ],
+  "the_api_key_for_trello": "The API key for Trello",
+  "count_backups": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": { "plural=one": "{count} backup", "plural=other": "{count} backups" }
+    }
+  ],
+  "matryo_was_reset_the_backup_is_in_folder": "Matryo was reset. The backup is in the folder {folder}.",
+  "some_old_data_is_left_on_the_disk": "Not all of the old data could be removed from the disk. The server log has the details.",
+  "a_reset_link_for_the_first_admin_needs_the_server": "Reset links for the first admin can only be created on the server itself"
 }

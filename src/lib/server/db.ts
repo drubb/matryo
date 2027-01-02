@@ -5,7 +5,7 @@ import { migrateToV4 } from './migrate-v4.js';
 import { hashPasswordSync } from './password.js';
 import { insertUser } from './workspace.js';
 
-export const LATEST_SCHEMA_VERSION = 20;
+export const LATEST_SCHEMA_VERSION = 21;
 
 let singleton: DatabaseSync | null = null;
 
@@ -38,9 +38,18 @@ export function openDatabase(dbPath: string): DatabaseSync {
   }
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
+  // Without it, the content of deleted rows stays in the file until something else needs the space.
+  db.exec('PRAGMA secure_delete = ON;');
 
   migrateAndSeed(db, isMemory ? undefined : path.resolve(dbPath));
   return db;
+}
+
+/** Rewrites the file without the space of deleted rows, and empties the log next to it. */
+export function compactDatabase(db: DatabaseSync): void {
+  db.exec('VACUUM;');
+  const { busy } = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as { busy: number };
+  if (busy) throw new Error('Something else is reading the database');
 }
 
 function getSchemaVersion(db: DatabaseSync): number {
@@ -68,7 +77,7 @@ function backupBeforeMigration(db: DatabaseSync, dbPath: string, fromVersion: nu
   }
 }
 
-const PRE_IMPORT_BACKUP_RE = /^pre-import-[\dTZ-]+\.db$/;
+export const PRE_IMPORT_BACKUP_RE = /^pre-import-[\dTZ-]+\.db$/;
 const PRE_IMPORT_BACKUPS_KEPT = 5;
 
 /**
@@ -783,6 +792,27 @@ export function migrateAndSeed(db: DatabaseSync, dbFilePath?: string): void {
         PRAGMA user_version = 20;
       `);
     });
+  }
+
+  // Migration v21: an admin who always stays one, and a search index without the words of deleted
+  // entries. FTS5 only marks them as deleted otherwise, and keeps them in the file.
+  if (getSchemaVersion(db) < 21) {
+    withTransaction(db, () => {
+      db.exec(`
+        ALTER TABLE users ADD COLUMN is_first_admin INTEGER NOT NULL DEFAULT 0;
+        UPDATE users SET is_first_admin = 1 WHERE id = (
+          SELECT id FROM users WHERE role = 'admin' ORDER BY disabled_at IS NOT NULL, id LIMIT 1);
+        INSERT INTO entries_fts (entries_fts, rank) VALUES ('secure-delete', 1);
+        INSERT INTO entries_fts (entries_fts) VALUES ('rebuild');
+        PRAGMA user_version = 21;
+      `);
+    });
+    try {
+      // Removes what earlier versions have left in the file
+      compactDatabase(db);
+    } catch (err) {
+      console.error('[matryo] Could not remove deleted data from the database file:', err);
+    }
   }
 
   withTransaction(db, () => {

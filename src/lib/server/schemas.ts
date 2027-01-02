@@ -112,6 +112,17 @@ export const updateAccountSchema = z
     { error: () => m.enter_a_new_username_display_name_or() },
   );
 
+export const resetInstanceSchema = z.object({
+  currentPassword: z
+    .string()
+    .min(1, { error: () => m.current_password_is_required() })
+    .max(256),
+  saveBackup: z.boolean().default(true),
+  deleteUsers: z.boolean().default(false),
+  deleteTokens: z.boolean().default(false),
+  deleteBackups: z.boolean().default(false),
+});
+
 export const createApiTokenSchema = z.object({
   name: z
     .string()
