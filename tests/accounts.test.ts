@@ -84,36 +84,39 @@ describe('accounts', () => {
   });
 
   it('refuses expired and cancelled links, and links of the other kind', async () => {
-    const { db, me } = openTestDb();
+    const { db } = openTestDb();
     const cancelled = createInvite(db, { role: 'user', note: '' });
     deleteInvite(db, listInvites(db)[0].id);
     await expect(acceptInvite(db, person(cancelled.token, 'x1'))).rejects.toThrow(/expired/);
     const expired = createInvite(db, { role: 'user', note: '' });
     db.exec(`UPDATE account_links SET expires_at = datetime('now', '-1 second')`);
     await expect(acceptInvite(db, person(expired.token, 'x2'))).rejects.toThrow(/expired/);
-    const reset = createResetLink(db, me.id);
+    const reset = createResetLink(db, addUser(db, 'other').id);
     await expect(acceptInvite(db, person(reset.token, 'x3'))).rejects.toThrow(/expired/);
   });
 
   it('resets passwords with the newest link and signs out everywhere', async () => {
-    const { db, me } = openTestDb();
-    const session = createSession(db, me.id);
-    const api = createApiToken(db, me.id, { name: 'x', scope: 'write' }).token;
-    const old = createResetLink(db, me.id);
-    const link = createResetLink(db, me.id);
+    const { db } = openTestDb();
+    const other = addUser(db, 'other');
+    const session = createSession(db, other.id);
+    const api = createApiToken(db, other.id, { name: 'x', scope: 'write' }).token;
+    const old = createResetLink(db, other.id);
+    const link = createResetLink(db, other.id);
     await expect(resetPassword(db, { token: old.token, password: PASSWORD })).rejects.toThrow();
     await resetPassword(db, { token: link.token, password: PASSWORD });
     expect(getSessionUser(db, session)).toBeNull();
     expect(getUserByApiToken(db, api)).toBeNull();
-    expect(await authenticateUser(db, 'me', PASSWORD)).toMatchObject({ id: me.id });
+    expect(await authenticateUser(db, 'other', PASSWORD)).toMatchObject({ id: other.id });
   });
 
-  it('locks out disabled accounts, and always keeps an active admin', async () => {
+  it('creates no reset link for the first admin, which would let others in', () => {
     const { db, me } = openTestDb();
-    for (const change of [{ disabled: true }, { role: 'user' as const }]) {
-      expect(() => updateUser(db, me.id, change)).toThrow(/active admin/);
-    }
-    expect(() => deleteUser(db, me.id)).toThrow(/active admin/);
+    expect(() => createResetLink(db, me.id)).toThrow(/on the server itself/);
+    expect(db.prepare('SELECT * FROM account_links').all()).toEqual([]);
+  });
+
+  it('locks out disabled accounts, and always keeps the first admin', async () => {
+    const { db, me } = openTestDb();
 
     const { token } = createInvite(db, { role: 'admin', note: '' });
     const session = await acceptInvite(db, person(token, 'second'));
@@ -123,10 +126,18 @@ describe('accounts', () => {
     expect(getSessionUser(db, session)).toBeNull();
     expect(getUserByApiToken(db, api)).toBeNull();
     expect(await authenticateUser(db, 'second', PASSWORD)).toBeNull();
-    // A disabled admin does not count
-    expect(() => deleteUser(db, me.id)).toThrow(/active admin/);
     updateUser(db, id, { disabled: false });
     expect(await authenticateUser(db, 'second', PASSWORD)).toMatchObject({ id });
+
+    // Not even another active admin makes a difference
+    for (const change of [{ disabled: true }, { role: 'user' as const }]) {
+      expect(() => updateUser(db, me.id, change)).toThrow(/first admin/);
+    }
+    expect(() => deleteUser(db, me.id)).toThrow(/first admin/);
+    expect(listUsers(db)).toMatchObject([
+      { id: me.id, role: 'admin', disabled: false, isFirstAdmin: true },
+      { id, role: 'admin', disabled: false, isFirstAdmin: false },
+    ]);
   });
 
   it('deletes an account with everything in it and nothing else', () => {

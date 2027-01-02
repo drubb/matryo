@@ -3504,6 +3504,105 @@ async function runUploadAndBrowserTests() {
       assert.ok(await page.$('button[aria-label="Sign out"]'));
     });
 
+    await test('the first admin can reset Matryo and keeps the account', async () => {
+      const uploads = path.join(tmpDir, 'uploads');
+      const filesIn = (dir) =>
+        fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+      const users = () =>
+        page.evaluate(async () => {
+          const { users } = await (await fetch('/api/admin/users')).json();
+          return users.map((u) => [u.username, u.role]);
+        });
+      const inSidebar = () =>
+        page.evaluate(async () => JSON.stringify(await (await fetch('/api/boards/tree')).json()));
+      assert.ok(filesIn(uploads).length > 0);
+      assert.match(await inSidebar(), /Team Board/);
+
+      // Another admin gets neither the page nor the controls for the first one
+      const guestId = await page.evaluate(async () => {
+        const { users } = await (await fetch('/api/admin/users')).json();
+        return users.find((u) => u.username === 'guest').id;
+      });
+      await page.evaluate(
+        (id) =>
+          fetch(`/api/admin/users/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{"role":"admin"}',
+          }),
+        guestId,
+      );
+      const guest = await browser.createBrowserContext();
+      try {
+        const other = await guest.newPage();
+        await other.goto(`${srv.origin}/login`, { waitUntil: 'networkidle2' });
+        await other.type('#username', 'guest');
+        await other.type('#password', PASS);
+        await other.keyboard.press('Enter');
+        await other.waitForSelector('button[aria-label="Sign out"]');
+        await other.goto(`${srv.origin}/settings/reset`, { waitUntil: 'networkidle2' });
+        assert.equal(new URL(other.url()).pathname, '/settings/appearance');
+        assert.equal(await other.$('nav a[href="/settings/reset"]'), null);
+        await other.goto(`${srv.origin}/settings/users`, { waitUntil: 'networkidle2' });
+        const role = `select[aria-label="Role of ${USER}"]`;
+        await other.waitForSelector(role);
+        assert.deepEqual(
+          await other.$eval(role, (el) => [
+            el.disabled,
+            el.closest('li').querySelectorAll('button').length,
+          ]),
+          [true, 0],
+        );
+      } finally {
+        await guest.close();
+      }
+
+      await page.goto(`${srv.origin}/settings/reset`, { waitUntil: 'networkidle2' });
+      const submit = async (password, answer) => {
+        await page.$eval('main input[type="password"]', (input) => input.select());
+        await page.type('main input[type="password"]', password);
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('dialog[open] button[value="confirm"]');
+        const question = await page.$eval('dialog[open]', (el) => el.textContent);
+        await page.click(`dialog[open] button[value="${answer}"]`);
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+        return question;
+      };
+      await submit(PASS, 'cancel');
+      await submit('wrong-password', 'confirm');
+      await page.waitForSelector('main form [role="alert"]');
+      assert.ok(filesIn(uploads).length > 0);
+      assert.ok((await users()).length > 1);
+
+      await page.click('main input[id$="-deleteUsers"]');
+      const saves = () =>
+        page.$eval('main input[id$="-saveBackup"]', (i) => [i.checked, i.disabled]);
+      await page.click('main input[id$="-deleteBackups"]');
+      assert.deepEqual(await saves(), [false, true]);
+      await page.click('main input[id$="-deleteBackups"]');
+      assert.deepEqual(await saves(), [true, false]);
+      const question = await submit(PASS, 'confirm');
+      assert.match(
+        question,
+        /After a backup.*127\.0\.0\.1:4192.*[1-9]\d* entries.*[1-9]\d* other account/s,
+      );
+      await page.waitForFunction(() =>
+        document.querySelector('main form [role="status"]').textContent.includes('was reset'),
+      );
+      assert.ok(
+        fs
+          .readdirSync(path.join(tmpDir, 'backups'))
+          .some((f) => f.startsWith('matryo-before-reset-')),
+      );
+      assert.deepEqual(filesIn(uploads), []);
+      assert.deepEqual(await users(), [[USER, 'admin']]);
+      assert.doesNotMatch(await inSidebar(), /Team Board/);
+
+      await page.goto(`${srv.origin}/`, { waitUntil: 'networkidle2' });
+      assert.ok(await page.$('button[aria-label="Sign out"]'));
+      assert.equal(await page.$('[id^="entry-"]'), null);
+    });
+
     await test('zero CSP violations and zero uncaught page errors', async () => {
       await collectCsp();
       assert.deepEqual(cspViolations, [], `CSP violations: ${cspViolations.join('; ')}`);

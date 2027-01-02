@@ -22,6 +22,8 @@ export interface SessionUser extends Actor {
   username: string;
   displayName: string;
   role: UserRole;
+  /** The admin who can reset the instance, and who always stays an admin. */
+  isFirstAdmin: boolean;
 }
 
 interface UserRow {
@@ -30,9 +32,10 @@ interface UserRow {
   display_name: string;
   role: UserRole;
   root_board_id: string;
+  is_first_admin: number;
 }
 
-const USER_COLUMNS = 'u.id, u.username, u.display_name, u.role, u.root_board_id';
+const USER_COLUMNS = 'u.id, u.username, u.display_name, u.role, u.root_board_id, u.is_first_admin';
 
 function mapSessionUser(row: UserRow): SessionUser {
   return {
@@ -41,6 +44,7 @@ function mapSessionUser(row: UserRow): SessionUser {
     displayName: row.display_name,
     role: row.role,
     rootBoardId: row.root_board_id,
+    isFirstAdmin: Boolean(row.is_first_admin),
   };
 }
 
@@ -192,6 +196,20 @@ export async function authenticateUser(
   }
   // The account may have been disabled or deleted while the password was checked.
   return getActiveUser(db, row.id);
+}
+
+/** Asks for the password once more, since a session alone must not be enough for some actions. */
+export async function confirmPassword(
+  db: DatabaseSync,
+  userId: number,
+  password: string,
+): Promise<void> {
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as
+    { password_hash: string } | undefined;
+  if (!row) throw new DomainError(404, m.account_not_found());
+  if (!(await verifyPassword(password, row.password_hash))) {
+    throw new DomainError(403, m.current_password_is_incorrect());
+  }
 }
 
 /** Replaces a password hash unless it was changed in the meantime. */
@@ -488,6 +506,25 @@ export function recordFailedLogin(key: string, now = Date.now()): void {
 
 export function clearFailedLogins(key: string): void {
   failedAttempts.delete(key);
+}
+
+/** Limits guesses of the password of somebody who is signed in. `run` answers wrong ones with 403. */
+export async function limitPasswordAttempts<T>(userId: number, run: () => Promise<T>): Promise<T> {
+  const key = `account:${userId}`;
+  if (isLoginRateLimited(key)) {
+    throw new DomainError(429, m.too_many_failed_password_attempts_please_wait());
+  }
+  // Counts before the password is checked, since checks of parallel requests overlap.
+  recordFailedLogin(key);
+  try {
+    const result = await run();
+    clearFailedLogins(key);
+    return result;
+  } catch (err) {
+    // Any other error means that the password was right.
+    if (!(err instanceof DomainError && err.status === 403)) clearFailedLogins(key);
+    throw err;
+  }
 }
 
 /** Allows several people behind one address, but not trying passwords for many accounts. */

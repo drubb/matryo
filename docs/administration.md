@@ -4,13 +4,13 @@ The commands on this page use a container named `matryo` with the volume `matryo
 
 ## Accounts
 
-The first account is an admin. Under **Settings → Users**, admins can invite people, change roles, create password reset links, and disable or delete accounts. At least one active admin always remains.
+The first account is an admin. Under **Settings → Users**, admins can invite people, change roles, create password reset links, and disable or delete accounts. The first admin is an exception: nobody can change the role of this account, disable it, or delete it, and a password reset link for it can only be created [on the server](#when-no-admin-can-sign-in). In installations from before this rule, it is the oldest active admin account.
 
 Matryo does not send email. Invite and reset links are shown once, and you pass them on yourself. Each link works a single time. Invites expire after 7 days and reset links after 24 hours. A new reset link replaces the earlier one.
 
 ### When no admin can sign in
 
-Create a reset link on the server:
+Create a reset link on the server. This is also the only way for the first admin:
 
 ```bash
 docker exec matryo node scripts/reset-password.mjs <username>
@@ -86,6 +86,22 @@ docker start matryo
 If your backups are in another folder of the host (`BACKUP_DIR`), add `-v /mnt/other-disk/matryo:/backups` to `docker run` and use `backup="/backups/<backup-folder>"`.
 
 Without Docker, stop Matryo, delete `matryo.db-wal` and `matryo.db-shm`, copy `matryo.db` and `uploads/` from the backup into the data folder, and start it again.
+
+## Starting from scratch
+
+**Settings → Reset** empties the server. Only the first admin sees this page, and a reset needs their password.
+
+A reset always deletes the boards of all accounts with everything in them: cards, comments, images, attached files, labels, templates, public links, and the trash. Everyone then starts with an empty Home. The account of the first admin always stays, with its password and settings.
+
+Unless you turn it off, Matryo saves a [backup](#backups) first, as `matryo-before-reset-…` in `BACKUP_DIR` or in `backups/` next to the database. If that fails, nothing is deleted. The backup contains the data of all accounts, and Matryo never deletes it on its own, so remove it once nobody needs it anymore. To get everything back, [restore it](#restore).
+
+You decide whether to delete these as well:
+
+- **All other accounts**, including open invites. Otherwise, all accounts stay.
+- **API tokens and the API key for Trello**. The tokens of all accounts are deleted, which ends calendar feeds and the access of browser extensions and scripts. For [imports from Trello](#direct-import-from-trello), an admin has to add a key again.
+- **All backups on this server**, in which case no new one is saved: scheduled and manual ones and those from earlier resets in `backups/` next to the database and in `BACKUP_DIR`, and the copies from before imports and migrations. Backups in other places stay in any case.
+
+Scheduled backups go on after a reset, so new ones gradually replace the old ones, as set with `BACKUP_KEEP`. Copy a backup to another place if you want to keep it.
 
 ## Direct import from Trello
 

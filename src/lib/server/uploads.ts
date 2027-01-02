@@ -208,6 +208,8 @@ export function scheduleUploadCleanup(db: DatabaseSync): void {
     purgeExpiredTrash(db);
     purgeOldActivity(db);
     purgeOldInboxItems(db);
+    // Until then, the log next to the database can still have the content of what was deleted
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
     await cleanupOrphanedUploads(db);
     await cleanupAttachments(db);
   });

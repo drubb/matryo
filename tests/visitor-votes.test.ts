@@ -283,7 +283,8 @@ describe('live updates of public boards', () => {
 
   it('end with the link', async () => {
     const outer = add(ROOT_BOARD_ID, 'board', 'Outer');
-    addUser(db, 'second-admin', 'admin');
+    // The first admin cannot be disabled
+    db.exec('UPDATE users SET is_first_admin = 0');
     for (const end of [
       () => revokePublicLink(db, me, board),
       () => updateUser(db, me.id, { disabled: true }),

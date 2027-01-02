@@ -5,6 +5,7 @@ import { insertUser } from '../src/lib/server/workspace.js';
 
 /** Takes a new database back to schema v10, for tests of migrations. */
 export const UNDO_SINCE_V11 = `
+  ALTER TABLE users DROP COLUMN is_first_admin;
   DROP TABLE public_links; DROP TABLE visitor_votes;
   ALTER TABLE entries DROP COLUMN votes_on; ALTER TABLE entries DROP COLUMN vote_limit;
   ALTER TABLE entries DROP COLUMN votes_stack;

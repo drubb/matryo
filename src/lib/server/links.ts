@@ -62,11 +62,17 @@ export function createInvite(
   );
 }
 
-/** Creates a link to choose a new password. Earlier links for the account stop working. */
+/**
+ * Creates a link to choose a new password. Earlier links for the account stop working. There is none
+ * for the first admin, since other admins could use it to get into the account.
+ */
 export function createResetLink(db: DatabaseSync, userId: number): CreatedLink {
   return withTransaction(db, () => {
-    if (!db.prepare('SELECT 1 AS hit FROM users WHERE id = ?').get(userId)) {
-      throw new DomainError(404, m.account_not_found());
+    const user = db.prepare('SELECT is_first_admin FROM users WHERE id = ?').get(userId) as
+      { is_first_admin: number } | undefined;
+    if (!user) throw new DomainError(404, m.account_not_found());
+    if (user.is_first_admin) {
+      throw new DomainError(403, m.a_reset_link_for_the_first_admin_needs_the_server());
     }
     db.prepare('DELETE FROM account_links WHERE user_id = ?').run(userId);
     return insertLink(

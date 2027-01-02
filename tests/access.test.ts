@@ -247,6 +247,8 @@ const ENDPOINTS: Record<string, Endpoint> = {
   'POST /api/admin/invites': { scope: 'admin', body: {} },
   'DELETE /api/admin/invites/[id]': { scope: 'admin' },
   'PUT /api/admin/trello-key': { scope: 'admin', body: { key: null } },
+  // Without a password, since the other tests need their data. See tests/reset.test.ts
+  'POST /api/admin/reset': { scope: 'admin', body: {} },
 };
 
 const PNG = Buffer.from(

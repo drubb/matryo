@@ -164,20 +164,23 @@
               {nameOf(user)}{user.username === currentUsername ? ` ${m.you_in_brackets()}` : ''}
             </p>
             <p class="truncate text-xs text-[var(--text-secondary)]">
-              {user.username}{user.disabled ? ` · ${m.disabled_word()}` : ''}
+              {user.username}{user.disabled ? ` · ${m.disabled_word()}` : ''}{user.isFirstAdmin
+                ? ` · ${m.first_admin()}`
+                : ''}
             </p>
           </div>
           <select
             value={user.role}
-            disabled={busy}
+            disabled={busy || user.isFirstAdmin}
+            title={user.isFirstAdmin ? m.the_first_admin_always_stays_an_admin() : undefined}
             aria-label={m.role_of_username({ username: user.username })}
             onchange={(e) => changeRole(user, e.currentTarget)}
-            class={fieldClass}
+            class={[fieldClass, user.isFirstAdmin && 'cursor-not-allowed opacity-60']}
           >
             <option value="user">{m.user()}</option>
             <option value="admin">{m.admin()}</option>
           </select>
-          {#if user.username !== currentUsername}
+          {#if user.username !== currentUsername && !user.isFirstAdmin}
             <button
               type="button"
               disabled={busy}

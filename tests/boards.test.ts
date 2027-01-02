@@ -510,6 +510,7 @@ describe('nested kanban boards', () => {
       ${dependents.join(';')};
       PRAGMA foreign_keys = ON;
       DROP TABLE public_links; DROP TABLE visitor_votes;
+      ALTER TABLE users DROP COLUMN is_first_admin;
       PRAGMA user_version = 16;`);
     const toCollection = () =>
       convertContainer(db, me, ROOT_BOARD_ID, { targetType: 'collection' });

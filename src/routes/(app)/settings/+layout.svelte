@@ -3,7 +3,7 @@
   import type { Snippet } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { Bell, Database, KeyRound, Palette, UserRound, Users } from '@lucide/svelte';
+  import { Bell, Database, KeyRound, Palette, RotateCcw, UserRound, Users } from '@lucide/svelte';
   import GitHubIcon from '#lib/components/GitHubIcon.svelte';
   import type { LayoutData } from './$types';
 
@@ -19,10 +19,16 @@
     { path: '/settings/account', label: m.account(), icon: UserRound },
     { path: '/settings/tokens', label: m.api_tokens(), icon: KeyRound },
     { path: '/settings/backup', label: m.data_backup(), icon: Database },
-    { path: '/settings/users', label: m.users(), icon: Users, isAdminOnly: true },
+    { path: '/settings/users', label: m.users(), icon: Users, for: 'admins' },
+    { path: '/settings/reset', label: m.reset(), icon: RotateCcw, for: 'first-admin' },
   ];
 
-  let sections = $derived(SECTIONS.filter((s) => !s.isAdminOnly || data.user.role === 'admin'));
+  let sections = $derived(
+    SECTIONS.filter((s) => {
+      if (s.for === 'admins') return data.user.role === 'admin';
+      return s.for !== 'first-admin' || data.user.isFirstAdmin;
+    }),
+  );
 
   // The sections share this element, so its position would stay the same.
   afterNavigate(() => scrollEl?.scrollTo(0, 0));

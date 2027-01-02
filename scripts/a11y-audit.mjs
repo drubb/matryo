@@ -609,6 +609,7 @@ async function main() {
         'tokens',
         'backup',
         'users',
+        'reset',
       ]) {
         await page.goto(`${ORIGIN}/settings/${section}`, { waitUntil: 'networkidle2' });
         await page.evaluate((t) => {

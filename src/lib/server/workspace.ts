@@ -11,7 +11,8 @@ export function usernameKey(username: string): string {
   return username.trim().normalize('NFKC').toLowerCase();
 }
 
-function createHome(db: DatabaseSync): string {
+/** Creates an empty Home, which belongs to nobody until its ID is stored with an account. */
+export function createHome(db: DatabaseSync): string {
   const rootId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO entries (id, column_id, type, title, description, position)
@@ -24,10 +25,22 @@ function createHome(db: DatabaseSync): string {
   return rootId;
 }
 
+export function addStarterTemplate(db: DatabaseSync, userId: number): void {
+  db.prepare(
+    `INSERT INTO templates (id, user_id, name, description, columns_json) VALUES (?, ?, ?, ?, ?)`,
+  ).run(
+    crypto.randomUUID(),
+    userId,
+    'Kanban',
+    m.classic_three_column_workflow(),
+    JSON.stringify(defaultColumns()),
+  );
+}
+
 /**
  * Creates an account with its own Home and starter template. Must run inside a transaction.
  * The first account takes over boards without an owner, which exist if the account of an
- * older installation was removed from the database by hand.
+ * older installation was removed from the database by hand. If it is an admin, it always stays one.
  */
 export function insertUser(
   db: DatabaseSync,
@@ -46,8 +59,9 @@ export function insertUser(
 
   const res = db
     .prepare(
-      `INSERT INTO users (username, username_key, display_name, password_hash, role, root_board_id)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (username, username_key, display_name, password_hash, role, root_board_id,
+         is_first_admin)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       username,
@@ -56,6 +70,7 @@ export function insertUser(
       input.passwordHash,
       input.role,
       unowned?.id ?? createHome(db),
+      isFirst && input.role === 'admin' ? 1 : 0,
     );
   const userId = Number(res.lastInsertRowid);
 
@@ -64,15 +79,7 @@ export function insertUser(
       db.prepare(`UPDATE ${table} SET user_id = ? WHERE user_id IS NULL`).run(userId);
     }
   } else {
-    db.prepare(
-      `INSERT INTO templates (id, user_id, name, description, columns_json) VALUES (?, ?, ?, ?, ?)`,
-    ).run(
-      crypto.randomUUID(),
-      userId,
-      'Kanban',
-      m.classic_three_column_workflow(),
-      JSON.stringify(defaultColumns()),
-    );
+    addStarterTemplate(db, userId);
   }
   return userId;
 }
