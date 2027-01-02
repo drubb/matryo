@@ -1,0 +1,5 @@
+# Generated release notes leave out the pull requests of Dependabot, which adds this label to all of them.
+changelog:
+  exclude:
+    labels:
+      - dependencies
