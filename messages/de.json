@@ -2040,5 +2040,28 @@
   "only_the_first_admin_can_do_that": "Das geht nur mit dem ersten Admin-Konto",
   "backup_is_still_being_saved": "Es wird noch gespeichert oder wurde vor ein paar Minuten abgebrochen.",
   "this_backup_is_still_being_saved": "Dieses Backup wird vielleicht noch gespeichert. Falls es abgebrochen wurde, kannst du es nach 10 Minuten löschen.",
-  "your_account_is_not_in_this_backup": "Dein Konto ist in diesem Backup nicht enthalten, deshalb wurde nichts geändert. Es lässt sich nur direkt auf dem Server wiederherstellen."
+  "your_account_is_not_in_this_backup": "Dein Konto ist in diesem Backup nicht enthalten, deshalb wurde nichts geändert. Es lässt sich nur direkt auf dem Server wiederherstellen.",
+  "edit_template": "Vorlage bearbeiten",
+  "edit_template_name": "Vorlage {name} bearbeiten",
+  "columns": "Spalten",
+  "column_number": "Spalte {number}",
+  "title_of_column_number": "Titel von Spalte {number}",
+  "move_up": "Nach oben",
+  "move_down": "Nach unten",
+  "move_title_up": "{title} nach oben verschieben",
+  "move_title_down": "{title} nach unten verschieben",
+  "boards_made_from_this_template_stay": "Boards, die aus dieser Vorlage entstanden sind, bleiben, wie sie sind.",
+  "changes_to_a_shared_template_apply_to_everyone": "Diese Vorlage ist für alle verfügbar, also gelten die Änderungen auch für alle. Boards, die daraus entstanden sind, bleiben, wie sie sind.",
+  "this_template_was_changed_somewhere_else": "Diese Vorlage wurde inzwischen an anderer Stelle geändert. Schließe diesen Dialog und öffne ihn erneut.",
+  "saving_removes_count_entries_from_template": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "Beim Speichern verliert die Vorlage auch {count} Eintrag in den entfernten Spalten.",
+        "plural=other": "Beim Speichern verliert die Vorlage auch {count} Einträge in den entfernten Spalten."
+      }
+    }
+  ],
+  "new_template": "Neue Vorlage"
 }

@@ -30,6 +30,7 @@ const SCOPES: Record<string, ApiTokenScope[]> = {
   'GET /api/search': READ,
   'GET /api/search/labels': READ,
   'GET /api/templates': READ,
+  'GET /api/templates/[id]': READ,
   'GET /api/trash': READ,
   'GET /api/uploads/[filename]': READ,
 

@@ -473,6 +473,17 @@ async function main() {
           await page.waitForSelector('#template-shared-hint strong');
         }
         totalViolations += await runAuditOnPage(page, pourBundle, `/ ${name} (${theme})`);
+        if (name === 'templates modal') {
+          await page.click('button[aria-label="Edit template With entries"]');
+          await page.waitForSelector('dialog[open] form button[data-action="remove"]');
+          await page.click('dialog[open] form button[data-action="remove"]');
+          await page.waitForSelector('dialog[open] form [role="status"]');
+          totalViolations += await runAuditOnPage(page, pourBundle, `/ edit template (${theme})`);
+          await page.keyboard.press('Escape');
+          await page.waitForSelector('dialog[open] form button[data-action="add"]');
+          await page.$$eval('dialog[open] form button', (buttons) => buttons.at(-1).click());
+          await page.waitForFunction(() => !document.querySelector('dialog[open] form'));
+        }
         if (name === 'search') {
           await page.click('dialog[open] button[title="Filter by label Label blue"]');
           await page.waitForSelector('dialog[open] ul[aria-label="Results"] a');

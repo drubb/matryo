@@ -5,16 +5,19 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ROOT_BOARD_ID, type Actor } from '../src/lib/server/access.js';
 import { createSession, getSessionUser } from '../src/lib/server/auth.js';
-import { createEntry, getBoardDetail } from '../src/lib/server/boards.js';
+import { createEntry, getBoardDetail, updateEntry } from '../src/lib/server/boards.js';
 import { LATEST_SCHEMA_VERSION, openDatabase } from '../src/lib/server/db.js';
 import { subscribe } from '../src/lib/server/events.js';
 import { exportWorkspace, importWorkspace } from '../src/lib/server/export.js';
 import {
+  createTemplate,
   createTemplateFromBoard,
   deleteTemplate,
+  getTemplateDetail,
   listTemplates,
   updateTemplate,
 } from '../src/lib/server/templates.js';
+import { createTemplateSchema } from '../src/lib/server/schemas.js';
 import { deleteUser, listUsers, updateUser } from '../src/lib/server/users.js';
 import type { LiveEvent } from '../src/lib/types.js';
 import { addUser, openTestDb, UNDO_SINCE_V11 } from './helpers.js';
@@ -101,6 +104,8 @@ describe('templates for everyone', () => {
     expect(await take()).toEqual([update]);
     updateTemplate(db, guest, id, { isShared: true });
     expect(await take()).toEqual([]);
+    updateTemplate(db, guest, id, { name: 'Renamed' });
+    expect(await take()).toEqual([update]);
     importWorkspace(db, guest, exportWorkspace(db, guest));
     expect(await take()).toEqual([update]);
     save(guest, 'Another', true);
@@ -108,6 +113,164 @@ describe('templates for everyone', () => {
     deleteUser(db, guest.id);
     expect(await take()).toEqual([update]);
     stop();
+  });
+});
+
+describe('a template without a board', () => {
+  it('has the columns in their order, for boards and for changes', () => {
+    const { id } = createTemplate(db, me, { name: ' Blog ', columns: ['Ideas', 'Draft', 'Live'] });
+    expect(listTemplates(db, me).find((t) => t.id === id)).toMatchObject({
+      name: 'Blog',
+      columns: ['Ideas', 'Draft', 'Live'],
+      entryCount: 0,
+      isShared: false,
+    });
+    expect(names(guest)).not.toContain('Blog');
+    const home = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
+    const board = createEntry(db, me, home, { type: 'board', title: 'New', templateId: id });
+    expect(getBoardDetail(db, me, board.id).columns.map((c) => c.title)).toEqual([
+      'Ideas',
+      'Draft',
+      'Live',
+    ]);
+    createTemplate(db, me, { name: 'For all', columns: [], isShared: true });
+    expect(names(guest)).toContain('For all');
+  });
+
+  it('needs either columns or a board', () => {
+    const parse = (input: object) => createTemplateSchema.safeParse({ name: 'x', ...input });
+    expect(parse({ columns: [] }).success).toBe(true);
+    expect(parse({ boardId: 'root' }).success).toBe(true);
+    expect(parse({}).success).toBe(false);
+    expect(parse({ boardId: 'root', columns: [] }).success).toBe(false);
+    expect(parse({ columns: [' '] }).success).toBe(false);
+  });
+});
+
+describe('changing a template', () => {
+  let boardId: string;
+  let templateId: string;
+  const columnsOf = (id: string) =>
+    getBoardDetail(db, me, id).columns.map((c) => [c.title, c.entries.map((e) => e.title)]);
+  const createBoard = (title = 'New') =>
+    createEntry(db, me, getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id, {
+      type: 'board',
+      title,
+      templateId,
+    }).id;
+  const change = (after: Array<[string, number | null]>, actor = me) =>
+    updateTemplate(db, actor, templateId, {
+      columns: {
+        before: getTemplateDetail(db, actor, templateId).columns,
+        after: after.map(([title, from]) => ({ title, from })),
+      },
+    });
+
+  beforeEach(() => {
+    const home = getBoardDetail(db, me, ROOT_BOARD_ID).columns[0].id;
+    boardId = createEntry(db, me, home, { type: 'board', title: 'Source' }).id;
+    const [todo, , done] = getBoardDetail(db, me, boardId).columns;
+    createEntry(db, me, todo.id, { type: 'card', title: 'Plan' });
+    const inner = createEntry(db, me, done.id, { type: 'collection', title: 'Inside' }).id;
+    createEntry(db, me, getBoardDetail(db, me, inner).columns[0].id, {
+      type: 'card',
+      title: 'Deep',
+    });
+    templateId = createTemplateFromBoard(db, me, boardId, {
+      name: 'Project',
+      includeEntries: true,
+    }).id;
+  });
+
+  it('keeps entries in their columns, whatever these are called and wherever they are', () => {
+    expect(getTemplateDetail(db, me, templateId).columns).toEqual([
+      { title: 'To Do', entryCount: 1 },
+      { title: 'In Progress', entryCount: 0 },
+      { title: 'Done', entryCount: 2 },
+    ]);
+    const changed = change([
+      ['Finished', 2],
+      ['Ideas', null],
+      ['To Do', 0],
+    ]);
+    expect(changed).toMatchObject({ columns: ['Finished', 'Ideas', 'To Do'], entryCount: 3 });
+    expect(columnsOf(createBoard())).toEqual([
+      ['Finished', ['Inside']],
+      ['Ideas', []],
+      ['To Do', ['Plan']],
+    ]);
+  });
+
+  it('removes entries together with their column', () => {
+    expect(change([['To Do', 0]]).entryCount).toBe(1);
+    expect(change([['Empty', null]])).toMatchObject({ columns: ['Empty'], entryCount: 0 });
+    expect(db.prepare('SELECT * FROM template_contents').all()).toEqual([]);
+    expect(columnsOf(createBoard())).toEqual([['Empty', []]]);
+    expect(change([])).toMatchObject({ columns: [] });
+    expect(columnsOf(createBoard())).toEqual([]);
+  });
+
+  it('changes neither existing boards nor the one it was saved from', () => {
+    const copy = createBoard();
+    const entry = getBoardDetail(db, me, copy).columns[0].entries[0];
+    updateEntry(db, me, entry.id, { title: 'Plan B' });
+    const before = [getBoardDetail(db, me, boardId), getBoardDetail(db, me, copy)];
+    change([['Other', null]]);
+    updateTemplate(db, me, templateId, { name: 'Renamed', description: 'x' });
+    expect([getBoardDetail(db, me, boardId), getBoardDetail(db, me, copy)]).toEqual(before);
+  });
+
+  it('takes the name and description, and leaves out what is not sent', () => {
+    updateTemplate(db, me, templateId, { name: 'Renamed' });
+    updateTemplate(db, me, templateId, { description: 'For clients' });
+    expect(getTemplateDetail(db, me, templateId)).toMatchObject({
+      name: 'Renamed',
+      description: 'For clients',
+      entryCount: 3,
+      isShared: false,
+    });
+  });
+
+  it('refuses changes that are based on other columns', () => {
+    const { columns } = getTemplateDetail(db, me, templateId);
+    change([
+      ['To Do', null],
+      ['In Progress', 1],
+      ['Done', 2],
+    ]);
+    const before = getTemplateDetail(db, me, templateId);
+    const attempt = (from: Array<number | null>, base = before.columns) =>
+      updateTemplate(db, me, templateId, {
+        name: 'Never',
+        columns: { before: base, after: from.map((f) => ({ title: 'x', from: f })) },
+      });
+    // The titles are the same, but not the entries
+    expect(() => attempt([0], columns)).toThrowError('changed somewhere else');
+    expect(() => attempt([3])).toThrowError('changed somewhere else');
+    expect(() => attempt([1, 1])).toThrowError('changed somewhere else');
+    expect(getTemplateDetail(db, me, templateId)).toEqual(before);
+  });
+
+  it('is only possible for the person who saved it', () => {
+    updateTemplate(db, me, templateId, { isShared: true });
+    expect(() => change([], guest)).toThrowError('Only the person');
+    expect(() => updateTemplate(db, guest, templateId, { name: 'x' })).toThrowError(
+      'Only the person',
+    );
+    expect(getTemplateDetail(db, guest, templateId)).toMatchObject({ name: 'Project' });
+  });
+
+  it('is part of an export', () => {
+    change([
+      ['Finished', 2],
+      ['To Do', 0],
+    ]);
+    importWorkspace(db, me, exportWorkspace(db, me));
+    templateId = listTemplates(db, me).find((t) => t.name === 'Project')!.id;
+    expect(columnsOf(createBoard())).toEqual([
+      ['Finished', ['Inside']],
+      ['To Do', ['Plan']],
+    ]);
   });
 });
 

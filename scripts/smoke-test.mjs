@@ -2348,6 +2348,7 @@ async function runUploadAndBrowserTests() {
         document.querySelector('dialog[open]')?.textContent?.includes('Made available by'),
       );
       assert.equal(await guest.$('button[aria-label="Delete template Workflow"]'), null);
+      assert.equal(await guest.$('button[aria-label="Edit template Workflow"]'), null);
       await guest.keyboard.press('Escape');
       await guest.waitForFunction(() => !document.querySelector('dialog[open]'));
 
@@ -2358,6 +2359,125 @@ async function runUploadAndBrowserTests() {
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('dialog[open]'));
       await context.close();
+    });
+
+    await test('templates can be created without a board', async () => {
+      await page.goto(srv.origin, { waitUntil: 'networkidle2' });
+      await page.click('button[title="Manage board templates"]');
+      const openEditor = async () => {
+        await page.$$eval('dialog[open] button', (buttons) =>
+          buttons.find((b) => b.textContent.trim() === 'New template').click(),
+        );
+        await page.waitForFunction(() =>
+          document.activeElement?.matches('dialog[open] form input[required]'),
+        );
+      };
+      const isClosed = () =>
+        page.waitForFunction(
+          () => !document.querySelector('input[aria-label="Title of column 1"]'),
+        );
+      // Without any input, there is nothing to ask about
+      await openEditor();
+      await page.keyboard.press('Escape');
+      await isClosed();
+      await openEditor();
+      await page.keyboard.type('Blog');
+      await page.type('input[aria-label="Title of column 1"]', 'Ideas');
+      await page.click('dialog[open] button[data-action="add"]');
+      await page.waitForFunction(() => document.activeElement?.ariaLabel === 'Title of column 2');
+      await page.keyboard.type('Live');
+      await page.keyboard.press('Enter');
+      await isClosed();
+      await page.waitForSelector('button[aria-label="Edit template Blog"]');
+      const created = (await api('/api/templates')).templates.find((t) => t.name === 'Blog');
+      assert.deepEqual(created.columns, ['Ideas', 'Live']);
+      await api(`/api/templates/${created.id}`, 'DELETE');
+    });
+
+    await test('templates can be edited', async () => {
+      const board = await api(`/api/columns/${col2Id}/entries`, 'POST', {
+        type: 'board',
+        title: 'Steps',
+      });
+      const [column] = (await api(`/api/boards/${board.id}`)).columns;
+      await api(`/api/columns/${column.id}/entries`, 'POST', { type: 'card', title: 'First' });
+      const template = await api('/api/templates', 'POST', {
+        boardId: board.id,
+        name: 'Steps',
+        includeEntries: true,
+      });
+      const columns = async () =>
+        (await api(`/api/templates/${template.id}`)).columns.map((c) => [c.title, c.entryCount]);
+      const before = await columns();
+      assert.deepEqual(before, [
+        ['To Do', 1],
+        ['In Progress', 0],
+        ['Done', 0],
+      ]);
+
+      await page.goto(`${srv.origin}/boards/${board.id}`, { waitUntil: 'networkidle2' });
+      await page.click('button[title="Manage board templates"]');
+      const openEditor = async () => {
+        await page.click('button[aria-label="Edit template Steps"]');
+        await page.waitForSelector('input[aria-label="Title of column 1"]');
+      };
+      const focused = () => page.evaluate(() => document.activeElement?.ariaLabel);
+      await openEditor();
+      // With the keyboard, so the focus has to stay on a button that works
+      await page.focus('button[aria-label="Move To Do down"]');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(
+        () => document.activeElement?.ariaLabel === 'Move To Do up',
+        undefined,
+      );
+      await page.focus('button[aria-label="Remove In Progress"]');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement?.ariaLabel === 'Remove Done');
+      await page.click('dialog[open] button[data-action="add"]');
+      await page.waitForFunction(() => document.activeElement?.ariaLabel === 'Title of column 3');
+      await page.keyboard.type('Later');
+
+      // Changes are not lost by accident
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() =>
+        document.activeElement?.textContent.includes('Keep editing'),
+      );
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await columns(), before);
+      await page.click('dialog[open] button[type="submit"]');
+      await page.waitForFunction(
+        () => !document.querySelector('input[aria-label="Title of column 1"]'),
+      );
+      assert.deepEqual(await columns(), [
+        ['Done', 0],
+        ['To Do', 1],
+        ['Later', 0],
+      ]);
+      assert.equal(await focused(), 'Edit template Steps');
+
+      // Entries are removed only after a warning
+      await openEditor();
+      await page.click('button[aria-label="Remove To Do"]');
+      await page.waitForFunction(() =>
+        document
+          .querySelector('dialog[open] form [role="status"]')
+          ?.textContent.includes('removes 1 entry'),
+      );
+      await page.click('dialog[open] form button[aria-label="Close dialog"]');
+      await page.waitForFunction(() =>
+        document.activeElement?.textContent.includes('Keep editing'),
+      );
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(
+        () => !document.querySelector('input[aria-label="Title of column 1"]'),
+      );
+      assert.equal((await columns()).length, 3);
+      assert.equal((await api(`/api/boards/${board.id}`)).columns.length, 3);
+      await api(`/api/templates/${template.id}`, 'DELETE');
+      await api(`/api/entries/${board.id}`, 'DELETE');
+      await api('/api/trash', 'DELETE');
     });
 
     await test('entries can be duplicated, and templates can contain entries', async () => {
