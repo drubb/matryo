@@ -21,6 +21,47 @@ const ALL_PAGES = 0x7fffffff;
 
 /** @typedef {{ dbPath: string, outRoot: string, prefix: string, now?: Date }} BackupOptions */
 
+/** Key in `app_meta` with a new value after each reset of the server. */
+export const LAST_RESET_KEY = 'last_reset';
+
+/** Folders that Matryo creates in `uploads/`. They can be links, for example to a larger disk. */
+const OWN_FOLDERS = new Set(['files', 'trash']);
+
+/** @param {import('node:fs').Dirent} item */
+export const isUploadFolder = (item) =>
+  item.isDirectory() || (item.isSymbolicLink() && OWN_FOLDERS.has(item.name));
+
+const OPEN_TO_FLUSH = process.platform === 'win32' ? 'r+' : 'r';
+
+/** Waits until a file is on the disk and not only in the memory of the system. @param {string} file */
+async function flushFile(file) {
+  const handle = await fs.open(file, OPEN_TO_FLUSH);
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+/** @param {string} file */
+function flushFileSync(file) {
+  const handle = openSync(file, OPEN_TO_FLUSH);
+  try {
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
+  }
+}
+
+/** Does the same for the names in a folder. Not every system can do that. @param {string} dir */
+function flushFolderSync(dir) {
+  try {
+    flushFileSync(dir);
+  } catch {
+    // The content of the files is safe already
+  }
+}
+
 /** @param {string} file */
 const isMissing = (file) =>
   fs.access(file).then(
@@ -33,17 +74,19 @@ const isMissing = (file) =>
  *
  * @param {string} from
  * @param {string} to
+ * @param {boolean} [flush] Whether each file has to be on the disk before this is done.
  */
-async function copyFolder(from, to) {
+async function copyFolder(from, to, flush = false) {
   await fs.mkdir(to, { recursive: true });
   for (const item of await fs.readdir(from, { withFileTypes: true })) {
     const source = path.join(from, item.name);
     const target = path.join(to, item.name);
-    if (item.isDirectory()) {
-      await copyFolder(source, target);
+    if (isUploadFolder(item)) {
+      await copyFolder(source, target, flush);
     } else if (item.isFile()) {
       try {
         await fs.copyFile(source, target);
+        if (flush) await flushFile(target);
       } catch (err) {
         // The server may move or delete unused images in the meantime.
         if (!(await isMissing(source))) throw err;
@@ -63,7 +106,7 @@ function copyChangesSync(from, to) {
   for (const item of readdirSync(from, { withFileTypes: true })) {
     const source = path.join(from, item.name);
     const target = path.join(to, item.name);
-    if (item.isDirectory()) {
+    if (isUploadFolder(item)) {
       copyChangesSync(source, target);
     } else if (item.isFile()) {
       const current = statSync(source, { throwIfNoEntry: false });
@@ -72,12 +115,21 @@ function copyChangesSync(from, to) {
       if (copy?.size === current.size && copy.mtimeMs >= current.mtimeMs) continue;
       try {
         copyFileSync(source, target);
+        flushFileSync(target);
       } catch (err) {
         // Requests that are still running can remove files even now
         if (existsSync(source)) throw err;
       }
     }
   }
+  flushFolderSync(to);
+}
+
+/** @param {DatabaseSync} db */
+function readLastReset(db) {
+  const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'app_meta'").get();
+  if (!hasTable) return undefined;
+  return db.prepare('SELECT value FROM app_meta WHERE key = ?').get(LAST_RESET_KEY)?.value;
 }
 
 /**
@@ -111,11 +163,16 @@ export async function createBackup(options) {
   try {
     const db = new DatabaseSync(options.dbPath, { readOnly: true });
     try {
+      const lastReset = readLastReset(db);
       await backup(db, path.join(partial, 'matryo.db'), { rate: ALL_PAGES });
+      if (!(await isMissing(uploads))) await copyFolder(uploads, path.join(partial, 'uploads'));
+      // Files of this copy of the database may have been deleted before it was their turn
+      if (readLastReset(db) !== lastReset) {
+        throw new Error('Matryo was reset while this backup was being saved, so it was discarded');
+      }
     } finally {
       db.close();
     }
-    if (!(await isMissing(uploads))) await copyFolder(uploads, path.join(partial, 'uploads'));
     await fs.rename(partial, target);
   } catch (err) {
     await fs.rm(partial, { recursive: true, force: true }).catch(() => {});
@@ -136,7 +193,7 @@ export async function prepareBackup(options) {
   const { uploads, target, partial } = await createFolder(options);
   const copies = path.join(partial, 'uploads');
   try {
-    if (!(await isMissing(uploads))) await copyFolder(uploads, copies);
+    if (!(await isMissing(uploads))) await copyFolder(uploads, copies, true);
   } catch (err) {
     await fs.rm(partial, { recursive: true, force: true }).catch(() => {});
     throw err;
@@ -151,15 +208,13 @@ export async function prepareBackup(options) {
       } finally {
         db.close();
       }
-      // SQLite does not wait for the disk here, but the original is about to be deleted
-      const file = openSync(copy, 'r+');
-      try {
-        fsyncSync(file);
-      } finally {
-        closeSync(file);
-      }
+      // The originals are about to be deleted, so a power failure must not damage the copies.
+      // SQLite does not wait for the disk here.
+      flushFileSync(copy);
       if (existsSync(uploads)) copyChangesSync(uploads, copies);
+      flushFolderSync(partial);
       renameSync(partial, target);
+      flushFolderSync(options.outRoot);
     } catch (err) {
       try {
         rmSync(partial, { recursive: true, force: true });

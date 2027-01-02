@@ -23,6 +23,9 @@ import { liveVersion, openEventStream } from '../src/lib/server/events.js';
 import { createInvite, createResetLink, findLink, listInvites } from '../src/lib/server/links.js';
 import { countResetData, resetInstance, type ResetOptions } from '../src/lib/server/reset.js';
 import { createBackupTask } from '../src/lib/server/scheduled-backups.js';
+import { startJob } from '../src/lib/server/jobs.js';
+import { addImage, convertStoredImages } from '../src/lib/server/image-uploads.js';
+import { createBackup } from '../scripts/create-backup.mjs';
 import { searchEntries } from '../src/lib/server/search.js';
 import { updateSettings } from '../src/lib/server/settings.js';
 import { emptyTrash } from '../src/lib/server/trash.js';
@@ -404,22 +407,23 @@ describe('a reset', () => {
     write('data/uploads/a.webp');
     const dir = path.join(root, 'elsewhere');
     const dbPath = path.join(data, 'matryo.db');
-    const runTask = createBackupTask({ dbPath, dir, intervalMs: 1, keep: 9 });
-    let resetting: ReturnType<typeof reset> | undefined;
-    duringCopy(async () => {
-      resetting = reset({ deleteBackups: true });
-      await runTask(); // Starts nothing now
-      expect(fs.readdirSync(dir)).toHaveLength(1);
-      expect(countResetData(db).entries).toBe(1);
-    });
+    const other = vi.fn();
     add(me, 'Precious');
-    await runTask();
-    expect(await resetting).toMatchObject({ isComplete: true });
+    const resetting = await new Promise<{ done: ReturnType<typeof reset> }>((resolve) => {
+      duringCopy(() => {
+        const done = reset({ deleteBackups: true });
+        startJob('Test: another job', 1e9, other);
+        expect(countResetData(db).entries).toBe(1);
+        resolve({ done });
+      });
+      const task = createBackupTask({ dbPath, dir, intervalMs: 1e9, keep: 9 });
+      startJob('Test: scheduled backup', 1e9, task);
+    });
+    expect(other).not.toHaveBeenCalled();
+    expect(await resetting.done).toMatchObject({ isComplete: true });
     expect(files()).toEqual([]);
     expect(fs.readdirSync(dir)).toEqual([]);
-
-    await runTask();
-    expect(fs.readdirSync(dir)).toHaveLength(1);
+    expect(other).toHaveBeenCalledOnce();
   });
 
   it('deletes a backup that was completed under another name in the meantime', async () => {
@@ -431,6 +435,89 @@ describe('a reset', () => {
       return rm(file, options);
     });
     expect(await reset({ deleteBackups: true })).toMatchObject({ isComplete: true });
+    expect(files()).toEqual([]);
+  });
+
+  it('makes a backup in another process fail instead of leaving files out', async () => {
+    write('data/uploads/a.webp', 'data/uploads/b.webp');
+    const options = {
+      dbPath: path.join(data, 'matryo.db'),
+      outRoot: path.join(root, 'manual'),
+      prefix: 'matryo-backup-',
+    };
+    duringCopy(() => reset());
+    await expect(createBackup(options)).rejects.toThrow('was reset');
+    expect(files()).toEqual([]);
+    // Later ones are not affected
+    await createBackup(options);
+    expect(fs.readdirSync(options.outRoot)).toHaveLength(1);
+  });
+
+  it('follows links to folders on another disk, and keeps the links', async () => {
+    write('disk/files/c', 'disk/files/trash/1__d', 'data/uploads/a.webp');
+    fs.symlinkSync(path.join(root, 'disk/files'), path.join(data, 'uploads/files'));
+    const { backup } = await reset({ saveBackup: true });
+    expect(files()).toEqual(
+      ['a.webp', 'files/c', 'files/trash/1__d'].map(
+        (name) => `elsewhere/${backup}/uploads/${name}`,
+      ),
+    );
+    expect(fs.lstatSync(path.join(data, 'uploads/files')).isSymbolicLink()).toBe(true);
+  });
+
+  it('leaves no old image behind that is converted or made smaller meanwhile', async () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    const fresh = 'data/uploads/99999999-2222-4333-8444-555555555555.webp';
+    write(`data/uploads/${id}.webp`);
+    const { rm } = fs.promises;
+    vi.spyOn(fs.promises, 'rm').mockImplementationOnce(async (file, options) => {
+      await rm(file, options);
+      write(`data/thumbnails/${id}.webp.webp`, `data/uploads/trash/1__${id}.webp`, fresh);
+    });
+    expect(await reset()).toMatchObject({ isComplete: true });
+    expect(files()).toEqual([fresh]);
+  });
+
+  it('has its backup on the disk before it deletes the originals', async () => {
+    write('data/uploads/a.webp');
+    const flushed: string[] = [];
+    const { open } = fs.promises;
+    vi.spyOn(fs.promises, 'open').mockImplementation(async (file, ...rest) => {
+      const handle = await open(file, ...rest);
+      const sync = handle.sync.bind(handle);
+      handle.sync = async () => {
+        await sync();
+        expect(files()).toContain('data/uploads/a.webp');
+        flushed.push(path.basename(String(file)));
+      };
+      return handle;
+    });
+    await reset({ saveBackup: true });
+    expect(flushed).toEqual(['a.webp']);
+  });
+
+  it('stops the conversion of images after the current one', async () => {
+    const dir = path.join(data, 'uploads');
+    const pixel = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    for (let i = 0; i < 3; i++) await addImage(db, me.id, pixel);
+    db.exec('DELETE FROM converted_uploads');
+    const before = fs.readdirSync(dir).length;
+    expect(before).toBe(3);
+    let resetting: ReturnType<typeof reset> | undefined;
+    const { readFile } = fs.promises;
+    const read = vi.spyOn(fs.promises, 'readFile').mockImplementationOnce((...args) => {
+      resetting = reset();
+      return readFile(...args);
+    });
+    let converting: Promise<unknown> | undefined;
+    startJob('Test: conversion', 1e9, () => (converting = convertStoredImages(db)));
+    await vi.waitFor(() => expect(resetting).toBeDefined());
+    expect(await resetting).toMatchObject({ isComplete: true });
+    await converting;
+    expect(read).toHaveBeenCalledOnce();
     expect(files()).toEqual([]);
   });
 

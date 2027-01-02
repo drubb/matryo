@@ -1,4 +1,8 @@
 const started = new Set<string>();
+const running = new Set<Promise<void>>();
+/** What should have started during a pause. */
+const waiting = new Set<() => Promise<void>>();
+let isPaused = false;
 
 /**
  * Runs a task right away and then at an interval, for as long as the server is running. Starting it
@@ -12,18 +16,45 @@ export function startJob(
   if (started.has(name)) return;
   started.add(name);
 
-  let running = false;
-  const run = async () => {
-    if (running) return;
-    running = true;
+  let current: Promise<void> | null = null;
+  const execute = async () => {
+    await Promise.resolve(); // The job is among the running ones before it does anything
     try {
       await task();
     } catch (err) {
       console.error(`[matryo] ${name} failed:`, err);
-    } finally {
-      running = false;
     }
+  };
+  const run = async () => {
+    if (current) return;
+    if (isPaused) {
+      waiting.add(run);
+      return;
+    }
+    current = execute();
+    running.add(current);
+    await current;
+    running.delete(current);
+    current = null;
   };
   void run();
   setInterval(run, intervalMs).unref();
+}
+
+/** Long jobs look at this between two steps and stop early. The next run does the rest. */
+export function shouldJobsStop(): boolean {
+  return isPaused;
+}
+
+/** Waits for jobs that are running, and starts others only after the task. */
+export async function withoutJobs<T>(task: () => Promise<T>): Promise<T> {
+  isPaused = true;
+  try {
+    await Promise.all(running);
+    return await task();
+  } finally {
+    isPaused = false;
+    for (const run of waiting) void run();
+    waiting.clear();
+  }
 }
