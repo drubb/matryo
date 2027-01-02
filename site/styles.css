@@ -6,6 +6,28 @@
   font-display: swap;
 }
 
+/* System fonts for the time until the font above is there, with the same width, so that no line
+   breaks change and nothing moves. Headings are narrower (font-stretch). */
+@font-face {
+  font-family: 'Text Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 96.4%;
+}
+
+@font-face {
+  font-family: 'Text Fallback';
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  font-weight: 600 700;
+  size-adjust: 94.3%;
+}
+
+@font-face {
+  font-family: 'Heading Fallback';
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  font-weight: 700;
+  size-adjust: 91%;
+}
+
 /* The colors of the app (src/app.css) */
 :root {
   color-scheme: light dark;
@@ -35,8 +57,7 @@
 }
 
 html {
-  font-family: 'IBM Plex Sans Variable', system-ui, sans-serif;
-  font-size-adjust: from-font;
+  font-family: 'IBM Plex Sans Variable', 'Text Fallback', system-ui, sans-serif;
   font-stretch: 90%;
   line-height: 1.6;
   text-size-adjust: 100%;
@@ -69,6 +90,7 @@ h3 {
 
 h1,
 h2 {
+  font-family: 'IBM Plex Sans Variable', 'Heading Fallback', system-ui, sans-serif;
   font-stretch: 82%;
   letter-spacing: -0.02em;
 }
@@ -449,7 +471,6 @@ a {
 code {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
   font-size: 0.875em;
-  font-size-adjust: none;
 }
 
 p code,
